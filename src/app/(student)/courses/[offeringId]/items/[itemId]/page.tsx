@@ -76,7 +76,7 @@ export default async function ItemPage({ params }: PageProps<"/courses/[offering
           <div className="flex flex-col gap-1">
             <h1 className="text-h2 text-ink">{i.title}</h1>
             <p className="text-body text-ink-2">
-              {[lecturer, i.meta, i.kind !== "VIDEO" && i.dataCost ? `data: ${i.dataCost}` : null].filter(Boolean).join(" · ")}
+              {[lecturer, i.meta, i.kind !== "VIDEO" && i.dataCost && !i.meta?.includes(i.dataCost) ? `data: ${i.dataCost}` : null].filter(Boolean).join(" · ")}
             </p>
           </div>
           {main}
