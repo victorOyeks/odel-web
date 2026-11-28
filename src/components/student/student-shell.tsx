@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { NotificationsBell } from "@/components/shell/notifications-bell";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { Avatar } from "@/components/ui/avatar";
@@ -56,7 +57,7 @@ export interface StudentShellProps {
  * Mobile frames). From 1024 px: side menu + top bar (02 Student Web). No client
  * JavaScript of its own.
  */
-export function StudentShell({ university, student, active, title, unread, children }: StudentShellProps) {
+export function StudentShell({ university, student, active, title, children }: StudentShellProps) {
   const activeTab = TABS.some((t) => t.key === active) ? active : "more";
   return (
     <div className="flex min-h-dvh flex-1">
@@ -103,13 +104,13 @@ export function StudentShell({ university, student, active, title, unread, child
             <p className="truncate text-label-lg text-ink">{student.greeting}</p>
             <p className="truncate text-body-sm text-ink-2">{student.context}</p>
           </div>
-          <Bell unread={unread} />
+          <NotificationsBell />
           <StudentSignOut compact className="flex size-12 items-center justify-center rounded-md text-icon hover:bg-subtle" />
         </header>
         {/* Web top bar */}
         <header className="sticky top-0 z-20 hidden h-16 items-center gap-4 border-b border-line bg-surface px-6 lg:flex">
           <p className="min-w-0 flex-1 truncate text-h4 text-ink">{title}</p>
-          <Bell unread={unread} />
+          <NotificationsBell />
           <Link href="/profile" aria-label="My profile" className="rounded-full">
             <Avatar initials={student.initials} />
           </Link>
@@ -159,11 +160,3 @@ function SideLink({ item, active }: { item: Item; active: boolean }) {
   );
 }
 
-function Bell({ unread }: { unread?: boolean }) {
-  return (
-    <Link href="/notifications" aria-label={unread ? "Notifications, unread" : "Notifications"} className="relative flex size-12 items-center justify-center rounded-md text-icon hover:bg-subtle lg:size-10">
-      <Icon name="notifications" size={24} />
-      {unread ? <span aria-hidden="true" className="absolute top-3 right-3 size-2.5 rounded-full border-2 border-surface bg-danger lg:top-1.5 lg:right-1.5" /> : null}
-    </Link>
-  );
-}
