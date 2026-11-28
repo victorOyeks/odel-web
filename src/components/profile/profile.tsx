@@ -135,15 +135,15 @@ export function ProfileView({ p, security, requests }: { p: FullProfile; securit
 
       {requests.length ? <MyRequests requests={requests} onChanged={(m) => saved(m)} /> : null}
 
-      <PhoneDialog open={open === "phone"} onClose={close} p={p} onSaved={saved} />
-      <EmailDialog open={open === "email"} onClose={close} p={p} onSaved={saved} />
-      <PasswordDialog open={open === "password"} onClose={close} onSaved={saved} />
-      <CodesDialog open={open === "codes"} onClose={close} security={security} onMade={() => router.refresh()} />
-      <DevicesDialog open={open === "devices"} onClose={close} onChanged={() => router.refresh()} />
-      <AddressDialog open={open === "address"} onClose={close} p={p} onSaved={saved} />
-      <KinDialog open={open === "kin"} onClose={close} p={p} onSaved={saved} />
-      <PhotoDialog open={open === "photo"} onClose={close} onSaved={saved} />
-      <CorrectionDialog open={open === "correction"} onClose={close} onSaved={saved} pending={pending} />
+      {open === "phone" ? <PhoneDialog open onClose={close} p={p} onSaved={saved} /> : null}
+      {open === "email" ? <EmailDialog open onClose={close} p={p} onSaved={saved} /> : null}
+      {open === "password" ? <PasswordDialog open onClose={close} onSaved={saved} /> : null}
+      {open === "codes" ? <CodesDialog open onClose={close} security={security} onMade={() => router.refresh()} /> : null}
+      {open === "devices" ? <DevicesDialog open onClose={close} onChanged={() => router.refresh()} /> : null}
+      {open === "address" ? <AddressDialog open onClose={close} p={p} onSaved={saved} /> : null}
+      {open === "kin" ? <KinDialog open onClose={close} p={p} onSaved={saved} /> : null}
+      {open === "photo" ? <PhotoDialog open onClose={close} onSaved={saved} /> : null}
+      {open === "correction" ? <CorrectionDialog open onClose={close} onSaved={saved} pending={pending} /> : null}
     </div>
   );
 }
@@ -196,16 +196,8 @@ function FormError({ act }: { act: ReturnType<typeof useAction> }) {
 
 function PhoneDialog({ open, onClose, p, onSaved }: { open: boolean; onClose: () => void; p: FullProfile; onSaved: (m: string) => void }) {
   const act = useAction();
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState(p.phone ?? "");
   const [pw, setPw] = useState("");
-  useEffect(() => {
-    if (open) {
-      setPhone(p.phone ?? "");
-      setPw("");
-      act.reset();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
   return (
     <Panel
       open={open}
@@ -237,17 +229,6 @@ function EmailDialog({ open, onClose, p, onSaved }: { open: boolean; onClose: ()
   const [code, setCode] = useState("");
   const [info, setInfo] = useState<string | null>(null);
   const codeLabel = useId();
-  useEffect(() => {
-    if (open) {
-      setEmail("");
-      setPw("");
-      setSent(null);
-      setCode("");
-      setInfo(null);
-      act.reset();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
   if (!sent)
     return (
       <Panel
@@ -317,13 +298,6 @@ function EmailDialog({ open, onClose, p, onSaved }: { open: boolean; onClose: ()
 function PasswordDialog({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: (m: string) => void }) {
   const act = useAction();
   const [f, setF] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
-  useEffect(() => {
-    if (open) {
-      setF({ currentPassword: "", newPassword: "", confirmPassword: "" });
-      act.reset();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
   const mismatch = f.confirmPassword && f.newPassword !== f.confirmPassword ? "The two passwords do not match." : undefined;
   return (
     <Panel
@@ -354,14 +328,6 @@ function CodesDialog({ open, onClose, security, onMade }: { open: boolean; onClo
   const act = useAction();
   const [pw, setPw] = useState("");
   const [codes, setCodes] = useState<string[] | null>(null);
-  useEffect(() => {
-    if (open) {
-      setPw("");
-      setCodes(null);
-      act.reset();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
   const rc = security?.recoveryCodes;
   if (codes)
     return (
@@ -409,12 +375,8 @@ function DevicesDialog({ open, onClose, onChanged }: { open: boolean; onClose: (
     setItems(r.ok ? r.data.items : []);
   };
   useEffect(() => {
-    if (open) {
-      setItems(null);
-      setMsg(null);
-      void load();
-    }
-  }, [open]);
+    api<{ items: SignedInDevice[] }>("GET", "/me/sessions").then((r) => setItems(r.ok ? r.data.items : []));
+  }, []);
   const others = (items ?? []).filter((d) => !d.current);
   return (
     <Panel
@@ -498,14 +460,7 @@ function DevicesDialog({ open, onClose, onChanged }: { open: boolean; onClose: (
 
 function AddressDialog({ open, onClose, p, onSaved }: { open: boolean; onClose: () => void; p: FullProfile; onSaved: (m: string) => void }) {
   const act = useAction();
-  const [a, setA] = useState({ line: "", town: "", state: "" });
-  useEffect(() => {
-    if (open) {
-      setA(p.address ?? { line: "", town: "", state: "" });
-      act.reset();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  const [a, setA] = useState(p.address ?? { line: "", town: "", state: "" });
   return (
     <Panel
       open={open}
@@ -554,14 +509,7 @@ function AddressDialog({ open, onClose, p, onSaved }: { open: boolean; onClose: 
 
 function KinDialog({ open, onClose, p, onSaved }: { open: boolean; onClose: () => void; p: FullProfile; onSaved: (m: string) => void }) {
   const act = useAction();
-  const [k, setK] = useState({ name: "", relationship: "", phone: "" });
-  useEffect(() => {
-    if (open) {
-      setK(p.nextOfKin ?? { name: "", relationship: "", phone: "" });
-      act.reset();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  const [k, setK] = useState(p.nextOfKin ?? { name: "", relationship: "", phone: "" });
   return (
     <Panel
       open={open}
@@ -591,13 +539,6 @@ function PhotoDialog({ open, onClose, onSaved }: { open: boolean; onClose: () =>
   const [preview, setPreview] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (open) {
-      setBlob(null);
-      setPreview(null);
-      setErr(null);
-    }
-  }, [open]);
   useEffect(() => () => {
     if (preview) URL.revokeObjectURL(preview);
   }, [preview]);
@@ -672,18 +613,10 @@ function CorrectionDialog({ open, onClose, onSaved, pending }: { open: boolean; 
   const [proof, setProof] = useState<{ key: string; fileName: string; contentType: string; size: number } | null>(null);
   const [uploading, setUploading] = useState(false);
   useEffect(() => {
-    if (!open) return;
-    act.reset();
-    setField("");
-    setValue("");
-    setNote("");
-    setFile(null);
-    setProof(null);
     api<CorrectionFieldOption[] | { items: CorrectionFieldOption[] }>("GET", "/student-profile/correction-fields").then((r) => {
       if (r.ok) setOpts(Array.isArray(r.data) ? r.data : r.data.items);
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, []);
   const cur = opts.find((o) => o.key === field);
   const waiting = field ? pending(field) : undefined;
   return (

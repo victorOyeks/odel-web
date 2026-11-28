@@ -7,6 +7,8 @@ export interface NavItem {
   icon: IconName;
   /** Other path prefixes that belong to this item. */
   also?: string[];
+  /** A number beside the label (things waiting, e.g. profile requests). */
+  count?: number;
 }
 
 const ROLE_ICON: Record<RoleCode, IconName> = {
@@ -32,9 +34,11 @@ export const roleIcon = (r: RoleCode): IconName => ROLE_ICON[r] ?? "person";
 const ADMIN_NAV: NavItem[] = [
   { label: "Setup checklist", href: "/staff/setup", icon: "fact_check" },
   { label: "Students", href: "/staff/students", icon: "school" },
+  { label: "Profile requests", href: "/staff/students/profile-requests", icon: "badge" },
   { label: "Payments", href: "/staff/payments", icon: "payments" },
   { label: "Registration", href: "/staff/registration", icon: "how_to_reg" },
   { label: "Courses", href: "/staff/courses", icon: "menu_book" },
+  { label: "Course content", href: "/staff/teaching", icon: "play_circle" },
   { label: "Centres", href: "/staff/centres", icon: "location_on" },
   { label: "People & roles", href: "/staff/people", icon: "groups" },
   { label: "Academic setup", href: "/staff/academic-setup", icon: "account_tree" },
@@ -44,11 +48,18 @@ const ADMIN_NAV: NavItem[] = [
 /** Every other staff role gets a home page until its own screens are built. */
 const HOME_NAV: NavItem[] = [{ label: "Home", href: "/staff", icon: "home" }];
 
+/** B3: the lecturer builds their courses (T-01 … T-08). */
+const LECTURER_NAV: NavItem[] = [
+  { label: "Home", href: "/staff", icon: "home" },
+  { label: "My courses", href: "/staff/teaching", icon: "menu_book" },
+];
+
 /** B2: the coordinator decides requests and sees registrations at their centres (A-03, A-07). */
 const COORDINATOR_NAV: NavItem[] = [
   { label: "Home", href: "/staff", icon: "home" },
   { label: "Approvals", href: "/staff/registration/requests", icon: "fact_check" },
   { label: "Registrations", href: "/staff/registration", icon: "how_to_reg", also: ["/staff/registration/students"] },
+  { label: "Course progress", href: "/staff/teaching", icon: "play_circle" },
 ];
 
 /** B2: the director reads payments and registrations; management reads payments. */
@@ -56,17 +67,26 @@ const DIRECTOR_NAV: NavItem[] = [
   { label: "Home", href: "/staff", icon: "home" },
   { label: "Payments", href: "/staff/payments", icon: "payments" },
   { label: "Registration", href: "/staff/registration", icon: "how_to_reg" },
+  { label: "Course content", href: "/staff/teaching", icon: "play_circle" },
+  { label: "Profile requests", href: "/staff/students/profile-requests", icon: "badge" },
 ];
 const MANAGEMENT_NAV: NavItem[] = [
   { label: "Home", href: "/staff", icon: "home" },
   { label: "Payments", href: "/staff/payments", icon: "payments" },
+  { label: "Course content", href: "/staff/teaching", icon: "play_circle" },
 ];
+
+/** The menu for a role, with counts beside items (profile requests waiting). */
+export function withCounts(nav: NavItem[], counts: Record<string, number | undefined>): NavItem[] {
+  return nav.map((i) => (counts[i.href] ? { ...i, count: counts[i.href] } : i));
+}
 
 export function staffNav(role: RoleCode | undefined): NavItem[] {
   if (role === "ODEL_ADMIN") return ADMIN_NAV;
   if (role === "CENTRE_COORDINATOR") return COORDINATOR_NAV;
   if (role === "ODEL_DIRECTOR") return DIRECTOR_NAV;
   if (role === "MANAGEMENT") return MANAGEMENT_NAV;
+  if (role === "LECTURER") return LECTURER_NAV;
   return HOME_NAV;
 }
 

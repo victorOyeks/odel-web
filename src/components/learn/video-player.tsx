@@ -49,7 +49,9 @@ export function VideoPlayer({ itemId, title, playback, onDone }: { itemId: strin
   const startAt = useRef<number>(p.resumeAt ?? 0);
   const wantPlay = useRef(false);
   const modeRef = useRef<Mode>("video");
-  modeRef.current = mode;
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
 
   const audioFile = p.audio?.kind === "AUDIO_FILE";
   const q = p.qualities.find((x) => x.quality === quality) ?? def;

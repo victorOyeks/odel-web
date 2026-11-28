@@ -78,7 +78,6 @@ export function AudioView({ d }: { d: MyItemDetail }) {
     <section className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4 sm:p-6">
       <p className="text-body text-ink-2">Audio · {f.sizeLabel}. Nothing downloads until you press play.</p>
       {on ? (
-        // eslint-disable-next-line jsx-a11y/media-has-caption
         <audio controls autoPlay preload="none" src={f.url} className="w-full" />
       ) : (
         <Button

@@ -20,6 +20,8 @@ import { Panel } from "@/components/ui/panel";
 import { SkeletonLine } from "@/components/ui/skeleton";
 import { TextField } from "@/components/ui/text-field";
 import { EmptyCard } from "@/components/staff/load-state";
+import { ProfileChanges } from "@/components/profile/review";
+import type { Address, NextOfKin } from "@/lib/types-b3";
 
 const TONE: Record<StudentStatus, BadgeTone> = { IMPORTED: "warning", INVITED: "warning", ACTIVE: "success", SUSPENDED: "danger" };
 type F = { q: string; programme: string; level: string; centre: string; status: string; page: string };
@@ -395,6 +397,29 @@ function StudentSheet({ id, filters, onClose, onChanged }: { id: string; filters
                 </ul>
               </>
             ) : null}
+            {(() => {
+              const x = s as typeof s & { address?: Address | null; nextOfKin?: NextOfKin | null; openRequests?: number };
+              return (
+                <>
+                  <h3 className="text-overline text-ink-3 uppercase">Contact details from the student</h3>
+                  <dl className="grid gap-2 text-body">
+                    <div>
+                      <dt className="text-body-sm text-ink-2">Home address</dt>
+                      <dd className="text-ink">{x.address ? `${x.address.line}, ${x.address.town}, ${x.address.state}` : "Not added"}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-body-sm text-ink-2">Next of kin</dt>
+                      <dd className="text-ink">{x.nextOfKin ? `${x.nextOfKin.name} (${x.nextOfKin.relationship}) · ${x.nextOfKin.phone}` : "Not added"}</dd>
+                    </div>
+                  </dl>
+                  {x.openRequests ? (
+                    <Banner tone="info" title={`${x.openRequests} profile request${x.openRequests === 1 ? "" : "s"} waiting`} action={<a href={`/staff/students/profile-requests?q=${encodeURIComponent(s.matricNumber)}`} className="underline">Review</a>} />
+                  ) : null}
+                </>
+              );
+            })()}
+            <h3 className="text-overline text-ink-3 uppercase">Changes</h3>
+            <ProfileChanges key={`${s.id}-${reload}`} studentId={s.id} />
             <h3 className="text-overline text-ink-3 uppercase">History</h3>
             <ol className="flex flex-col gap-2 text-body">
               {s.history.map((h, i) => (

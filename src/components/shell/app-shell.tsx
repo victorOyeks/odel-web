@@ -230,7 +230,12 @@ function NavLink({ item, active }: { item: NavItem; active: boolean }) {
         )}
       >
         <Icon name={item.icon} className={active ? "text-brand" : "text-icon-2"} />
-        {item.label}
+        <span className="min-w-0 flex-1">{item.label}</span>
+        {item.count ? (
+          <span className="rounded-full bg-accent px-2 py-0.5 text-label-sm text-inverse" aria-label={`${item.count} waiting`}>
+            {item.count > 99 ? "99+" : item.count}
+          </span>
+        ) : null}
       </Link>
     </li>
   );
