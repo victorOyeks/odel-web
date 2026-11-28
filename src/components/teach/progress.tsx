@@ -87,7 +87,7 @@ function Detail({ offeringId, row, onClose }: { offeringId: string; row: Progres
                     Week {w.number} · {w.title}
                   </span>
                   <span className="text-body-sm text-ink-2">
-                    {w.itemsDone} of {w.itemsTotal}
+                    {w.itemsTotal ? `${w.itemsDone} of ${w.itemsTotal}` : "Nothing added"}
                   </span>
                   {w.done ? <Badge tone="success">Done</Badge> : null}
                 </li>

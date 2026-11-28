@@ -37,7 +37,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
     return frame(
       "My courses",
       <section className="rounded-lg border border-line bg-surface">
-        <PageState kind={r.status === 403 ? "no-access" : "error"} headingLevel={1} title={t.title} action={r.status === 0 || r.status >= 500 ? <RetryButton variant="secondary" /> : <ButtonLink href="/courses" variant="secondary">My courses</ButtonLink>}>
+        <PageState kind={r.status === 403 ? "no-access" : "error"} headingLevel={1} title={t.title} action={r.status === 0 || r.status >= 500 ? <RetryButton variant="secondary" /> : r.status === 403 ? <ButtonLink href="/registration">Go to registration</ButtonLink> : <ButtonLink href="/courses" variant="secondary">My courses</ButtonLink>}>
           {t.body}
         </PageState>
       </section>,

@@ -69,7 +69,7 @@ export default async function CourseStudents({ params, searchParams }: PageProps
         </EmptyCard>
       )}
       <p className="text-body-sm text-ink-2">
-        {d.videos} videos ready · {d.openWeeks} weeks open with content. A video counts as watched at 90%.
+        {d.videos} {d.videos === 1 ? "video" : "videos"} ready · {d.openWeeks} {d.openWeeks === 1 ? "week" : "weeks"} open with content. A video counts as watched at 90%.
       </p>
     </>
   );
