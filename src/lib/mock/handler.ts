@@ -171,6 +171,29 @@ function context(host: string): PublicContext | null {
   };
 }
 
+/** Console passwords in the mock (see consoleAuth). */
+interface ConsoleMock {
+  accounts: Map<string, { password: string | null; failed: number; lockedUntil: number; persona: string | null }>;
+  flows: Map<string, { email: string; tries: number }>;
+  tokens: Map<string, string>;
+}
+
+function consoleState(): ConsoleMock {
+  const h = globalThis as unknown as { __odelConsole?: ConsoleMock };
+  if (!h.__odelConsole) {
+    h.__odelConsole = {
+      accounts: new Map([
+        ["chuka.obi@odel.dev", { password: "Console2026", failed: 0, lockedUntil: 0, persona: "provider" }],
+        ["new.member@odel.dev", { password: null, failed: 0, lockedUntil: 0, persona: "provider-new" }],
+        ["paused@odel.dev", { password: "Console2026", failed: 5, lockedUntil: Date.now() + 15 * 60_000, persona: "provider" }],
+      ]),
+      flows: new Map(),
+      tokens: new Map(),
+    };
+  }
+  return h.__odelConsole;
+}
+
 function personaOf(s: MockSession): Persona {
   return PERSONAS.find((p) => p.key === s.persona) ?? PERSONAS[0];
 }
@@ -315,12 +338,16 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
       if (surface === "university" && tenantForHost(host)?.status === "SUSPENDED") {
         return redirect(`${signInPath(surface)}?error=university_suspended`);
       }
+      // The console signs in with email and password (28 Nov 2026): Google and Microsoft are refused there.
+      if (surface === "console") return redirect("/sign-in?error=wrong_method");
       const provider = path === "/auth/microsoft/start" ? "MICROSOFT" : "GOOGLE";
-      const method_ = surface === "console" ? "GOOGLE" : tenantForHost(host)?.staffSignIn ?? "GOOGLE";
+      const method_ = tenantForHost(host)?.staffSignIn ?? "GOOGLE";
       if (provider !== method_) return redirect(`${signInPath(surface)}?error=wrong_method`);
       return redirect(`/dev/mock-google?returnTo=${encodeURIComponent(returnTo)}${provider === "MICROSOFT" ? "&provider=microsoft" : ""}`);
     }
     if (path.startsWith("/auth/email-code/")) return emailCode();
+    if (path.startsWith("/auth/console/")) return consoleAuth();
+    if (method === "POST" && path === "/me/console-password") return consolePasswordChange();
     if (method === "GET" && path === "/dev/mock-sign-in") {
       const persona = PERSONAS.find((p) => p.key === url.searchParams.get("persona"));
       const returnTo = safeNext(url.searchParams.get("returnTo"), surface === "console" ? "/" : "/staff");
@@ -550,7 +577,7 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
   /** Staff sign-in by emailed code (EMAIL_CODE universities). Mock codes: 000000 is wrong, 999999 has expired, any other works. */
   async function emailCode(): Promise<Response> {
     const t = tenantForHost(host);
-    if (surface !== "university" || !t) return err(409, "wrong_method", "The provider console signs in with Google.");
+    if (surface !== "university" || !t) return err(409, "wrong_method", "The provider console signs in with your email and password.");
     if (t.status === "SUSPENDED") return err(403, "university_suspended", `${t.name}'s portal is paused, so nobody can sign in at the moment. Contact the ODeL office for help.`);
     if (t.staffSignIn !== "EMAIL_CODE") return err(409, "wrong_method", `${t.name} staff sign in with ${t.staffSignInLabel}. Reload the sign-in page to continue.`);
     const flows = (g as unknown as { __odelCodes?: Map<string, { email: string; tries: number; returnTo: string }> }).__odelCodes ?? new Map();
@@ -586,6 +613,134 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
     }
     flows.delete(b.flowId!);
     return json(200, { next: `/api/v1/dev/mock-sign-in?persona=admin-new&via=${encodeURIComponent("an emailed code")}&returnTo=${encodeURIComponent(flow.returnTo)}` });
+  }
+
+  /**
+   * The console's email-and-password sign-in and "Set your password / Forgot password" (mock). Accounts:
+   * chuka.obi@odel.dev (password Console2026, authenticator set up: two-step next) and new.member@odel.dev (no password yet:
+   * set it, then the authenticator set-up). paused@odel.dev is already paused. Codes: 000000 wrong, 999999 expired, others work.
+   * Unknown addresses get the same answers as real ones.
+   */
+  async function consoleAuth(): Promise<Response> {
+    if (surface !== "console") return err(404, "unknown_host", "This sign-in is only on the provider console.");
+    const m = consoleState();
+    const b = (await req.json().catch(() => ({}))) as {
+      email?: string; password?: string; returnTo?: string; flowId?: string; code?: string; token?: string; confirmPassword?: string;
+    };
+    const emailOk = (e: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
+    const account = (e: string) => {
+      let a = m.accounts.get(e);
+      if (!a) {
+        a = { password: null, failed: 0, lockedUntil: 0, persona: null };
+        m.accounts.set(e, a);
+      }
+      return a;
+    };
+    const paused = (a: { lockedUntil: number }) =>
+      err(423, "locked", "Too many wrong passwords. Sign-in is paused for 15 minutes. You can set a new password now with Forgot password? instead.", {
+        retryAt: new Date(a.lockedUntil).toISOString(),
+        retryInSeconds: Math.max(1, Math.round((a.lockedUntil - Date.now()) / 1000)),
+      });
+    const open = (persona: string, returnTo: string, via: string) => {
+      const s: MockSession = {
+        id: crypto.randomUUID(), persona, host: hostLabel(host), stage: persona === "provider-new" ? "MFA_SETUP" : "MFA_REQUIRED",
+        activeRoleId: null, lastSeen: Date.now(), idleSeconds: 1800, wrongAttempts: 0, backupLeft: 8,
+      };
+      st.sessions.set(s.id, s);
+      setCookies.push(cookie("ODEL_SESSION", s.id, { httpOnly: true }));
+      audit(s, "SIGN_IN", `${sessionBody(s).user.fullName} passed the first step (${via})`);
+      return json(200, { next: `/auth/continue?next=${encodeURIComponent(safeNext(returnTo, "/"))}` });
+    };
+    if (method === "GET" && path === "/auth/console/password-rules") {
+      return json(200, { minLength: 8, hint: "At least 8 characters, with a letter and a number.", rules: [
+        { key: "length", label: "At least 8 characters" }, { key: "letter", label: "At least one letter" }, { key: "number", label: "At least one number" },
+      ] });
+    }
+    if (path === "/auth/console/sign-in") {
+      const email = (b.email ?? "").trim().toLowerCase();
+      if (!emailOk(email)) return err(400, "invalid", "Enter your work email.", { fields: { email: "Enter your work email, for example name@oyeksglobal.com." } });
+      if (!b.password) return err(400, "invalid", "Enter your password.", { fields: { password: "Enter your password." } });
+      const a = account(email);
+      if (a.lockedUntil > Date.now()) return paused(a);
+      if (a.lockedUntil) { a.lockedUntil = 0; a.failed = 0; }
+      if (!a.password || a.password !== b.password) {
+        a.failed += 1;
+        audit(null, "SIGN_IN_FAILED", `Console sign-in refused for ${email} (wrong_password)`);
+        if (a.failed >= 5) {
+          a.lockedUntil = Date.now() + 15 * 60_000;
+          audit(null, "SIGN_IN_PAUSED", `Console sign-in paused for 15 minutes for ${email} after five wrong passwords`);
+          return paused(a);
+        }
+        const left = 5 - a.failed;
+        return err(401, "wrong_password", `The email or password is not right. ${left} ${left === 1 ? "try" : "tries"} left before sign-in pauses for 15 minutes. First time here, or forgot your password? Choose Forgot password? to set a new one.`, { attemptsLeft: left });
+      }
+      a.failed = 0;
+      return open(a.persona ?? "provider", b.returnTo ?? "/", "a password");
+    }
+    const sent = (flowId: string, email: string) => json(200, { flowId, email, codeSent: true, expiresInSeconds: 900, resendInSeconds: 60, sendsLeftThisHour: 4 });
+    if (path === "/auth/console/password/start") {
+      const email = (b.email ?? "").trim().toLowerCase();
+      if (!emailOk(email)) return err(400, "invalid", "Enter your work email.", { fields: { email: "Enter your work email, for example name@oyeksglobal.com." } });
+      const id = crypto.randomUUID();
+      m.flows.set(id, { email, tries: 0 });
+      return sent(id, email);
+    }
+    if (path === "/auth/console/password/complete") {
+      const email = m.tokens.get(b.token ?? "");
+      if (!email) return err(410, "expired", "This took too long. Enter your work email again.");
+      const p = b.password ?? "";
+      const fields: Record<string, string> = {};
+      if (p.length < 8) fields.password = "Use at least 8 characters.";
+      else if (!/[A-Za-z]/.test(p)) fields.password = "Add at least one letter.";
+      else if (!/\d/.test(p)) fields.password = "Add at least one number.";
+      else if (p !== b.confirmPassword) fields.confirmPassword = "The two passwords do not match.";
+      if (Object.keys(fields).length) return err(400, "weak_password", Object.values(fields)[0], { fields });
+      const a = account(email);
+      a.password = p;
+      a.failed = 0;
+      a.lockedUntil = 0;
+      m.tokens.delete(b.token!);
+      for (const [id, s] of st.sessions) if (s.host === "console" && sessionBody(s).user.email === email) st.sessions.delete(id);
+      return open(a.persona ?? (email === "chuka.obi@odel.dev" ? "provider" : "provider-new"), b.returnTo ?? "/", "a new password");
+    }
+    const flow = m.flows.get(b.flowId ?? "");
+    if (!flow) return err(410, "expired", "This took too long. Enter your work email again.");
+    if (path === "/auth/console/password/resend") return err(429, "resend_too_soon", "Wait 60 seconds before asking for another code.", { retryInSeconds: 60 });
+    const code = String(b.code ?? "");
+    if (code === "999999") return err(410, "code_expired", "That code has expired. Send a new one.");
+    if (code === "000000" || !/^\d{6}$/.test(code)) {
+      flow.tries += 1;
+      if (flow.tries >= 3) {
+        flow.tries = 0;
+        return err(400, "new_code_sent", `That code was wrong three times, so we sent a new one to ${flow.email}. Use the newest email.`, { resendInSeconds: 60, expiresInSeconds: 900 });
+      }
+      const left = 3 - flow.tries;
+      return err(400, "wrong_code", `That code is not right. ${left} ${left === 1 ? "try" : "tries"} left before we send a new one.`, { attemptsLeft: left });
+    }
+    m.flows.delete(b.flowId!);
+    const token = crypto.randomUUID();
+    m.tokens.set(token, flow.email);
+    return json(200, { token, expiresInSeconds: 1800 });
+  }
+
+  /** Settings › Your password (mock): the current password must match; other console sessions of the person end. */
+  async function consolePasswordChange(): Promise<Response> {
+    const denied = requireSignedIn();
+    if (denied) return denied;
+    if (surface !== "console") return forbidden();
+    const b = (await req.json().catch(() => ({}))) as { currentPassword?: string; newPassword?: string; confirmPassword?: string };
+    const email = sessionBody(session!).user.email;
+    const a = consoleState().accounts.get(email);
+    const p = b.newPassword ?? "";
+    if (p.length < 8 || !/[A-Za-z]/.test(p) || !/\d/.test(p)) return err(400, "weak_password", "Use at least 8 characters, with a letter and a number.", { fields: { newPassword: "Use at least 8 characters, with a letter and a number." } });
+    if (p !== b.confirmPassword) return err(400, "weak_password", "The two passwords do not match.", { fields: { confirmPassword: "The two passwords do not match." } });
+    if (!a || a.password !== b.currentPassword) return err(401, "wrong_password", "That is not your current password. 4 tries left before sign-in pauses for 15 minutes.", { fields: { currentPassword: "That is not your current password. 4 tries left before sign-in pauses for 15 minutes." }, attemptsLeft: 4 });
+    if (p === a.password) return err(400, "same_password", "Your new password must be different from the current one.", { fields: { newPassword: "Your new password must be different from the current one." } });
+    a.password = p;
+    let ended = 0;
+    for (const [id, s] of st.sessions) if (id !== session!.id && s.host === "console" && sessionBody(s).user.email === email) { st.sessions.delete(id); ended++; }
+    audit(session, "PASSWORD_CHANGED", `${sessionBody(session!).user.fullName} changed the console password`);
+    return json(200, { otherSessionsEnded: ended });
   }
 
   async function platform(): Promise<Response> {

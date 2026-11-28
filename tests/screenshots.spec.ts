@@ -1,5 +1,5 @@
 import { test, type Page } from "@playwright/test";
-import { consoleHost, enterCode, signInAs, wesley } from "./helpers";
+import { enterCode, signInAs, wesley, signInConsole } from "./helpers";
 
 // Visual review shots (not assertions). Run with: SCREENSHOTS=1 bunx playwright test screenshots
 test.skip(!process.env.SCREENSHOTS, "set SCREENSHOTS=1 to take review screenshots");
@@ -67,7 +67,7 @@ test("roles, idle, sign out", async ({ page }) => {
 
 test("console screens", async ({ page }) => {
   await page.setViewportSize(DESKTOP);
-  await signInAs(page, consoleHost("/sign-in"), /^Chuka Obi, platform admin/);
+  await signInConsole(page);
   await enterCode(page, "123456");
   await page.getByRole("button", { name: "Verify" }).click();
   await page.getByRole("heading", { name: "Universities on the platform" }).waitFor();

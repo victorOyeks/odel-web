@@ -34,7 +34,7 @@ function Steps({ label, step, of }: { label: string; step: number; of: number })
   );
 }
 
-function PasswordField({ label, value, onChange, error, hint, autoFocus, autoComplete, disabled }: { label: string; value: string; onChange: (v: string) => void; error?: string; hint?: ReactNode; autoFocus?: boolean; autoComplete: string; disabled?: boolean }) {
+export function PasswordField({ label, value, onChange, error, hint, autoFocus, autoComplete, disabled }: { label: string; value: string; onChange: (v: string) => void; error?: string; hint?: ReactNode; autoFocus?: boolean; autoComplete: string; disabled?: boolean }) {
   const [show, setShow] = useState(false);
   return (
     <TextField
@@ -64,15 +64,16 @@ const RULE_TEST: Record<string, (p: string, min: number) => boolean> = {
   symbol: (p) => /[^A-Za-z0-9]/.test(p),
 };
 
-function usePasswordRules() {
+/** The password rules from the API (students' and the console's are the same rules, each at its own address). */
+export function usePasswordRules(path = "/auth/student/password-rules") {
   const [rules, setRules] = useState<PasswordRules | null>(null);
   useEffect(() => {
-    api<PasswordRules>("GET", "/auth/student/password-rules").then((r) => r.ok && setRules(r.data));
-  }, []);
+    api<PasswordRules>("GET", path).then((r) => r.ok && setRules(r.data));
+  }, [path]);
   return rules;
 }
 
-function RulesList({ rules, password, id }: { rules: PasswordRules | null; password: string; id: string }) {
+export function RulesList({ rules, password, id }: { rules: PasswordRules | null; password: string; id: string }) {
   if (!rules) return null;
   return (
     <ul id={id} className="flex flex-col gap-1" aria-label="Password rules">
@@ -90,7 +91,7 @@ function RulesList({ rules, password, id }: { rules: PasswordRules | null; passw
   );
 }
 
-function rulesMet(rules: PasswordRules | null, p: string) {
+export function rulesMet(rules: PasswordRules | null, p: string) {
   return !rules || rules.rules.every((r) => (RULE_TEST[r.key] ?? (() => true))(p, rules.minLength));
 }
 

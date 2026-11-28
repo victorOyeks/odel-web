@@ -85,7 +85,10 @@ Status: **Built** = matches the frame and talks to the contract; **Adapted** = b
 
 | Route | Screen | Figma | Status |
 |---|---|---|---|
-| `/sign-in`, `/sign-in/two-step`, `/sign-in/set-up`, `/sign-in/role` | W-01, W-03, W-04/W-05, W-06 with platform branding | 03 · as above | Built |
+| `/sign-in` | Console sign-in: email and password (since 28 Nov 2026; no Google), wrong-password count, 15-minute pause | — (owner's wording) | Built |
+| `/sign-in/password` (`?first=1`, `?invited=1`, `?email=`) | Set your password / Forgot password: email → emailed 6-digit code → new password → two-step | — | Built |
+| `/sign-in/two-step`, `/sign-in/set-up`, `/sign-in/role` | W-03, W-04/W-05, W-06 with platform branding | 03 · as above | Built |
+| `/settings` | Your password: change it (signs every other browser out) | — | Built |
 | `/` | SA-01 Universities | 03 · 143:375 | Adapted: "Health (7 days)" column replaced by "First admin" (no health data in B0) |
 | `/` (no universities) | SA-01 empty state | — (designed in the same style) | Built |
 | `/universities/new` step 1 | SA-02 Details, SA-02c empty, SA-02b web address taken | 03 · 143:728, 357:30705, 143:1015 | Adapted: fields follow the contract (see below) |

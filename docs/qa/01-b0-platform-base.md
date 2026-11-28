@@ -4,7 +4,8 @@
 
 This script tests **phase B0**, the base every later phase builds on. It covers:
 
-- the **provider console**: the platform team signs in and adds a university;
+- the **provider console**: the platform team signs in with **email and password, then the authenticator code** (since
+  28 Nov 2026; Google is not used on the console), sets or resets the password by emailed code, and adds a university;
 - **adding a university**: details, branding with the readability check, review and create, and the result;
 - the university's **own address** (its platform address works at once) and the **invitation email** to its first admin;
 - the **first admin's sign-in**: Google (the dev stand-in), two-step setup with a QR code, 8 backup codes, and the empty
@@ -31,7 +32,7 @@ Everything you do writes to the shared dev database. Name what you create **QA �
 
 | Who | Where | Email | Two-step |
 |---|---|---|---|
-| Chuka Obi, platform admin | Provider console | `chuka.obi@oyeksglobal.com` | Shared test key: ask the project owner |
+| Chuka Obi, platform admin | Provider console | `chuka.obi@oyeksglobal.com` (password: the owner sets it with "Set your password"; ask the project owner) | Shared test key: ask the project owner |
 | Ngozi Adebayo, Wesley's ODeL admin | Wesley portal | `ngozi.adebayo@wesleyuni.edu.ng` | Shared test key: ask the project owner |
 | Your test university's first admin | Its portal | `yourname+qa1@gmail.com` (your own Gmail) | You set it up in section 3 |
 
@@ -46,15 +47,58 @@ Use a separate browser profile or private window per person, so you can stay sig
 
 ## 1 · Provider console sign-in (Chuka)
 
-1. **Do:** open the console. **Expect:** the ODeL Platform sign-in page, "Sign in to the console".
-2. **Do:** Continue with university Google account → **Use another email** → `someone@gmail.com` → Continue.
-   **Expect:** back on sign-in with a message that the account is not on the staff list.
-3. **Do:** Continue again. **Expect:** "Choose an account" lists **Chuka Obi · Platform admin**, marked *Development sign-in*.
-4. **Do:** choose Chuka. **Expect:** "Enter your 6-digit code" (W-03), with *Trust this computer for 30 days* **unticked**
-   and *Use a backup code instead*.
-5. **Do:** type `000000` → Verify. **Expect:** "That code did not work. You have 2 tries left."
-6. **Do:** type the code from the authenticator → Verify. **Expect:** **Universities** (SA-01) with Wesley, Northbridge and
-   Crestfield, each with its address, status *Setting up* and first admin.
+The console signs in with **email and password, then the 6-digit code from the authenticator app**. There is no Google button
+on the console. The code emails go to the real `@oyeksglobal.com` inbox on dev.
+
+**The sign-in page**
+
+1. **Do:** open the console. **Expect:** "Sign in to the console" with **Email**, **Password** (with a show/hide eye),
+   **Forgot password?**, **Sign in**, the note "After your password you confirm it is you with the 6-digit code from your
+   authenticator app.", **First time here? Set your password**, and under the card "Platform team only. Every sign-in is
+   recorded." **No Google button, and the word "university" appears nowhere on the page** (including the left panel).
+2. **Do:** Sign in with both boxes empty. **Expect:** "Enter your work email, for example name@oyeksglobal.com." under Email.
+   Type an email, leave Password empty, Sign in. **Expect:** "Enter your password."
+3. **Do:** open `https://odel-console-dev.oyeksglobal.com/api/v1/auth/google/start` (an old Google bookmark). **Expect:** back on
+   the sign-in page with "The console now signs in with your email and password".
+
+**First time with a password (Chuka has no password until he sets one)**
+
+4. **Do:** First time here? Set your password. **Expect:** "Set your password", an Email box and **Email me a code**.
+5. **Do:** type `someone-not-on-the-team@oyeksglobal.com` → Email me a code. **Expect:** "Check your email: If … is on the
+   platform team, we have sent it a 6-digit code" (exactly the same as for a real account; no email arrives). Use a different email.
+6. **Do:** type `chuka.obi@oyeksglobal.com` → Email me a code. **Expect:** the same screen; within a minute an email
+   "Your ODeL console code: 123456" arrives, saying the code works for 15 minutes. "You can ask for a new code in 0:59" counts down.
+7. **Do:** type `000000` → Continue. **Expect:** "That code is not right. 2 tries left before we send a new one."
+8. **Do:** type the code from the email → Continue. **Expect:** "Choose your password", step 3 of 3, with the rules ticking as you
+   type (at least 8 characters, a letter, a number).
+9. **Do:** type `short` in both boxes → Save and continue. **Expect:** the rules message under New password; nothing saved.
+10. **Do:** a good password in both boxes → Save and continue. **Expect:** "Enter your 6-digit code" (W-03): **his existing
+    authenticator is kept**, no new set-up. An email "Your ODeL console password was set" arrives.
+11. **Do:** on W-03 check *Trust this computer for 30 days* is **unticked** and *Use a backup code instead* is there. Type `000000`
+    → Verify. **Expect:** "That code did not work. You have 2 tries left."
+12. **Do:** the code from the authenticator → Verify. **Expect:** **Universities** (SA-01).
+
+**Wrong passwords and the 15-minute pause (use a private window)**
+
+13. **Do:** sign out; sign in with Chuka's email and a wrong password. **Expect:** under Password: "The email or password is not
+    right. 4 tries left before sign-in pauses for 15 minutes. …" Type an address that is not on the team with any password:
+    **Expect:** exactly the same kind of message (the page never says whether an address is on the team).
+14. **Do:** four more wrong passwords for Chuka. **Expect:** an orange "Sign-in is paused for 15 minutes" box saying until when,
+    with **Set a new password**; the Sign in button is greyed out. Even the right password is refused until the time shown.
+15. **Do:** Set a new password → code → new password → authenticator code. **Expect:** signed in; the pause is cleared.
+16. **Do:** Forgot password? from the sign-in page. **Expect:** the same three steps titled "Forgot your password?".
+
+**Changing the password signs other browsers out**
+
+17. **Do:** sign in as Chuka in two browsers (A and B). In A: **Settings** (bottom of the menu) → Your password → current
+    password, a new one twice → Change password. **Expect:** "Password changed. We signed you out of 1 other browser."; an email
+    "Your ODeL console password was changed". In B, click anything: **Expect:** signed out.
+18. **Do:** wrong current password. **Expect:** "That is not your current password. … tries left …" under Current password.
+    The same password as now: **Expect:** "Your new password must be different from the current one."
+
+**Inviting a new platform team member** (no team screen in the console yet: only the first platform admin of an empty
+platform is invited automatically). The invitation email "You have been added to the ODeL provider console" links to "Set your
+password" with the address filled in; after the password the new member sets up the authenticator and saves 8 backup codes.
 
 ## 2 · Add a university (Chuka · SA-02 to SA-05b)
 
@@ -148,6 +192,9 @@ Only the project owner can add a real DNS record. Without one you can still test
 1. **Do:** Audit trail. **Expect:** newest first: *Created QA University 1; invited QA Admin*, the admin's sign-ins with the method
    ("Google and a two-step code", "… a backup code", "… a trusted browser"), *Three wrong two-step codes …*, sign-outs,
    *Sign-in refused for someone@yahoo.com (wrong_domain)*; each with time, university and IP.
+   For **ODeL Platform** (the console itself): *Chuka Obi signed in (a password and a two-step code)*, *Console sign-in refused
+   for … (wrong_password)*, *Console sign-in paused for 15 minutes …*, *Set-password code emailed …*, *… set a console password /
+   reset the console password …*, *… changed the console password; 1 other session(s) ended*.
 2. **Do:** filter by QA University 1. **Expect:** only its entries.
 
 ## 9 · Phone and tablet

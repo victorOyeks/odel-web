@@ -19,6 +19,15 @@ export async function signInAs(page: Page, startUrl: string, persona: RegExp) {
   await page.getByRole("link", { name: persona }).first().click();
 }
 
+/** The provider console (mock): email and password, then the authenticator code page (the caller enters the code). */
+export async function signInConsole(page: Page, email = "chuka.obi@odel.dev", password = "Console2026") {
+  await page.goto(consoleHost("/sign-in"));
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /Enter your 6-digit code|Protect your account/ })).toBeVisible();
+}
+
 /** Signs in as the returning ODeL admin of Wesley (seeded with the D1 demo data) and lands on W-10. */
 export async function signInAdmin(page: Page, host = wesley) {
   await signInAs(page, host("/staff/sign-in"), /^ODeL admin, returning/);

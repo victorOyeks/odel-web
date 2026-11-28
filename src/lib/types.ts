@@ -2,7 +2,7 @@
 
 export type TenantStatus = "SETTING_UP" | "LIVE" | "SUSPENDED";
 
-/** How a university's staff prove who they are before the authenticator two-step (the console is always GOOGLE). */
+/** How a university's staff prove who they are before the authenticator two-step. */
 export type StaffSignIn = "GOOGLE" | "MICROSOFT" | "EMAIL_CODE";
 
 export interface PublicTenant {
@@ -15,7 +15,8 @@ export interface PublicTenant {
   logoUrl: string | null;
   /** Staff work emails end with @ this domain. */
   staffEmailDomain?: string | null;
-  staffSignIn?: StaffSignIn;
+  /** A university's staff method; "PASSWORD" for the provider console (email and password, then the two-step; since 28 Nov 2026). */
+  staffSignIn?: StaffSignIn | "PASSWORD";
   /** Old name of staffEmailDomain (still sent by the API). */
   googleDomain?: string | null;
   status?: TenantStatus;

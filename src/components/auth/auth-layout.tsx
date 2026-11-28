@@ -19,11 +19,12 @@ const COPY = {
   },
   console: {
     portal: "Provider console",
-    headline: "Run every university on the platform from one place.",
-    body: "For the ODeL platform team: universities, branding, support and the audit trail.",
+    // No word "university" on the console's sign-in pages (owner, 28 Nov 2026): this is the platform team's own door.
+    headline: "Run the ODeL platform from one place.",
+    body: "For the ODeL platform team: institutions, branding, settlement, support and the audit trail.",
     points: [
-      { icon: "account_balance", text: "Set up a university with its own address, colours and admin" },
-      { icon: "monitor_heart", text: "Watch platform health across every university" },
+      { icon: "account_balance", text: "Set up each institution with its own address, colours and admin" },
+      { icon: "monitor_heart", text: "Watch platform health in one view" },
       { icon: "history", text: "Every provider action kept in the audit trail" },
     ],
   },

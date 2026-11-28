@@ -1,5 +1,6 @@
 // B0 end-to-end walkthrough against the hosted dev site, in a visible browser.
-// Run: ODEL_E2E_PROVIDER_TOTP=<secret> SLUG=<new short address> bun tests/live/b0-walkthrough.mjs   (SLOW=ms between actions)
+// Run: ODEL_E2E_PROVIDER_PASSWORD=<console password> ODEL_E2E_PROVIDER_TOTP=<secret> SLUG=<new short address> bun tests/live/b0-walkthrough.mjs
+//      (SLOW=ms between actions)
 // Positive paths, edge cases and negative cases; each step printed as it passes or fails, a summary at the end.
 import { chromium } from "playwright";
 import { createHmac } from "node:crypto";
@@ -10,9 +11,11 @@ const IP = "62.169.21.189";
 const CONSOLE = "https://odel-console-dev.oyeksglobal.com";
 const WESLEY = "https://wesley.odel-dev.oyeksglobal.com";
 const BASE = "odel-dev.oyeksglobal.com";
-// The provider admin's authenticator secret is never in the repo: pass it in ODEL_E2E_PROVIDER_TOTP.
-const CHUKA = { name: "Chuka Obi", email: "chuka.obi@oyeksglobal.com", secret: process.env.ODEL_E2E_PROVIDER_TOTP ?? "" };
+// The provider admin's console password and authenticator secret are never in the repo: pass them in
+// ODEL_E2E_PROVIDER_PASSWORD and ODEL_E2E_PROVIDER_TOTP. The console signs in with email and password, then the code.
+const CHUKA = { name: "Chuka Obi", email: "chuka.obi@oyeksglobal.com", secret: process.env.ODEL_E2E_PROVIDER_TOTP ?? "", password: process.env.ODEL_E2E_PROVIDER_PASSWORD ?? "" };
 if (!CHUKA.secret) { console.error("Set ODEL_E2E_PROVIDER_TOTP to the provider admin's authenticator secret."); process.exit(2); }
+if (!CHUKA.password) { console.error("Set ODEL_E2E_PROVIDER_PASSWORD to the provider admin's console password."); process.exit(2); }
 // A checkpoint screenshot (viewport only) after each step, numbered, in ~/Desktop/ODeL test screenshots/B0 end to end (<date>)/.
 // On a failure the page address and its visible text are printed too.
 const SHOTS = `${homedir()}/Desktop/ODeL test screenshots/B0 end to end (${new Date().toISOString().slice(0, 10)})`;
@@ -98,6 +101,12 @@ async function signInStub(page, nameOrEmail, { email } = {}) {
   if (email) { await page.fill("#email", email); await page.getByRole("button", { name: "Continue", exact: true }).click(); }
   else await page.getByRole("button", { name: new RegExp(nameOrEmail) }).click();
 }
+/** The provider console: email and password, then the two-step page (W-03). */
+async function consoleSignIn(page, password = CHUKA.password, email = CHUKA.email) {
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+}
 async function signOut(page) {
   await page.waitForLoadState("networkidle");
   const all = page.getByRole("button", { name: "Sign out" });
@@ -119,14 +128,20 @@ let adminSecret = null, backup = [], uniId = null;
 
 await group("A · Provider signs in to the console", async () => {
   await step(c, "Console asks to sign in (not signed in)", async () => { await c.goto(CONSOLE); await c.waitForURL(/\/sign-in/); });
-  await step(c, "Negative - an email that is not a platform admin is refused", async () => {
-    await signInStub(c, "", { email: "someone@gmail.com" }); await c.waitForURL(/error=/); await c.getByText(/not on the staff list|not a university account|could not find/i).first().waitFor();
+  await step(c, "Console sign-in page - email and password, no Google, no word university", async () => {
+    await c.getByRole("heading", { name: "Sign in to the console" }).waitFor();
+    await c.getByRole("link", { name: "Forgot password?" }).waitFor();
+    if (await c.getByText(/Google/).count()) throw new Error("Google is still on the console sign-in page");
+    if ((await c.locator("body").innerText()).toLowerCase().includes("university")) throw new Error("the word university is on the page");
   });
-  await step(c, "Dev sign-in page lists the platform's accounts", async () => {
-    await c.getByText("Continue with university Google account").click(); await c.waitForURL(/auth\/dev\/google/); await c.getByText("Choose an account").waitFor();
+  await step(c, "Negative - an address that is not on the platform team gets the wrong-password answer", async () => {
+    await consoleSignIn(c, "Not-the-password-1", "someone@gmail.com"); await c.getByText(/The email or password is not right/).waitFor();
   });
-  await step(c, "Chuka chosen - asked for the two-step code (W-03)", async () => {
-    await c.getByRole("button", { name: /Chuka Obi/ }).click(); await c.getByText("Enter your 6-digit code").waitFor();
+  await step(c, "Negative - a wrong password for Chuka says how many tries are left", async () => {
+    await consoleSignIn(c, "Not-the-password-1"); await c.getByText(/The email or password is not right\. \d tries? left/).waitFor();
+  });
+  await step(c, "Chuka's password - asked for the two-step code (W-03)", async () => {
+    await consoleSignIn(c); await c.getByText("Enter your 6-digit code").waitFor();
   });
   await step(c, "Negative - a wrong code is refused with tries left", async () => {
     await typeCode(c, "000000"); await c.getByRole("button", { name: "Verify" }).click(); await c.getByText(/not right|2 (tries|attempts)/i).first().waitFor();
@@ -261,7 +276,7 @@ await group("E · Universities are kept apart", async () => {
 
 await group("F · Provider sees it all (SA-01b, SA-09)", async () => {
   await step(c, "Chuka signs back in; Lakeshore's page - invitation accepted", async () => {
-    await c.goto(CONSOLE); await signInStub(c, "Chuka Obi"); await c.getByText("Enter your 6-digit code").waitFor();
+    await c.goto(CONSOLE); await consoleSignIn(c); await c.getByText("Enter your 6-digit code").waitFor();
     await typeCode(c, await code(CHUKA.secret)); await c.getByRole("button", { name: "Verify" }).click(); await c.getByText(/Wesley University/).first().waitFor();
     await c.goto(`${CONSOLE}/universities/${uniId}`); await c.getByText(/accepted/i).first().waitFor();
   });
