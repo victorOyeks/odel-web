@@ -29,7 +29,8 @@ export function useAction() {
     const r = await api<T>(method, path, body);
     setBusy(null);
     if (r.ok) return { ok: true, data: r.data };
-    if (r.status === 401) {
+    // 401 also answers a wrong password or recovery code (B3 profile): those stay on the form.
+    if (r.status === 401 && !/^wrong_/.test(r.error.error ?? "")) {
       const here = window.location.pathname + window.location.search;
       hardNavigate(`${here.startsWith("/staff") ? "/staff/sign-in" : "/sign-in"}?reason=idle&next=${encodeURIComponent(here)}`);
     }

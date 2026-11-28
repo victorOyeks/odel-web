@@ -1,6 +1,7 @@
 import type { PublicTenant } from "@/lib/types";
 import type { StudentProfile } from "@/lib/types-b1";
 import type { Fee, RegMe } from "@/lib/types-b2";
+import type { ContinueItem } from "@/lib/types-b3";
 import Link from "next/link";
 import { formatDate } from "@/lib/format";
 import { FeeCard } from "@/components/payments/fee-card";
@@ -38,7 +39,7 @@ export function StudentFrame({ tenant, profile, idleSeconds, active, title, chil
 }
 
 /** Home (P-01 … E-08): greeting, the semester's fee card and what the fee unlocks, then the student's details. */
-export function StudentHome({ tenant, profile, idleSeconds, justActivated, fee, reg }: { tenant: PublicTenant; profile: StudentProfile; idleSeconds: number; justActivated: boolean; fee: Fee | null; reg: RegMe | null }) {
+export function StudentHome({ tenant, profile, idleSeconds, justActivated, fee, reg, cont }: { tenant: PublicTenant; profile: StudentProfile; idleSeconds: number; justActivated: boolean; fee: Fee | null; reg: RegMe | null; cont?: ContinueItem | null }) {
   const registered = !!reg?.registration;
   const registerHref = fee?.status === "PAID" && !registered && reg?.canRegister ? "/registration" : null;
   return (
@@ -52,6 +53,7 @@ export function StudentHome({ tenant, profile, idleSeconds, justActivated, fee, 
         </p>
       </div>
       {justActivated ? <Banner tone="success" title="Your account is active">Next time, sign in with your matric number and password.</Banner> : null}
+      {cont ? <ContinueCard c={cont} /> : null}
       {fee ? (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:items-start">
           <FeeCard fee={fee} registerHref={registerHref} />
@@ -97,6 +99,29 @@ export function StudentHome({ tenant, profile, idleSeconds, justActivated, fee, 
   );
 }
 
+/** L-01b "Continue where you stopped": the newest unfinished video or audio she started this semester. */
+function ContinueCard({ c }: { c: ContinueItem }) {
+  const pct = c.durationSeconds ? Math.min(100, Math.round((c.positionSeconds / c.durationSeconds) * 100)) : 0;
+  return (
+    <Link href={`/courses/${c.offeringId}/items/${c.itemId}`} className="flex items-center gap-4 rounded-lg border border-line bg-surface p-4 hover:bg-subtle sm:p-5">
+      <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-full bg-brand text-white">
+        <Icon name="play_arrow" size={24} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="text-body-sm text-ink-2">Continue where you stopped · {c.course}</span>
+        <span className="text-label-lg text-ink">{c.title}</span>
+        <span className="flex items-center gap-2 text-body-sm text-ink-2">
+          <span className="h-1.5 w-32 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+            <span className="block h-1.5 bg-brand" style={{ width: `${pct}%` }} />
+          </span>
+          {c.label}
+        </span>
+      </span>
+      <Icon name="chevron_right" className="text-icon-2" />
+    </Link>
+  );
+}
+
 /** "Your semester": what the fee unlocks, with the registration state from the registration service. */
 function SemesterPanel({ fee, reg }: { fee: Fee; reg: RegMe | null }) {
   const paid = fee.status === "PAID";
@@ -111,7 +136,7 @@ function SemesterPanel({ fee, reg }: { fee: Fee; reg: RegMe | null }) {
         : { icon: "lock" as const, done: false, title: "Course registration", body: reg.blocked?.code === "fee_not_paid" || (reg.blocked?.code === "not_open" && !paid) ? `${w?.state === "NOT_OPEN" && w.opensOn ? `Opens ${formatDate(w.opensOn, false)} · ` : ""}locked until you pay` : reg.blocked?.message ?? (w?.label ?? ""), href: reg.blocked?.code?.startsWith("late") ? "/registration" : null, link: reg.blocked?.code === "late_request_needed" ? "Ask for late registration" : reg.blocked?.code === "late_request_pending" ? "See my request" : null };
   const items = [
     regLine,
-    { icon: r ? ("menu_book" as const) : ("lock" as const), done: !!r, title: "Courses and materials", body: r ? "Your courses open as lecturers publish them." : "Available after you register", href: null, link: null },
+    { icon: r ? ("menu_book" as const) : ("lock" as const), done: !!r, title: "Courses and materials", body: r ? "Your courses open as lecturers publish them." : "Available after you register", href: r ? "/courses" : null, link: r ? "Open my courses" : null },
     { icon: paid ? ("assignment" as const) : ("lock" as const), done: paid, title: "Exams", body: paid ? (r ? "You can sit this semester's exams." : "You can sit this semester's exams once you are registered.") : "You need to pay to take exams", href: null, link: null },
   ];
   return (

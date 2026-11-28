@@ -1,4 +1,4 @@
-# Routes (B0 Platform base, B1 Set up a session and let students in, B2 Pay and register)
+# Routes (B0 Platform base, B1 Set up a session and let students in, B2 Pay and register, B3 Teach and learn)
 
 Figma files: **03 Staff Web** `JTrDKm6sW4Zc3xLtiF5Abn`, **02 Student Web** `oYPXI3kMCgPu5ZKDhehy7J`, **01 Student Mobile** `BdgcGOz6MmsQAdQ3JcOiwK`, **00 Design System** `JS7iHUa012ezAnsVeuQKjd`.
 
@@ -32,6 +32,21 @@ Status: **Built** = matches the frame and talks to the contract; **Adapted** = b
 | `/activate`, `/activate?matric=…` | M-02 matric (or email) → M-03 6-digit code (resend wait, M-03b wrong code, E-03 can't access this email) → M-04 password with live rules → M-05 privacy notice → M-06 check your details; E-01 not found, E-02 already active, no email, too many codes | 02/01 · D1 flow A | Adapted: M-06 centre and email read-only (API allows only the phone) |
 | `/reset-password`, `?login=…&sent=1` | M-09 → M-03R code → M-11 new password ("Save and sign in") | 02/01 · D1 flow B | Adapted: M-10 "We'll email you a code" is folded into M-09 (the API sends the code on start, so the masked email is shown on the code screen) |
 | `/courses`, `/classes`, `/exams`, `/results`, … | Student menu destinations | — | Placeholder; inside the student shell when signed in ("… opens soon") |
+| `/courses` | L-03 My courses: registered courses this semester with progress and the current week; not registered → Registration | 02 · D3 L-03 27:690 | Built |
+| `/courses/{offeringId}` (`?tab=announcements\|about`) | L-04 course page: progress, Continue, weeks (closed weeks "Opens Mon 7 Dec"), announcements, about; E-11 empty | 02 · D3 L-04 27:936 | Adapted: Live classes, Assessments and Forum tabs left out (later phases) |
+| `/courses/{offeringId}/weeks/{weekId}` | L-05 week: note, items with their data cost, This week; E-16 not open; empty week | 02 · D3 L-05 27:1148 | Adapted: no "Download this week" (offline downloads are V1) |
+| `/courses/{offeringId}/items/{itemId}` | L-06/L-07/L-08 video player (360p default, quality sizes, audio only, speed, resume, heartbeats), E-10 preparing/failed, L-09 PDF and slides, audio, L-05b link, L-09b page | 02 · D3 L-06 29:855, L-09 29:1096, L-05b 165:5447, L-09b 165:5667 | Adapted: quality chips under the player instead of the L-07 sheet; the PDF opens in the browser's viewer or inline after showing its size |
+| `/` (Home) | L-01b Continue where you stopped (newest unfinished video or audio) | 02 · D3 L-01 27:434 | Built |
+| `/profile` | L-14 My profile with L-14b phone, L-14d/e email with a code, L-14f password, L-14g recovery codes (shown once), L-14h photo (waits for the ODeL office), L-14i correction with proof, L-14j devices; home address and next of kin; my requests | 02 · L-14 88:2689, L-14b 88:2443, L-14i 88:4133 | Adapted: photo needs approval; address and next of kin added (not drawn); recovery codes not viewable again |
+| `/reset-password?recovery=1` | Use a recovery code (M-10/E-03 link) → new password | — | Built (not drawn) |
+| `/staff/teaching` | T-01 My courses (lecturer); Course content for the ODeL office, director, management; Course progress for coordinators | 03 · D3 T-01 32:477 | Adapted: no live class line (D4) |
+| `/staff/teaching/{offeringId}` | T-02 overview, T-02b empty with T-06 copy last session's course, T-06b set open dates | 03 · D3 T-02 32:753, T-02b 271:26243 | Built |
+| `/staff/teaching/{offeringId}/content?week=` | T-03 weeks and items, T-03d add week, T-03g edit week, T-03b link, T-03c page, T-03e item menu (rename, hide T-03k, move T-03m, replace T-03l, upload again, delete T-03f), T-04/T-04b upload panel (TUS to Bunny, resumable) | 03 · D3 T-03 32:955, T-04 32:1201 | Adapted: ↑ ↓ buttons instead of drag to reorder (keyboard and phone friendly); no "Notify students when items are ready" switch (not in the API) |
+| `/staff/teaching/{offeringId}/students` | T-07 progress (chips, live search, CSV), T-07b one student (side panel) | 03 · D3 T-07 34:1161 | Built |
+| `/staff/teaching/{offeringId}/announcements` | T-05 compose and sent list with edit; T-05b inactive students (`?audience=INACTIVE`); chosen students | 03 · D3 T-05 34:746, T-05b 256:9720 | Adapted: email box instead of SMS (no SMS in the API); no scheduling or drafts |
+| `/staff/teaching/{offeringId}/settings` | T-08 outline and objectives | 03 · D3 T-08 | Built |
+| `/staff/students/profile-requests` | ODeL office review of corrections and photos: counts, chips, live search, detail with proof or photos side by side, approve, decline with a note | — (A-03 pattern) | Built (no frame drawn) |
+| `/staff/students?student=` | W-22b gains Contact details from the student and Changes | 03 · W-22b | Built |
 | `/staff/sign-in` | W-01 Google sign-in | 03 · 2:355 | Built |
 | `/staff/sign-in?error=not_linked\|wrong_domain\|no_role` | W-02 Account not linked (+ variants) | 03 · 2:376 | Adapted: no "Email the ODeL office" button (no office email in the contract) |
 | `/staff/sign-in?error=suspended\|university_suspended\|cancelled\|expired\|too_many_attempts` | W-01 with a banner per error | 03 · 2:355 | Built (copy written for B0) |

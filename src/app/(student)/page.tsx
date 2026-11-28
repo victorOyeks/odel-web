@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { apiGet, getContext, getSession } from "@/lib/api/server";
 import type { StudentProfile } from "@/lib/types-b1";
 import type { Fee, RegMe } from "@/lib/types-b2";
+import type { ContinueItem } from "@/lib/types-b3";
 import { AuthLayout } from "@/components/auth/auth-layout";
 import { OpensSoon } from "@/components/student/opens-soon";
 import { Welcome } from "@/components/student/auth";
@@ -17,9 +18,14 @@ export default async function StudentHomePage({ searchParams }: PageProps<"/">) 
   if (ctx.data.tenant.status === "SUSPENDED") return <OpensSoon tenant={ctx.data.tenant} />;
   const isStudent = session?.stage === "SIGNED_IN" && session.roles.some((r) => r.role === "STUDENT");
   if (isStudent) {
-    const [profile, fee, reg] = await Promise.all([apiGet<StudentProfile>("/student-profile"), apiGet<Fee>("/payments/fees/current"), apiGet<RegMe>("/registration/me")]);
+    const [profile, fee, reg, cont] = await Promise.all([
+      apiGet<StudentProfile>("/student-profile"),
+      apiGet<Fee>("/payments/fees/current"),
+      apiGet<RegMe>("/registration/me"),
+      apiGet<ContinueItem>("/content/me/continue"),
+    ]);
     if (profile.ok)
-      return <StudentHome tenant={ctx.data.tenant} profile={profile.data} idleSeconds={session!.idleTimeoutSeconds} justActivated={sp.welcome === "1"} fee={fee.ok ? fee.data : null} reg={reg.ok ? reg.data : null} />;
+      return <StudentHome tenant={ctx.data.tenant} profile={profile.data} idleSeconds={session!.idleTimeoutSeconds} justActivated={sp.welcome === "1"} fee={fee.ok ? fee.data : null} reg={reg.ok ? reg.data : null} cont={cont.ok && cont.status === 200 && cont.data ? cont.data : null} />;
   }
   return (
     <AuthLayout ctx={ctx.data} surface="university" student>

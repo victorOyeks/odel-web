@@ -1,0 +1,373 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import type Hls from "hls.js";
+import { api } from "@/lib/api/client";
+import { clock } from "@/lib/b3";
+import { cn } from "@/lib/cn";
+import type { Playback } from "@/lib/types-b3";
+import { Banner } from "@/components/ui/banner";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+
+type Mode = "video" | "audio";
+const BEAT_MS = 20_000;
+
+function xsrf(): string | null {
+  const m = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
+  return m ? decodeURIComponent(m[1]) : null;
+}
+
+/**
+ * L-06 / L-07 / L-08 player. Nothing loads until she presses play (the data cost is shown first); 360p by default, a
+ * quality picker with sizes, audio only (an audio file, or the 240p stream with the picture hidden), speed, resume, and a
+ * progress heartbeat every 20 seconds (and on pause, seek and leaving). HLS plays natively on Safari and iOS, through
+ * hls.js elsewhere (loaded only when needed), with the MP4 as the fallback.
+ */
+export function VideoPlayer({ itemId, title, playback, onDone }: { itemId: string; title: string; playback: Playback; onDone?: () => void }) {
+  const p = playback;
+  const def = p.qualities.find((q) => q.quality === p.defaultQuality) ?? p.qualities.find((q) => q.default) ?? p.qualities[0];
+  const [started, setStarted] = useState(false);
+  const [mode, setMode] = useState<Mode>("video");
+  const [quality, setQuality] = useState<string>(def?.quality ?? "auto");
+  const [playing, setPlaying] = useState(false);
+  const [time, setTime] = useState(p.resumeAt ?? 0);
+  const [duration, setDuration] = useState(p.durationSeconds || 0);
+  const [speed, setSpeed] = useState(1);
+  const [error, setError] = useState<string | null>(null);
+  const [embed, setEmbed] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [note, setNote] = useState<string | null>(p.resumeAt ? `We saved your place at ${clock(p.resumeAt)}. Playing starts there.` : null);
+  const [done, setDone] = useState(false);
+
+  const wrap = useRef<HTMLDivElement>(null);
+  const media = useRef<HTMLMediaElement | null>(null);
+  const hls = useRef<Hls | null>(null);
+  const from = useRef<number>(p.resumeAt ?? 0);
+  const last = useRef<number>(p.resumeAt ?? 0);
+  const seeking = useRef(false);
+  const startAt = useRef<number>(p.resumeAt ?? 0);
+  const wantPlay = useRef(false);
+  const modeRef = useRef<Mode>("video");
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
+
+  const audioFile = p.audio?.kind === "AUDIO_FILE";
+  const q = p.qualities.find((x) => x.quality === quality) ?? def;
+
+  /** Sends what was watched since the last beat (from → to) and where she is. */
+  const beat = useCallback(
+    (keepalive = false) => {
+      const to = Math.floor(last.current);
+      const f = Math.floor(from.current);
+      from.current = to;
+      const body = { positionSeconds: to, fromSeconds: Math.min(f, to), toSeconds: to, mode: modeRef.current === "audio" ? "AUDIO" : "VIDEO", speed: media.current?.playbackRate ?? 1 };
+      if (keepalive) {
+        const t = xsrf();
+        void fetch(`/api/v1/content/me/items/${itemId}/progress`, { method: "POST", keepalive: true, credentials: "same-origin", headers: { "content-type": "application/json", ...(t ? { "x-xsrf-token": t } : {}) }, body: JSON.stringify(body) }).catch(() => undefined);
+        return;
+      }
+      void api<{ done: boolean; percentWatched: number }>("POST", `/content/me/items/${itemId}/progress`, body).then((r) => {
+        if (r.ok && r.data.done && !done) {
+          setDone(true);
+          onDone?.();
+        }
+      });
+    },
+    [itemId, done, onDone],
+  );
+
+  // Heartbeat while playing; a last one when she leaves the page.
+  useEffect(() => {
+    if (!playing) return;
+    const t = window.setInterval(() => beat(), BEAT_MS);
+    return () => window.clearInterval(t);
+  }, [playing, beat]);
+  useEffect(() => {
+    const leave = () => {
+      if (started) beat(true);
+    };
+    window.addEventListener("pagehide", leave);
+    return () => window.removeEventListener("pagehide", leave);
+  }, [started, beat]);
+
+  // Load the source for the current mode and quality.
+  useEffect(() => {
+    if (!started || embed) return;
+    const el = media.current;
+    if (!el) return;
+    let cancelled = false;
+    setError(null);
+    hls.current?.destroy();
+    hls.current = null;
+    const src =
+      mode === "audio" && p.audio
+        ? audioFile
+          ? { mp4: p.audio.url }
+          : p.audio.url.includes(".m3u8")
+            ? { hls: p.audio.url, mp4: p.qualities.find((x) => x.quality === "240p")?.mp4Url ?? undefined }
+            : { mp4: p.audio.url }
+        : quality === "auto"
+          ? { hls: p.auto?.hlsUrl, mp4: def?.mp4Url ?? undefined }
+          : { hls: q?.hlsUrl ?? undefined, mp4: q?.mp4Url ?? undefined };
+    const fail = () => !cancelled && setError(mode === "audio" ? "The audio did not load. Check your connection and try again." : "This video did not load. Check your connection and try again, or switch to Audio only to use less data.");
+    const onMeta = () => {
+      if (startAt.current > 3 && (!el.duration || startAt.current < el.duration - 5)) el.currentTime = startAt.current;
+      el.playbackRate = speed;
+      if (el.duration && Number.isFinite(el.duration)) setDuration(el.duration);
+      if (wantPlay.current) el.play().catch(() => setPlaying(false));
+    };
+    el.addEventListener("loadedmetadata", onMeta, { once: true });
+    (async () => {
+      if (src.hls && el.canPlayType("application/vnd.apple.mpegurl")) {
+        el.src = src.hls;
+      } else if (src.hls) {
+        const H = (await import("hls.js")).default;
+        if (cancelled) return;
+        if (H.isSupported()) {
+          const h = new H({ capLevelToPlayerSize: true });
+          hls.current = h;
+          h.on(H.Events.ERROR, (_e, data) => {
+            if (!data.fatal) return;
+            h.destroy();
+            hls.current = null;
+            if (src.mp4 && !cancelled) el.src = src.mp4;
+            else fail();
+          });
+          h.loadSource(src.hls);
+          h.attachMedia(el);
+        } else if (src.mp4) el.src = src.mp4;
+        else fail();
+      } else if (src.mp4) {
+        el.src = src.mp4;
+      } else fail();
+    })();
+    const onErr = () => {
+      if (!hls.current) fail();
+    };
+    el.addEventListener("error", onErr);
+    return () => {
+      cancelled = true;
+      el.removeEventListener("loadedmetadata", onMeta);
+      el.removeEventListener("error", onErr);
+    };
+    // speed is applied separately; reloading on a speed change would waste data.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [started, mode, quality, embed, reload]);
+
+  useEffect(() => () => hls.current?.destroy(), []);
+  useEffect(() => {
+    if (media.current) media.current.playbackRate = speed;
+  }, [speed]);
+
+  /** Change quality or mode without losing her place. */
+  function switchTo(next: { mode?: Mode; quality?: string }) {
+    const el = media.current;
+    if (el && started) {
+      startAt.current = el.currentTime;
+      wantPlay.current = !el.paused;
+      beat();
+    }
+    if (next.mode) setMode(next.mode);
+    if (next.quality) setQuality(next.quality);
+  }
+
+  function start(m: Mode) {
+    wantPlay.current = true;
+    setMode(m);
+    setStarted(true);
+    setNote(null);
+  }
+
+  const toggle = () => {
+    const el = media.current;
+    if (!el) return;
+    if (el.paused) el.play().catch(() => setError("Press play again to start."));
+    else el.pause();
+  };
+  const skip = (d: number) => {
+    const el = media.current;
+    if (el) el.currentTime = Math.max(0, Math.min((el.duration || duration) - 1, el.currentTime + d));
+  };
+
+  const handlers = {
+    onPlay: () => {
+      setPlaying(true);
+      from.current = media.current?.currentTime ?? from.current;
+    },
+    onPause: () => {
+      setPlaying(false);
+      beat();
+    },
+    onEnded: () => {
+      setPlaying(false);
+      beat();
+    },
+    onTimeUpdate: () => {
+      const el = media.current;
+      if (!el || seeking.current) return;
+      last.current = el.currentTime;
+      setTime(el.currentTime);
+    },
+    onSeeking: () => {
+      if (!seeking.current) {
+        seeking.current = true;
+        beat();
+      }
+    },
+    onSeeked: () => {
+      seeking.current = false;
+      const el = media.current;
+      if (el) {
+        from.current = el.currentTime;
+        last.current = el.currentTime;
+        setTime(el.currentTime);
+      }
+    },
+    onDurationChange: () => {
+      const d = media.current?.duration;
+      if (d && Number.isFinite(d)) setDuration(d);
+    },
+  };
+
+  const costLine = mode === "audio" && p.audio ? `Audio only · ${p.audio.sizeLabel} · ${p.audio.perMinuteLabel}` : quality === "auto" ? "Auto quality · changes with your connection" : q ? `${q.quality} · ${q.sizeLabel} for the whole lecture · ${q.perMinuteLabel}` : "";
+  const setRef = (el: HTMLMediaElement | null) => {
+    media.current = el;
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div ref={wrap} className="relative overflow-hidden rounded-lg bg-[#16181d] text-white">
+        {embed && p.embedUrl ? (
+          <iframe src={p.embedUrl} title={title} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen className="aspect-video w-full border-0" />
+        ) : !started ? (
+          <div className="flex aspect-video flex-col items-center justify-center gap-3 p-4 text-center">
+            <p className="text-label-lg">{title}</p>
+            <p className="text-body-sm opacity-80">
+              {def ? `Plays at ${def.quality}: about ${def.sizeLabel} for the whole lecture (${def.perMinuteLabel.replace(/^about /, "")}).` : "Plays when you press play."}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button size="lg" variant="accent" leadingIcon="play_arrow" onClick={() => start("video")}>
+                {p.resumeAt ? `Resume at ${clock(p.resumeAt)}` : `Play at ${quality === "auto" ? "auto quality" : quality}`}
+              </Button>
+              {p.audio ? (
+                <button type="button" onClick={() => start("audio")} className="inline-flex h-12 items-center gap-2 rounded-md border border-white/60 px-4 text-label hover:bg-white/10">
+                  <Icon name="headphones" /> Audio only · {p.audio.sizeLabel}
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : (
+          <>
+            {mode === "audio" && audioFile ? (
+              <audio ref={setRef} preload="none" className="hidden" {...handlers} />
+            ) : (
+              <video ref={setRef} preload="none" playsInline className={cn("w-full bg-black", mode === "audio" ? "hidden" : "aspect-video")} onClick={toggle} {...handlers} />
+            )}
+            {mode === "audio" ? (
+              <div className="flex aspect-[3/1] flex-col items-center justify-center gap-1 p-4 text-center sm:aspect-[4/1]">
+                <Icon name="headphones" size={32} />
+                <p className="text-label-lg">Audio only</p>
+                <p className="text-body-sm opacity-80">{p.audio?.saving ?? "The picture is off to save data."}</p>
+              </div>
+            ) : null}
+            {error ? (
+              <div role="alert" className="absolute inset-x-0 top-0 flex flex-col items-center gap-2 bg-black/80 p-4 text-center text-body">
+                {error}
+                <div className="flex flex-wrap justify-center gap-2">
+                  <button type="button" className="inline-flex h-10 items-center rounded-md border border-white/60 px-3 text-label" onClick={() => {
+                      switchTo({});
+                      setReload((n) => n + 1);
+                    }}>
+                    Try again
+                  </button>
+                  {p.embedUrl ? (
+                    <button type="button" className="inline-flex h-10 items-center rounded-md border border-white/60 px-3 text-label" onClick={() => setEmbed(true)}>
+                      Use the backup player
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+            <div className="flex flex-col gap-1 bg-black/60 px-3 pt-2 pb-2">
+              <input
+                type="range"
+                aria-label="Position"
+                min={0}
+                max={Math.max(1, Math.floor(duration))}
+                step={1}
+                value={Math.floor(time)}
+                onChange={(e) => {
+                  const el = media.current;
+                  if (el) el.currentTime = Number(e.target.value);
+                  setTime(Number(e.target.value));
+                }}
+                className="w-full accent-[var(--accent,#f59e0b)]"
+              />
+              <div className="flex items-center gap-1">
+                <button type="button" aria-label="Back 10 seconds" onClick={() => skip(-10)} className="flex size-10 items-center justify-center rounded-md hover:bg-white/10">
+                  <Icon name="replay_10" size={24} />
+                </button>
+                <button type="button" aria-label={playing ? "Pause" : "Play"} onClick={toggle} className="flex size-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25">
+                  <Icon name={playing ? "pause" : "play_arrow"} size={24} />
+                </button>
+                <button type="button" aria-label="Forward 10 seconds" onClick={() => skip(10)} className="flex size-10 items-center justify-center rounded-md hover:bg-white/10">
+                  <Icon name="forward_10" size={24} />
+                </button>
+                <span className="ml-1 font-mono text-body-sm tabular-nums">
+                  {clock(time)} / {clock(duration)}
+                </span>
+                <span className="flex-1" />
+                <label className="flex items-center gap-1 text-body-sm">
+                  <span className="sr-only">Speed</span>
+                  <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} className="h-9 rounded-md bg-white/10 px-1.5 text-white">
+                    {(p.speeds.length ? p.speeds : [1, 1.25, 1.5, 2]).map((s) => (
+                      <option key={s} value={s} className="text-ink">
+                        {s}x
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {mode === "video" ? (
+                  <button type="button" aria-label="Full screen" onClick={() => (document.fullscreenElement ? document.exitFullscreen() : wrap.current?.requestFullscreen?.())} className="flex size-10 items-center justify-center rounded-md hover:bg-white/10">
+                    <Icon name="fullscreen" size={24} />
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <p className="text-body-sm text-ink-2">{costLine}</p>
+        <div role="group" aria-label="Quality and audio" className="flex flex-wrap gap-2">
+          {p.auto ? <QualityChip on={mode === "video" && quality === "auto"} onClick={() => switchTo({ mode: "video", quality: "auto" })} label="Auto" sub="changes with your connection" /> : null}
+          {p.qualities.map((x) => (
+            <QualityChip key={x.quality} on={mode === "video" && quality === x.quality} onClick={() => switchTo({ mode: "video", quality: x.quality })} label={`${x.quality}${x.quality === def?.quality ? " (default)" : ""}`} sub={x.sizeLabel} />
+          ))}
+          {p.audio ? <QualityChip on={mode === "audio"} icon onClick={() => (started ? switchTo({ mode: "audio" }) : start("audio"))} label="Audio only" sub={`${p.audio.sizeLabel} · ${p.audio.saving}`} /> : null}
+        </div>
+      </div>
+      {done ? <Banner tone="success" title="Marked done">You have watched 90% of this lecture.</Banner> : note ? <Banner tone="info" icon="history" title={note} /> : null}
+    </div>
+  );
+}
+
+function QualityChip({ on, onClick, label, sub, icon }: { on: boolean; onClick: () => void; label: string; sub: string; icon?: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={cn("flex min-h-12 flex-col items-start rounded-md border px-3 py-1.5 text-left md:min-h-0", on ? "border-brand bg-brand-subtle" : "border-line-strong bg-surface hover:bg-subtle")}
+    >
+      <span className={cn("flex items-center gap-1 text-label", on ? "text-brand" : "text-ink")}>
+        {icon ? <Icon name="headphones" size={16} /> : null}
+        {label}
+      </span>
+      <span className="text-body-sm text-ink-2">{sub}</span>
+    </button>
+  );
+}
