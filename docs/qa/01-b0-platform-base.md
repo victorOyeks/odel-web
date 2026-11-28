@@ -9,6 +9,8 @@ This script tests **phase B0**, the base every later phase builds on. It covers:
 - the university's **own address** (its platform address works at once) and the **invitation email** to its first admin;
 - the **first admin's sign-in**: Google (the dev stand-in), two-step setup with a QR code, 8 backup codes, and the empty
   **setup checklist** in the university's colours;
+- **the staff sign-in method per university** (section 11): Google Workspace, Microsoft 365 (dev stand-in) or a code emailed to
+  the work address, and changing it later;
 - **sessions**: signing out, signing in with a code or a backup code, three wrong codes, trusting a computer, the idle warning;
 - **universities kept apart**: one university's staff cannot see or enter another's;
 - a university's **own domain** (optional): the DNS record to add, Check now, live;
@@ -59,7 +61,8 @@ Use a separate browser profile or private window per person, so you can stay sig
 1. **Do:** Add a university. **Expect:** Step 1 of 4 · Details, all fields empty.
 2. **Do:** Next: branding with nothing filled in. **Expect:** each required field says what is missing; you stay on step 1.
 3. **Do:** fill in: Full name `QA University 1`, Short name `QA ODeL`, Own web address `odl.qa.test`, Short address `wesley`,
-   First admin `QA Admin`, email `yourname+qa1@gmail.com`, Staff Google domain `gmail.com` → Next.
+   First admin `QA Admin`, email `yourname+qa1@gmail.com`, Staff email domain `gmail.com`, Staff sign-in left on
+   **Google Workspace** (it is chosen by default) → Next.
    **Expect:** Own web address: "Use a real domain the university controls; test domains like .test or example.com can never be reached".
 4. **Do:** clear Own web address → Next. **Expect:** Short address: already used by another university (Wesley).
 5. **Do:** Short address `qa1` → Next. **Expect:** step 2 · Branding. The Short address hint showed the platform address
@@ -67,6 +70,9 @@ Use a separate browser profile or private window per person, so you can stay sig
 6. **Do:** Main colour `#F5D76E`. **Expect:** "Text on it is hard to read (1.x : 1)"; you cannot go on.
 7. **Do:** Main colour `#0F6E6E`, Accent `#E07A2E`, upload a square PNG or SVG logo under 2 MB. **Expect:** "reads well",
    the preview shows the colours and logo. Try a 3 MB file or a JPG: refused with a clear message.
+7b. **Expect** on step 1: the field is called **Staff email domain** with the hint "Staff sign in with their work email on this
+   domain, for example …", and **Staff sign-in** offers three cards: Google Workspace, Microsoft 365, Email code (any email
+   provider, e.g. Zoho). Nothing says "Staff Google domain" any more.
 8. **Do:** Next: rules and payments. **Expect:** step 3 says the defaults are used for now and the university's admin sets
    them later. **Do:** Next: review. **Expect:** every value you entered; Own web address "None yet · can be added later".
 9. **Do:** Back, change something, Next again. **Expect:** your other entries are kept.
@@ -157,6 +163,62 @@ Repeat a few steps at 390 px (phone) and 768 / 1024 px (tablet), or on real devi
 
 There is no "delete university" in the console. When you are done, send the project owner the short addresses you created
 (`qa1`, `qa2`, …); they are removed on dev with everything that belongs to them. Delete your downloaded backup codes.
+
+## 11 · Staff sign-in methods: Microsoft 365 and email code (console + your Gmail)
+
+Each university chooses how its staff prove who they are; the authenticator two-step follows every method. On dev,
+Microsoft is the stand-in page (like Google's) until the platform's Microsoft app is registered.
+
+**Microsoft 365**
+
+1. **Do:** add `QA University 2` (short address `qa2`, staff email domain `gmail.com`, first admin `yourname+qa2@gmail.com`),
+   choose **Microsoft 365** on step 1, and create it. **Expect:** review shows "Staff sign-in · Microsoft 365"; the university
+   page has a **Staff sign-in** card showing Microsoft 365.
+2. **Do:** open the invitation email. **Expect:** "Sign in with your Microsoft work account (your @gmail.com address) here:";
+   the word Google does not appear.
+3. **Do:** open `https://qa2.odel-dev.oyeksglobal.com/staff/sign-in`. **Expect:** "Use your @gmail.com Microsoft account",
+   one button **Continue with Microsoft**, no Google button; "After Microsoft, you confirm it is you with a 6-digit code".
+4. **Do:** Continue with Microsoft. **Expect:** "Choose an account" tagged *Development sign-in · Microsoft stand-in*, with
+   "Microsoft work account email" for another address.
+5. **Do:** type `someone@yahoo.com`. **Expect:** back on sign-in: not a university account (wrong domain).
+   **Do:** type `nobody+x@gmail.com`. **Expect:** "The Microsoft account you chose is not on the staff list".
+6. **Do:** choose QA Admin. **Expect:** two-step set-up (W-04) exactly as in section 3; then the checklist.
+7. **Do:** open `https://qa2.odel-dev.oyeksglobal.com/api/v1/auth/google/start`. **Expect:** back on sign-in with "This
+   university signs staff in another way".
+
+**Email code (any email provider)**
+
+8. **Do:** add `QA University 3` (`qa3`, domain `gmail.com`, first admin `yourname+qa3@gmail.com`) with **Email code**.
+   **Expect:** the invitation says "Sign in with a code sent to your work email (your @gmail.com address) here:".
+9. **Do:** open qa3's staff sign-in. **Expect:** a **Work email** box and **Email me a code**; no Google or Microsoft button.
+10. **Do:** enter `someone@yahoo.com`. **Expect:** "someone@yahoo.com is not a QA University 3 address. Use your @gmail.com work
+    email." under the box.
+11. **Do:** enter `yourname+nobody@gmail.com` (not on the staff list). **Expect:** "Check your email · If … is a staff account at
+    QA University 3, we have sent it a 6-digit code" and a 1-minute wait before *Send a new code*: **exactly the same** as for a
+    real staff member. No email arrives (check the dev email log too). The audit trail shows *Sign-in refused … (not_linked, Email code)*.
+12. **Do:** Use a different email → `yourname+qa3@gmail.com`. **Expect:** the same screen; within a minute an email
+    "Your QA University 3 staff sign-in code: 123456".
+13. **Do:** type a wrong code twice. **Expect:** "That code is not right. 2 tries left …", then "1 try left …".
+    **Do:** a third wrong code. **Expect:** "That code was wrong three times, so we sent a new one …" and a second email.
+14. **Do:** type the first (old) code. **Expect:** refused. **Do:** type the newest code. **Expect:** two-step set-up (W-04), then
+    the checklist. The audit trail says "signed in (an emailed code and a new two-step code)".
+15. **Do:** sign out; ask for a code; wait more than 15 minutes; type it. **Expect:** "That code has expired. Send a new one."
+16. **Do:** ask for codes 5 times within an hour (wait a minute between). **Expect:** the 6th is refused: "You have asked for 5
+    codes in the last hour. Try again in … minutes". The same happens for an address that is not on the staff list.
+17. **Do:** as the qa3 admin, People & roles → Invite `yourname+qa3b@gmail.com`. **Expect:** the invite dialog says "They sign in
+    with a code sent to their work email"; their invitation email says the same. Suspend that person, then try to sign in as
+    them. **Expect:** the sign-in page shows the same "Check your email" screen; their inbox gets "You cannot sign in … your
+    staff account is suspended" and no code.
+
+**Changing the method later (console)**
+
+18. **Do:** open QA University 2 → Staff sign-in → **Change** → Email code → Save. **Expect:** "Change to Email code?" explains
+    that staff keep their accounts, roles and authenticator; **Change sign-in** saves it with "Saved …".
+19. **Do:** sign in to qa2 as QA Admin with an emailed code. **Expect:** "Enter your 6-digit code" (W-03), not a new set-up: the
+    same account and authenticator.
+20. **Do:** Audit trail, QA University 2. **Expect:** "Changed QA University 2's staff sign-in from Microsoft 365 to Email code".
+21. **Do:** at 390 px, repeat steps 9–14 and 18. **Expect:** the code boxes, the three method cards and the change dialog fit the
+    screen without sideways scrolling.
 
 ## Defects
 

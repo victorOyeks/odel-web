@@ -135,8 +135,8 @@ export async function peopleRoute(ctx: B1Ctx): Promise<Response | null> {
     const fields: Record<string, string> = {};
     if (!b.fullName?.trim()) fields.fullName = "Enter their full name.";
     const email = (b.email ?? "").trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fields.email = "Enter their university email.";
-    else if (!email.endsWith(`@${domain}`)) fields.email = `Use an @${domain} address: staff sign in with the university's Google accounts.`;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fields.email = "Enter their work email.";
+    else if (!email.endsWith(`@${domain}`)) fields.email = `Use their @${domain} work email: staff sign in with an address on the staff email domain.`;
     checkRoles(u, b.roles, fields);
     if (Object.keys(fields).length) return invalid(fields);
     if (u.people.some((p) => p.email.toLowerCase() === email)) return err(409, "email_taken", `${email} already has an account here.`, { fields: { email: `${email} already has an account here.` } });

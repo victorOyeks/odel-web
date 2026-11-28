@@ -1,3 +1,4 @@
+import { staffDomainOf, staffSignInOf } from "@/lib/staff-sign-in";
 import type { Metadata } from "next";
 import { apiGet, getContext, getSession } from "@/lib/api/server";
 import { expectSession } from "@/lib/guard";
@@ -18,5 +19,5 @@ export default async function PeoplePageRoute({ searchParams }: PageProps<"/staf
   const [res, ctx, session] = await Promise.all([apiGet<PeoplePage>(`/people?${q}`).then(expectSession), getContext(), getSession()]);
   if (!res.ok) return <LoadFailed result={res} what="People & roles" />;
   const canEdit = session?.roles.find((r) => r.id === session.activeRoleId)?.role === "ODEL_ADMIN";
-  return <PeopleView data={res.data} filters={filters} domain={ctx.ok ? ctx.data.tenant.googleDomain ?? "" : ""} myEmail={session?.user.email ?? ""} canEdit={canEdit} openId={str(sp.person) || null} />;
+  return <PeopleView data={res.data} filters={filters} domain={ctx.ok ? staffDomainOf(ctx.data.tenant) : ""} signIn={ctx.ok ? staffSignInOf(ctx.data.tenant) : "GOOGLE"} myEmail={session?.user.email ?? ""} canEdit={canEdit} openId={str(sp.person) || null} />;
 }

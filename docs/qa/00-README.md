@@ -7,9 +7,11 @@ provider console: https://odel-console-dev.oyeksglobal.com · API docs: https://
 positive and negative scenarios and any edge cases you find, such as empty or invalid input, the wrong role, another
 university's data, repeated or cancelled actions, and refreshing or going back in the middle of a flow.
 
-**Sign-in on dev.** There is no Google sign-in on dev yet. "Continue with university Google account" opens a page titled
-**Choose an account** that stands in for Google: pick a person or type an email. Everything after it (the two-step code,
-sessions, roles) is the real thing.
+**Sign-in on dev.** Each university chooses how its staff sign in: Google Workspace, Microsoft 365 or a code emailed to the
+work address. There is no real Google or Microsoft sign-in on dev yet: "Continue with university Google account" and
+"Continue with Microsoft" open a page titled **Choose an account** that stands in for them (tagged *Google stand-in* or
+*Microsoft stand-in*): pick a person or type an email. Email codes are real emails. Everything after the first step (the
+two-step code, sessions, roles) is the real thing.
 
 **Two-step codes.** Every staff account uses an authenticator app (Google Authenticator, Microsoft Authenticator, Authy). Ask
 the project owner for the shared test accounts' setup keys and backup codes; they are never written in this repository.
@@ -21,6 +23,6 @@ Addresses on test domains (`.test`, `example.com`) are recorded as *Not sent: te
 
 | # | Script | What it covers | Status |
 |---|---|---|---|
-| 01 | `01-b0-platform-base.md` | B0 Platform base: provider console sign-in, adding a university (details, branding with the readability check, review, create), its platform address and invitation email, the first admin's sign-in with two-step setup and backup codes, the empty setup checklist, signing out and in (backup code, three wrong codes, trust this computer), universities kept apart, own domains (DNS record, Check now, live), audit trail, phone and tablet sizes | Ready |
+| 01 | `01-b0-platform-base.md` | B0 Platform base: provider console sign-in, adding a university (details, branding with the readability check, review, create), its platform address and invitation email, the first admin's sign-in with two-step setup and backup codes, the empty setup checklist, signing out and in (backup code, three wrong codes, trust this computer), universities kept apart, own domains (DNS record, Check now, live), audit trail, phone and tablet sizes; staff sign-in per university (Google Workspace, Microsoft 365, email code: wrong domain, same answer for unknown addresses, wrong and expired codes, rate limit, suspended) and changing the method | Ready |
 | 02 | `02-b1-setup-and-students.md` | B1 Set up a session and let students in: the setup checklist from real data, sessions and semesters, faculties, departments and programmes (one by one and by CSV with a row report), course catalogue, study centres and rooms, People & roles (invite, bulk invite, roles, suspend, two-step reset), staffing, grading rules with weight and band checks, student import with a row report and history, add a student, welcome emails (wording, test, send, delivery report), student activation by matric and emailed code, sign-in lockout and suspension, password reset, Home, the university's audit log, phone sizes and keyboard | Ready |
 | 03 | `03-b2-pay-and-register.md` | B2 Pay and register: the provider's fee, split and settlement account (verify, confirm, masked), Add a university step 3, the student's fee card in every state with Paystack's charge, paying by card, transfer and USSD with Paystack test mode (declined, closed, expired, confirming, coming back), receipt and payment history, paid twice and reversed, course registration (not open, fee block, live unit counter, over and under the limits, review, slip PDF, slip check), late registration with a document, course changes, approvals by the coordinator and the ODeL office, payments and registration reports, rules, carry-overs, moving a student to another centre, the settlement report, phone sizes and keyboard | Ready |

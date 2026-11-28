@@ -78,7 +78,7 @@ test("three roles: W-06 choose role, then S-03 role switcher", async ({ page }) 
 });
 
 test("W-02 variants", async ({ page }) => {
-  await signInAs(page, wesley("/staff/sign-in"), /^Google account not linked/);
+  await signInAs(page, wesley("/staff/sign-in"), /^Account not on the staff list/);
   await expect(page.getByRole("heading", { name: "We could not find your staff record" })).toBeVisible();
   await expect(page.getByText("The Google account you chose is not on the staff list")).toBeVisible();
 

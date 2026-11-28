@@ -47,7 +47,7 @@ See `.env.example`.
 ## How it talks to the API
 
 - The browser only talks to this host. `src/app/api/[...path]/route.ts` forwards `/api/*` to `ODEL_API_URL`, adds `X-Odel-Host` (the browser's host), and passes redirects (`redirect: "manual"`), bodies (including file PUTs to `/api/v1/dev/storage/**`) and every `Set-Cookie` through untouched, so session and CSRF cookies are first-party.
-- Google sign-in is browser navigation to `/api/v1/auth/google/start?returnTo=…` through that proxy. The chain ends at `/auth/continue`, which reads `GET /session` and routes by stage.
+- Google and Microsoft sign-in are browser navigation to `/api/v1/auth/{google|microsoft}/start?returnTo=…` through that proxy (the university's `staffSignIn` decides which button shows; `EMAIL_CODE` shows a work-email box and posts to `/api/v1/auth/email-code/*`). The chain ends at `/auth/continue`, which reads `GET /session` and routes by stage.
 - Server components read with `apiGet()` (`src/lib/api/server.ts`), forwarding the cookie and host. Every write goes from the browser through `api()` (`src/lib/api/client.ts`), which sends `X-XSRF-TOKEN` from the `XSRF-TOKEN` cookie.
 - Branding: the root layout calls `GET /public/context` and writes the university's colours as CSS variables (`src/lib/brand.ts` derives the tints), so a new university needs no code change.
 
@@ -60,6 +60,12 @@ See `.env.example`.
 - every sign-in error: not linked, no role, wrong domain, suspended, cancelled, expired.
 
 Codes: any 6 digits except `000000`; backup codes look like `4827-1930`.
+
+Staff sign-in per university (`staffSignIn` in `/public/context`): Wesley and Crestfield use Google, **Lakeside**
+(`http://lakeside.localhost:3000/staff/sign-in`) uses Microsoft 365 ("Continue with Microsoft" opens the same mock page,
+titled Mock Microsoft sign-in) and **Northgate** (`http://northgate.localhost:3000/staff/sign-in`) uses email codes: type any
+`@northgate.edu.ng` address; code `000000` is wrong (three times sends a new code), `999999` has expired, any other 6 digits
+works and continues as the first ODeL admin. Change a university's method in the console on its page (Staff sign-in → Change).
 
 B2 in mock mode: the student **Tunde Ajayi** (`WU/ODL/24/0166`, password `Password1`) starts unpaid; card payments open a stand-in checkout (Pay, Decline, Close); a transfer or USSD "I have…" is confirmed about 15 seconds later. Wesley's seed also has a paid and registered student, a confirming transfer, a paid-twice refund and a reversal. Set the registration window for the demo with `http://wesley.localhost:3000/api/v1/dev/mock-b2?window=NOT_OPEN|OPEN|LATE|CLOSED|NOT_SET`. The coordinator is the "Admin with three roles" persona (Akure).
 

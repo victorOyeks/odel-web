@@ -10,6 +10,8 @@ import type {
   SessionStage,
   TenantListItem,
 } from "@/lib/types";
+import type { StaffSignIn } from "@/lib/types";
+import { staffSignInLabel } from "@/lib/staff-sign-in";
 import { normaliseHex, whiteTextPasses, contrast, formatRatio } from "@/lib/brand";
 import { surfaceForHost, signInPath, safeNext } from "@/lib/host";
 import {
@@ -159,7 +161,9 @@ function context(host: string): PublicContext | null {
       primaryColor: t.branding.primaryColor,
       accentColor: t.branding.accentColor,
       logoUrl: t.branding.logoUrl,
-      googleDomain: t.googleDomain,
+      staffEmailDomain: t.staffEmailDomain,
+      staffSignIn: t.staffSignIn,
+      googleDomain: t.staffEmailDomain,
       status: t.status,
     },
     devSignIn: true,
@@ -265,7 +269,7 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
     setCookies.forEach((c) => res.headers.append("set-cookie", c));
     return res;
   };
-  const isBrowserNav = path.startsWith("/auth/google") || path.startsWith("/dev/");
+  const isBrowserNav = path.startsWith("/auth/google") || path.startsWith("/auth/microsoft") || path.startsWith("/dev/");
   if (method !== "GET" && method !== "HEAD" && !path.startsWith("/dev/storage/")) {
     if (!jar["XSRF-TOKEN"] || req.headers.get("x-xsrf-token") !== jar["XSRF-TOKEN"]) {
       return withCookies(err(403, "csrf", "Your page is out of date. Refresh and try again."));
@@ -305,13 +309,17 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
     }
 
     // ---- staff sign-in (browser navigation)
-    if (method === "GET" && path === "/auth/google/start") {
+    if (method === "GET" && (path === "/auth/google/start" || path === "/auth/microsoft/start")) {
       const returnTo = safeNext(url.searchParams.get("returnTo"), surface === "console" ? "/" : "/staff");
       if (surface === "university" && tenantForHost(host)?.status === "SUSPENDED") {
         return redirect(`${signInPath(surface)}?error=university_suspended`);
       }
-      return redirect(`/dev/mock-google?returnTo=${encodeURIComponent(returnTo)}`);
+      const provider = path === "/auth/microsoft/start" ? "MICROSOFT" : "GOOGLE";
+      const method_ = surface === "console" ? "GOOGLE" : tenantForHost(host)?.staffSignIn ?? "GOOGLE";
+      if (provider !== method_) return redirect(`${signInPath(surface)}?error=wrong_method`);
+      return redirect(`/dev/mock-google?returnTo=${encodeURIComponent(returnTo)}${provider === "MICROSOFT" ? "&provider=microsoft" : ""}`);
     }
+    if (path.startsWith("/auth/email-code/")) return emailCode();
     if (method === "GET" && path === "/dev/mock-sign-in") {
       const persona = PERSONAS.find((p) => p.key === url.searchParams.get("persona"));
       const returnTo = safeNext(url.searchParams.get("returnTo"), surface === "console" ? "/" : "/staff");
@@ -337,7 +345,8 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
       };
       if (s.stage === "MFA_REQUIRED" && trusted) afterMfa(s);
       st.sessions.set(s.id, s);
-      audit(s, "SIGN_IN", `${sessionBody(s).user.fullName} signed in with Google`, tenantForHost(host));
+      const via = url.searchParams.get("via") ?? (tenantForHost(host)?.staffSignIn === "MICROSOFT" && surface === "university" ? "Microsoft" : "Google");
+      audit(s, "SIGN_IN", `${sessionBody(s).user.fullName} signed in with ${via}`, tenantForHost(host));
       if (surface === "university") {
         const b = sessionBody(s);
         uniFor(host).audit.unshift({
@@ -345,7 +354,7 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
           at: new Date().toISOString(),
           type: "SIGN_IN",
           action: "SIGN_IN",
-          summary: `${b.user.fullName} signed in (Google${s.stage === "MFA_SETUP" ? ", setting up two-step" : " and two-step code"})`,
+          summary: `${b.user.fullName} signed in (${via}${s.stage === "MFA_SETUP" ? ", setting up two-step" : " and two-step code"})`,
           actor: { id: b.user.id, fullName: b.user.fullName, role: b.roles[0]?.role ?? null, roleLabel: b.roles[0]?.roleLabel ?? null },
           ip: "127.0.0.1",
         });
@@ -499,7 +508,7 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
         path,
         method,
         uni: uniFor(host),
-        tenant: { name: t.name, googleDomain: t.googleDomain, portalUrl: t.portalUrl ?? `http://${host}` },
+        tenant: { name: t.name, googleDomain: t.staffEmailDomain ?? t.googleDomain ?? "", portalUrl: t.portalUrl ?? `http://${host}` },
         staff: signedInStaff ? { id: signedInStaff.user.id, fullName: signedInStaff.user.fullName, email: signedInStaff.user.email, role: active?.role, roleLabel: active?.roleLabel ?? "" } : null,
         studentId: session?.studentId ?? null,
         uploads: st.uploads,
@@ -533,6 +542,47 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
     }
 
     return err(404, "not_found", "Nothing here.");
+  }
+
+  /** Staff sign-in by emailed code (EMAIL_CODE universities). Mock codes: 000000 is wrong, 999999 has expired, any other works. */
+  async function emailCode(): Promise<Response> {
+    const t = tenantForHost(host);
+    if (surface !== "university" || !t) return err(409, "wrong_method", "The provider console signs in with Google.");
+    if (t.status === "SUSPENDED") return err(403, "university_suspended", `${t.name}'s portal is paused, so nobody can sign in at the moment. Contact the ODeL office for help.`);
+    if (t.staffSignIn !== "EMAIL_CODE") return err(409, "wrong_method", `${t.name} staff sign in with ${t.staffSignInLabel}. Reload the sign-in page to continue.`);
+    const flows = (g as unknown as { __odelCodes?: Map<string, { email: string; tries: number; returnTo: string }> }).__odelCodes ?? new Map();
+    (g as unknown as { __odelCodes?: typeof flows }).__odelCodes = flows;
+    const b = (await req.json().catch(() => ({}))) as { email?: string; returnTo?: string; flowId?: string; code?: string };
+    const sent = (flowId: string, email: string) =>
+      json(200, { flowId, email, codeSent: true, expiresInSeconds: 900, resendInSeconds: 60, sendsLeftThisHour: 4 });
+    if (path === "/auth/email-code/start") {
+      const email = (b.email ?? "").trim().toLowerCase();
+      const domain = t.staffEmailDomain;
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err(400, "invalid", "Enter your work email.", { fields: { email: `Enter your work email, for example name@${domain}.` } });
+      if (!email.endsWith(`@${domain}`)) {
+        const m = `${email} is not a ${t.name} address. Use your @${domain} work email.`;
+        return err(400, "wrong_domain", m, { fields: { email: m } });
+      }
+      const id = crypto.randomUUID();
+      flows.set(id, { email, tries: 0, returnTo: safeNext(b.returnTo ?? null, "/staff") });
+      return sent(id, email);
+    }
+    const flow = flows.get(b.flowId ?? "");
+    if (!flow) return err(410, "expired", "This took too long. Enter your work email again.");
+    if (path === "/auth/email-code/resend") return err(429, "resend_too_soon", "Wait 60 seconds before asking for another code.", { retryInSeconds: 60 });
+    const code = String(b.code ?? "");
+    if (code === "999999") return err(410, "code_expired", "That code has expired. Send a new one.");
+    if (code === "000000" || !/^\d{6}$/.test(code)) {
+      flow.tries += 1;
+      if (flow.tries >= 3) {
+        flow.tries = 0;
+        return err(400, "new_code_sent", `That code was wrong three times, so we sent a new one to ${flow.email}. Use the newest email.`, { resendInSeconds: 60, expiresInSeconds: 900 });
+      }
+      const left = 3 - flow.tries;
+      return err(400, "wrong_code", `That code is not right. ${left} ${left === 1 ? "try" : "tries"} left before we send a new one.`, { attemptsLeft: left });
+    }
+    flows.delete(b.flowId!);
+    return json(200, { next: `/api/v1/dev/mock-sign-in?persona=admin-new&via=${encodeURIComponent("an emailed code")}&returnTo=${encodeURIComponent(flow.returnTo)}` });
   }
 
   async function platform(): Promise<Response> {
@@ -594,13 +644,15 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
       };
       need(b.name, "name", "Enter the university’s full name");
       need(b.shortName, "shortName", "Enter a short name");
-      need(b.googleDomain, "googleDomain", "Enter the staff Google domain");
+      const domain = (b.staffEmailDomain ?? (b as { googleDomain?: string }).googleDomain ?? "").replace(/^@/, "").toLowerCase();
+      need(domain, "staffEmailDomain", "Enter the staff email domain: the part after @ in staff work emails, for example wesleyuni.edu.ng.");
+      if (b.staffSignIn && !["GOOGLE", "MICROSOFT", "EMAIL_CODE"].includes(b.staffSignIn)) fields.staffSignIn = "Choose how staff sign in: Google Workspace, Microsoft 365 or Email code.";
       need(b.firstAdmin?.fullName, "firstAdmin.fullName", "Enter the first admin’s name");
       need(b.firstAdmin?.email, "firstAdmin.email", "Enter the first admin’s email");
       if (b.slug && !/^[a-z][a-z0-9-]{1,30}$/.test(b.slug)) fields.slug = "Use 2–31 lowercase letters, numbers or dashes, starting with a letter";
       if (!b.slug) fields.slug = "Enter a short address";
-      if (b.firstAdmin?.email && b.googleDomain && !b.firstAdmin.email.toLowerCase().endsWith(`@${b.googleDomain.toLowerCase()}`)) {
-        fields["firstAdmin.email"] = `Use an @${b.googleDomain} address`;
+      if (b.firstAdmin?.email && domain && !b.firstAdmin.email.toLowerCase().endsWith(`@${domain}`)) {
+        fields["firstAdmin.email"] = `Use their @${domain} work email: staff sign in with an address on the staff email domain.`;
       }
       if (Object.keys(fields).length) return err(400, "invalid", "Check the highlighted fields.", { fields });
       const primary = normaliseHex(b.branding?.primaryColor ?? "") ?? "";
@@ -622,8 +674,11 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
         name: b.name!,
         shortName: b.shortName!,
         slug: b.slug!,
-        webAddress: b.webAddress!.toLowerCase(),
-        googleDomain: b.googleDomain!.toLowerCase(),
+        webAddress: b.webAddress ? b.webAddress.toLowerCase() : null,
+        staffEmailDomain: domain,
+        staffSignIn: b.staffSignIn ?? "GOOGLE",
+        staffSignInLabel: staffSignInLabel(b.staffSignIn ?? "GOOGLE"),
+        googleDomain: domain,
         status: "SETTING_UP",
         createdAt: new Date().toISOString(),
         createdBy: { fullName: session ? sessionBody(session).user.fullName : "Chuka Obi" },
@@ -653,6 +708,21 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
       const t = st.tenants.find((x) => x.id === one[1]);
       if (!t) return err(404, "not_found", "We could not find that university.");
       if (method === "GET" && !one[2]) return json(200, detail(t));
+      if (method === "PATCH" && !one[2]) {
+        const b = (await req.json().catch(() => ({}))) as { staffSignIn?: StaffSignIn; webAddress?: string };
+        if (b.staffSignIn !== undefined) {
+          if (!["GOOGLE", "MICROSOFT", "EMAIL_CODE"].includes(b.staffSignIn)) {
+            return err(400, "invalid", "Some details need fixing.", { fields: { staffSignIn: "Choose how staff sign in: Google Workspace, Microsoft 365 or Email code." } });
+          }
+          if (b.staffSignIn !== t.staffSignIn) {
+            audit(session, "STAFF_SIGN_IN_CHANGED", `Changed ${t.name}'s staff sign-in from ${t.staffSignInLabel} to ${staffSignInLabel(b.staffSignIn)}`, t);
+            t.staffSignIn = b.staffSignIn;
+            t.staffSignInLabel = staffSignInLabel(b.staffSignIn);
+          }
+        }
+        if (b.webAddress !== undefined) t.webAddress = b.webAddress || null;
+        return json(200, detail(t));
+      }
       if (method === "POST" && one[2]) {
         if (t.firstAdmin) t.firstAdmin.invitedAt = new Date().toISOString();
         audit(session, "INVITATION_RESENT", `Resent the invitation to ${t.firstAdmin?.fullName}`, t);
