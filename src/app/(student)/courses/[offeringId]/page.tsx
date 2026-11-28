@@ -101,7 +101,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
                     <span className={w.open ? "text-label-lg text-ink" : "text-label-lg text-ink-2"}>
                       Week {w.number} · {w.title}
                     </span>
-                    <span className="text-body-sm text-ink-2">{w.open ? `${w.itemsDone} of ${w.itemsTotal} done` : (w.openLabel ?? "Not open yet")}</span>
+                    <span className="text-body-sm text-ink-2">{!w.open ? (w.openLabel ?? "Not open yet") : w.itemsTotal ? `${w.itemsDone} of ${w.itemsTotal} done` : "Nothing added yet"}</span>
                   </span>
                   {!w.open ? <Badge tone="neutral">Locked</Badge> : w.done ? <Badge tone="success">Completed</Badge> : w.itemsDone > 0 || w.current ? <Badge tone="warning">In progress</Badge> : null}
                   <Icon name="chevron_right" className="text-icon-2" />

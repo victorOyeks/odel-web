@@ -119,6 +119,9 @@ export function VideoPlayer({ itemId, title, playback, onDone }: { itemId: strin
       if (wantPlay.current) el.play().catch(() => setPlaying(false));
     };
     el.addEventListener("loadedmetadata", onMeta, { once: true });
+    // The element exists only after she pressed play, so it may load: "metadata" fires loadedmetadata, which seeks to her place
+    // and plays. (With preload "none" a native-HLS browser, Safari or a recent Chrome, waited for a play() that never came, and
+    // a quality or audio switch stayed at 0:00.)
     (async () => {
       if (src.hls && el.canPlayType("application/vnd.apple.mpegurl")) {
         el.src = src.hls;
@@ -261,9 +264,9 @@ export function VideoPlayer({ itemId, title, playback, onDone }: { itemId: strin
         ) : (
           <>
             {mode === "audio" && audioFile ? (
-              <audio ref={setRef} preload="none" className="hidden" {...handlers} />
+              <audio ref={setRef} preload="metadata" className="hidden" {...handlers} />
             ) : (
-              <video ref={setRef} preload="none" playsInline className={cn("w-full bg-black", mode === "audio" ? "hidden" : "aspect-video")} onClick={toggle} {...handlers} />
+              <video ref={setRef} preload="metadata" playsInline className={cn("w-full bg-black", mode === "audio" ? "hidden" : "aspect-video")} onClick={toggle} {...handlers} />
             )}
             {mode === "audio" ? (
               <div className="flex aspect-[3/1] flex-col items-center justify-center gap-1 p-4 text-center sm:aspect-[4/1]">
