@@ -414,7 +414,7 @@ function QualityMenu({ playback: p, quality, def, onPick }: { playback: Playback
         onClick={() => {
           const r = btn.current?.getBoundingClientRect();
           // open upwards when the menu (about 260 px) would run off the bottom of the window
-          setUp(!!r && window.innerHeight - r.bottom < 270 && r.top > 270);
+          setUp(!!r && window.innerHeight - r.bottom < 350 && r.top > 270); // 350: the menu plus a phone's bottom tab bar
           setOpen((o) => !o);
         }}
         className="inline-flex h-12 w-full items-center justify-between gap-2 rounded-md border border-line-strong bg-surface px-4 text-label text-ink hover:bg-subtle sm:w-auto"
