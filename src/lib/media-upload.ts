@@ -51,7 +51,9 @@ function tusUpload(upload: Extract<UploadInfo, { protocol: "TUS" }>, file: File,
         metadata: { filename: file.name, filetype: file.type || "video/mp4", ...(upload.metadata ?? {}) },
         // Keep trying for about ten minutes while the connection comes back.
         retryDelays: [0, 3000, 5000, 10000, 20000, 30000, 60000, 60000, 60000, 60000, 60000, 60000, 60000],
-        chunkSize: 50 * 1024 * 1024,
+        // The video host keeps only whole chunks: a chunk cut off by a dropped connection is sent again from its start. Small
+        // chunks (a twentieth of the file, 256 KB to 5 MB) mean a resume loses at most that much on a slow mobile line.
+        chunkSize: Math.min(5 * 1024 * 1024, Math.max(256 * 1024, Math.ceil(file.size / 20))),
         // One fingerprint per video and file: a new video (after "Upload again") never resumes the old one's upload.
         fingerprint: async (f: File) => ["odel-tus", upload.headers.VideoId ?? "", f.name, f.size, f.lastModified].join("|"),
         storeFingerprintForResuming: true,
