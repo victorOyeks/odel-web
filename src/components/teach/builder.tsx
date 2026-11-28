@@ -155,7 +155,7 @@ export function CourseBuilder({ o, weeks, week }: { o: Offering; weeks: WeekSumm
         {week ? (
           <section aria-labelledby="week-title" className="flex min-w-0 flex-col gap-4 rounded-lg border border-line bg-surface p-4 sm:p-5">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 id="week-title" className="min-w-0 flex-1 text-h3 text-ink">
+              <h2 id="week-title" className="w-full min-w-0 text-h3 text-ink sm:w-auto sm:flex-1">
                 Week {week.number} · {week.title}
               </h2>
               <Badge tone={week.hidden ? "neutral" : week.open ? "success" : week.opensOn ? "warning" : "neutral"}>{week.releaseLabel ?? (week.opensOn ? `Opens ${formatDate(week.opensOn, false)}` : "No open date")}</Badge>
@@ -325,7 +325,7 @@ function ItemRow({ it, edit, first, last, upload, onMove, onAction }: { it: Staf
     { a: "delete", label: "Delete", danger: true },
   ];
   return (
-    <li className={cn("flex items-center gap-2 rounded-lg border p-3", it.status === "FAILED" ? "border-danger-line bg-danger-subtle/40" : "border-line", it.hidden && "opacity-70")}>
+    <li className={cn("flex items-center gap-1.5 rounded-lg border p-2 sm:gap-2 sm:p-3", it.status === "FAILED" ? "border-danger-line bg-danger-subtle/40" : "border-line", it.hidden && "opacity-70")}>
       {edit ? (
         <span className="flex flex-col">
           <button type="button" aria-label={`Move ${it.title} up`} disabled={first} onClick={() => onMove(-1)} className="flex size-8 items-center justify-center rounded-md text-icon-2 hover:bg-subtle disabled:opacity-30">
@@ -336,15 +336,19 @@ function ItemRow({ it, edit, first, last, upload, onMove, onAction }: { it: Staf
           </button>
         </span>
       ) : null}
-      <Icon name={KIND_ICON[it.kind]} size={24} className="shrink-0 text-brand" />
+      <Icon name={KIND_ICON[it.kind]} size={24} className="hidden shrink-0 text-brand sm:block" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="text-label text-ink">{it.title}</p>
         <p className="text-body-sm text-ink-2">{it.meta}</p>
         {it.status === "FAILED" && it.failure ? <p className="text-body-sm text-danger">{it.failure.message}</p> : null}
         {it.replacement ? <p className="text-body-sm text-ink-2">New file: {it.replacement.statusLabel.toLowerCase()} · students keep the old one until it is ready</p> : null}
         {upload && upload.status === "uploading" ? <UploadBar u={upload} /> : null}
+        <span className="flex flex-wrap gap-1 pt-1 sm:hidden">
+          {it.hidden ? <Badge tone="neutral">Hidden</Badge> : null}
+          <Badge tone={STATUS_TONE[it.status]}>{status}</Badge>
+        </span>
       </div>
-      <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center">
+      <div className="hidden shrink-0 items-center gap-1 sm:flex">
         {it.hidden ? <Badge tone="neutral">Hidden</Badge> : null}
         <Badge tone={STATUS_TONE[it.status]}>{status}</Badge>
       </div>
