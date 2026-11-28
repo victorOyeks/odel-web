@@ -234,7 +234,6 @@ export function VideoPlayer({ itemId, title, playback, onDone }: { itemId: strin
     },
   };
 
-  const costLine = mode === "audio" && p.audio ? `Audio only · ${p.audio.sizeLabel} · ${p.audio.perMinuteLabel}` : quality === "auto" ? "Auto quality · changes with your connection" : q ? `${q.quality} · ${q.sizeLabel} for the whole lecture · ${q.perMinuteLabel}` : "";
   const setRef = (el: HTMLMediaElement | null) => {
     media.current = el;
   };
@@ -344,33 +343,108 @@ export function VideoPlayer({ itemId, title, playback, onDone }: { itemId: strin
       </div>
 
       <div className="flex flex-col gap-2">
-        <p className="text-body-sm text-ink-2">{costLine}</p>
-        <div role="group" aria-label="Quality and audio" className="flex flex-wrap gap-2">
-          {p.auto ? <QualityChip on={mode === "video" && quality === "auto"} onClick={() => switchTo({ mode: "video", quality: "auto" })} label="Auto" sub="changes with your connection" /> : null}
-          {p.qualities.map((x) => (
-            <QualityChip key={x.quality} on={mode === "video" && quality === x.quality} onClick={() => switchTo({ mode: "video", quality: x.quality })} label={`${x.quality}${x.quality === def?.quality ? " (default)" : ""}`} sub={x.sizeLabel} />
-          ))}
-          {p.audio ? <QualityChip on={mode === "audio"} icon onClick={() => (started ? switchTo({ mode: "audio" }) : start("audio"))} label="Audio only" sub={`${p.audio.sizeLabel} · ${p.audio.saving}`} /> : null}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div role="group" aria-label="Video or audio" className="grid h-12 grid-cols-2 rounded-md border border-line-strong bg-surface p-1 sm:w-auto">
+            {(
+              [
+                ["video", "play_arrow", "Video"],
+                ["audio", "headphones", "Audio only"],
+              ] as const
+            ).map(([m, icon, label]) =>
+              m === "audio" && !p.audio ? null : (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={mode === m}
+                  onClick={() => (m === "audio" ? (started ? switchTo({ mode: "audio" }) : start("audio")) : started ? switchTo({ mode: "video" }) : setMode("video"))}
+                  className={cn("inline-flex h-full items-center justify-center gap-1.5 rounded-sm px-4 text-label", mode === m ? "bg-brand-subtle text-brand" : "text-ink hover:bg-subtle")}
+                >
+                  <Icon name={icon} size={20} />
+                  {label}
+                </button>
+              ),
+            )}
+          </div>
+          {mode === "video" ? <QualityMenu playback={p} quality={quality} def={def?.quality} onPick={(x) => switchTo({ mode: "video", quality: x })} /> : null}
         </div>
+        <p className="text-body-sm text-ink-2">
+          {mode === "audio" && p.audio
+            ? `Listening · ${p.audio.sizeLabel} · ${p.audio.perMinuteLabel}`
+            : `${quality === "auto" || !q ? "Auto quality changes with your connection." : `Uses ${q.perMinuteLabel}.`}${p.audio ? ` Audio only would use ${p.audio.sizeLabel} (${p.audio.saving.replace(/ of the data$/, "")}).` : ""}`}
+        </p>
       </div>
       {done ? <Banner tone="success" title="Marked done">You have watched 90% of this lecture.</Banner> : note ? <Banner tone="info" icon="history" title={note} /> : null}
     </div>
   );
 }
 
-function QualityChip({ on, onClick, label, sub, icon }: { on: boolean; onClick: () => void; label: string; sub: string; icon?: boolean }) {
+/** "Quality: 360p · 2.7 MB ▾": a small menu with Auto and each quality, its size and data a minute, a tick on the current one. */
+function QualityMenu({ playback: p, quality, def, onPick }: { playback: Playback; quality: string; def?: string; onPick: (q: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [up, setUp] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: MouseEvent) => !wrap.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      btn.current?.focus();
+    };
+    document.addEventListener("mousedown", off);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", off);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  const cur = p.qualities.find((x) => x.quality === quality);
+  const options = [
+    ...(p.auto ? [{ key: "auto", label: "Auto", sub: "changes with your connection" }] : []),
+    ...p.qualities.map((x) => ({ key: x.quality, label: `${x.quality} · ${x.sizeLabel}${x.quality === def ? " (recommended)" : ""}`, sub: x.perMinuteLabel })),
+  ];
   return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={cn("flex min-h-12 flex-col items-start rounded-md border px-3 py-1.5 text-left md:min-h-0", on ? "border-brand bg-brand-subtle" : "border-line-strong bg-surface hover:bg-subtle")}
-    >
-      <span className={cn("flex items-center gap-1 text-label", on ? "text-brand" : "text-ink")}>
-        {icon ? <Icon name="headphones" size={16} /> : null}
-        {label}
-      </span>
-      <span className="text-body-sm text-ink-2">{sub}</span>
-    </button>
+    <div ref={wrap} className="relative">
+      <button
+        ref={btn}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => {
+          const r = btn.current?.getBoundingClientRect();
+          // open upwards when the menu (about 260 px) would run off the bottom of the window
+          setUp(!!r && window.innerHeight - r.bottom < 270 && r.top > 270);
+          setOpen((o) => !o);
+        }}
+        className="inline-flex h-12 w-full items-center justify-between gap-2 rounded-md border border-line-strong bg-surface px-4 text-label text-ink hover:bg-subtle sm:w-auto"
+      >
+        <span>Quality: {quality === "auto" || !cur ? "Auto" : `${cur.quality} · ${cur.sizeLabel}`}</span>
+        <Icon name="expand_more" size={20} className="text-icon-2" />
+      </button>
+      {open ? (
+        <div role="menu" aria-label="Quality" className={cn("absolute right-0 z-30 flex w-full min-w-64 flex-col rounded-lg border border-line bg-surface p-1 shadow-pop sm:w-72", up ? "bottom-full mb-2" : "top-full mt-2")}>
+          {options.map((o) => (
+            <button
+              key={o.key}
+              type="button"
+              role="menuitemradio"
+              aria-checked={quality === o.key}
+              onClick={() => {
+                setOpen(false);
+                if (o.key !== quality) onPick(o.key);
+              }}
+              className="flex min-h-12 items-center gap-3 rounded-md px-3 py-2 text-left hover:bg-subtle"
+            >
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className={cn("text-label", quality === o.key ? "text-brand" : "text-ink")}>{o.label}</span>
+                <span className="text-body-sm text-ink-2">{o.sub}</span>
+              </span>
+              {quality === o.key ? <Icon name="check" size={20} className="text-brand" /> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }
