@@ -125,7 +125,7 @@ ZIP file, a JPG photo of a face, and a PDF or photo of a document for proof.
 
 1. **Week 5 notes** (PDF): name, *PDF · 1.2 MB · 14 pages* first; **Open PDF · 1.2 MB** opens the browser's viewer in a new tab;
    **Show it on this page** shows it inside the page. Back in the week it is **Done**.
-2. **Week 5 slides**: *made smaller for low data* when converted; when kept as the original file, a blue note says an app is
+2. **Week 5 slides**: *turned into a PDF so it opens on any phone* when converted (the PDF is often smaller than the slides, but not always: tiny decks can grow); when kept as the original file, a blue note says an app is
    needed to open it.
 3. **Visualgo** (link): the site, Dr Bello's note, the warning *This leaves the portal and uses your mobile data.*, **Open link**
    (new tab). It counts as done.

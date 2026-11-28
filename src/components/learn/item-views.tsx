@@ -34,7 +34,7 @@ export function DocumentView({ d }: { d: MyItemDetail }) {
           <p className="text-body-sm text-ink-2">
             {isPdf ? "PDF" : "Original file"} · {f.sizeLabel}
             {d.item.pages ? ` · ${d.item.pages} pages` : ""}
-            {f.converted ? " · made smaller for low data" : ""}
+            {f.converted ? " · turned into a PDF so it opens on any phone" : ""}
           </p>
         </div>
         {done ? <span className="text-label-sm text-success">Done</span> : null}
