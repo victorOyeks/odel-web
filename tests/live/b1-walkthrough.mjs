@@ -1,5 +1,5 @@
 // B1 end-to-end walkthrough on Wesley University (the pilot university) on the hosted dev site, in one visible browser window.
-// Run: ODEL_E2E_PROVIDER_TOTP=<Chuka's secret> ODEL_E2E_ADMIN_TOTP=<Ngozi's secret> bun tests/live/b1-walkthrough.mjs
+// Run: ODEL_E2E_PROVIDER_PASSWORD=<Chuka's console password> ODEL_E2E_PROVIDER_TOTP=<Chuka's secret> ODEL_E2E_ADMIN_TOTP=<Ngozi's secret> bun tests/live/b1-walkthrough.mjs
 //   ONLY=D,K   run just those groups (sign-in happens as needed); RUN=123 reuse the per-run student of an earlier run;
 //   SLOW=ms between actions (default 600).
 // Re-runnable: Wesley keeps the story data (2026/2027, Science → Computer Science → B.Sc. Computer Science, CSC 201, Akure with
@@ -19,8 +19,10 @@ const CONSOLE = "https://odel-console-dev.oyeksglobal.com";
 const WESLEY = "https://wesley.odel-dev.oyeksglobal.com";
 const BASE = "odel-dev.oyeksglobal.com";
 // The provider admin's authenticator secret is never in the repo: pass it in ODEL_E2E_PROVIDER_TOTP.
-const CHUKA = { email: "chuka.obi@oyeksglobal.com", secret: process.env.ODEL_E2E_PROVIDER_TOTP ?? "" };
+// The console signs in with email and password, then the code: both secrets only from the environment.
+const CHUKA = { email: "chuka.obi@oyeksglobal.com", secret: process.env.ODEL_E2E_PROVIDER_TOTP ?? "", password: process.env.ODEL_E2E_PROVIDER_PASSWORD ?? "" };
 if (!CHUKA.secret) { console.error("Set ODEL_E2E_PROVIDER_TOTP to the provider admin's authenticator secret."); process.exit(2); }
+if (!CHUKA.password) { console.error("Set ODEL_E2E_PROVIDER_PASSWORD to the provider admin's console password."); process.exit(2); }
 const NGOZI_SECRET = process.env.ODEL_E2E_ADMIN_TOTP ?? "";
 if (!NGOZI_SECRET) { console.error("Set ODEL_E2E_ADMIN_TOTP to Ngozi Adebayo's authenticator secret."); process.exit(2); }
 const ONLY = (process.env.ONLY ?? "").toUpperCase().split(",").map((x) => x.trim()).filter(Boolean);
@@ -46,23 +48,30 @@ async function code(secret) {
 }
 
 // ---- the dev email log (read with curl: this Mac's DNS cannot resolve the dev hosts). Only a signed-in platform admin may read it,
-// so the script keeps its own console session for Chuka in a cookie jar (dev Google stand-in, then his two-step code). ----
+// so the script keeps its own console session for Chuka in a cookie jar (email and password, then his two-step code; the
+// password goes to curl on stdin, never on the command line). ----
 const MAIL_JAR = `${tmpdir()}/odel-walkthrough-mail-${process.pid}.jar`;
 let mailSignedIn = false;
 function curl(args) {
   return execFileSync("curl", ["-s", "--resolve", `odel-console-dev.oyeksglobal.com:443:${IP}`, "-b", MAIL_JAR, "-c", MAIL_JAR, ...args]).toString();
 }
 async function mailSignIn() {
-  const start = curl(["-o", "/dev/null", "-w", "%{redirect_url}", `${CONSOLE}/api/v1/auth/google/start?returnTo=%2F`]);
-  const state = start.slice(start.indexOf("state=") + 6);
-  const handoff = curl(["-o", "/dev/null", "-w", "%{redirect_url}", "--data-urlencode", `state=${state}`, "--data-urlencode", `email=${CHUKA.email}`, `${CONSOLE}/api/v1/auth/dev/google`]);
-  curl(["-o", "/dev/null", handoff]);
   curl(["-o", "/dev/null", `${CONSOLE}/api/v1/public/context`]);
   const xsrf = (readFileSync(MAIL_JAR, "utf8").split("\n").find((l) => l.includes("\tXSRF-TOKEN\t")) ?? "").split("\t").pop();
+  const signedIn = execFileSync("curl", ["-s", "--resolve", `odel-console-dev.oyeksglobal.com:443:${IP}`, "-b", MAIL_JAR, "-c", MAIL_JAR,
+    "-o", "/dev/null", "-w", "%{http_code}", "-H", "Content-Type: application/json", "-H", `X-XSRF-TOKEN: ${xsrf}`, "--data-binary", "@-",
+    `${CONSOLE}/api/v1/auth/console/sign-in`], { input: JSON.stringify({ email: CHUKA.email, password: CHUKA.password, returnTo: "/" }) }).toString();
+  if (signedIn !== "200") throw new Error(`the dev email log sign-in failed at the password (${signedIn})`);
   const ok = curl(["-o", "/dev/null", "-w", "%{http_code}", "-H", "Content-Type: application/json", "-H", `X-XSRF-TOKEN: ${xsrf}`,
     "-d", JSON.stringify({ code: await code(CHUKA.secret), trust: false }), `${CONSOLE}/api/v1/auth/mfa/verify`]);
   if (ok !== "200") throw new Error(`the dev email log sign-in failed (${ok})`);
   mailSignedIn = true;
+}
+/** The provider console in the browser: email and password, then the two-step page (W-03). */
+async function consoleSignIn(page) {
+  await page.getByLabel("Email").fill(CHUKA.email);
+  await page.getByLabel("Password", { exact: true }).fill(CHUKA.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 async function emails(to) {
   if (!mailSignedIn) await mailSignIn();
@@ -389,7 +398,7 @@ const isAllowedReal = (email) => !!email && ALLOWED_REAL.some((d) => email.toLow
 async function consoleIn() {
   await desk(); await c.goto(CONSOLE);
   if (/sign-in/.test(c.url())) { // the console session may have ended after 30 idle minutes
-    await google(c, "Chuka Obi"); await c.getByText("Enter your 6-digit code").waitFor();
+    await consoleSignIn(c); await c.getByText("Enter your 6-digit code").waitFor();
     await typeCode(c, await code(CHUKA.secret)); await c.getByRole("button", { name: "Verify" }).click(); await c.getByText(/Wesley University/).first().waitFor();
   }
 }
@@ -454,9 +463,9 @@ await group("W", "Provider console: the add-a-university wizard on a throwaway u
   const wslug = `wizard${RUN}`;
   const WUNI = `https://${wslug}.${BASE}`;
   let wid = null;
-  await step(c, "Console sign-in: Chuka Obi on the dev Google page, then his two-step code", async () => {
+  await step(c, "Console sign-in: Chuka Obi's email and password, then his two-step code", async () => {
     await c.goto(CONSOLE); await c.waitForURL(/\/sign-in/);
-    await google(c, "Chuka Obi"); await c.getByText("Enter your 6-digit code").waitFor();
+    await consoleSignIn(c); await c.getByText("Enter your 6-digit code").waitFor();
     await typeCode(c, await code(CHUKA.secret)); await c.getByRole("button", { name: "Verify" }).click();
     await c.getByText(/Wesley University/).first().waitFor();
   });

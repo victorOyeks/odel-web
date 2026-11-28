@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { PORT, consoleHost, enterCode, signInAs, wesley } from "./helpers";
+import { PORT, consoleHost, enterCode, wesley, signInConsole } from "./helpers";
 
 const lakeside = (path = "/") => `http://lakeside.localhost:${PORT}${path}`;
 const northgate = (path = "/") => `http://northgate.localhost:${PORT}${path}`;
@@ -54,7 +54,7 @@ test("email code: wrong domain, wrong code three times, then in to the two-step"
 });
 
 test("provider chooses the method when adding a university and can change it later", async ({ page }) => {
-  await signInAs(page, consoleHost("/sign-in"), /^Chuka Obi, platform admin/);
+  await signInConsole(page);
   await enterCode(page, "123456");
   await page.getByRole("button", { name: "Verify" }).click();
   await expect(page.getByRole("heading", { name: "Universities on the platform" })).toBeVisible();

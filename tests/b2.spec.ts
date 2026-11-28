@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { consoleHost, enterCode, signInAdmin, signInAs, wesley } from "./helpers";
+import { consoleHost, enterCode, signInAdmin, wesley, signInConsole } from "./helpers";
 
 // B2 Pay and register against the mock (ODEL_MOCK_API=1). Tunde Ajayi (WU/ODL/24/0166) is the seeded active student.
 async function signInStudent(page: Page) {
@@ -78,7 +78,7 @@ test("A-01 payments (no split), A-03c approve, A-07 report, A-06 move", async ({
 });
 
 test("SA-01b settlement account (masked) and the settlement report; /staff/sign-in on the console", async ({ page }) => {
-  await signInAs(page, consoleHost("/sign-in"), /Chuka Obi, platform admin/);
+  await signInConsole(page);
   await enterCode(page, "246810");
   await page.getByRole("button", { name: "Verify" }).click();
   await expect(page).toHaveURL(consoleHost("/"));

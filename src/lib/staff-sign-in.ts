@@ -23,10 +23,14 @@ export function staffSignInLabel(m: StaffSignIn | undefined): string {
   return STAFF_SIGN_IN_METHODS.find((x) => x.key === m)?.title ?? "Google Workspace";
 }
 
-/** The university's method (the console, and API builds before 28 Nov 2026, are Google). */
+/**
+ * The university's method (API builds before 28 Nov 2026 sent none: Google). The console signs in with email and password
+ * on its own page and never asks this.
+ */
 export function staffSignInOf(t: Pick<PublicTenant, "staffSignIn">, surface?: "university" | "console"): StaffSignIn {
-  if (surface === "console") return "GOOGLE";
-  return t.staffSignIn ?? "GOOGLE";
+  const m = t.staffSignIn;
+  if (surface === "console" || !m || m === "PASSWORD") return "GOOGLE";
+  return m;
 }
 
 /** The staff email domain, under its new or old name. */

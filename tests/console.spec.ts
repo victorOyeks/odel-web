@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { consoleHost, enterCode, signInAs, wesley } from "./helpers";
+import { enterCode, wesley, signInConsole } from "./helpers";
 
 test("provider adds a university: SA-01 → SA-02b → SA-03b → SA-05 → SA-05b → SA-01b → SA-09", async ({ page }) => {
-  await signInAs(page, consoleHost("/sign-in"), /^Chuka Obi, platform admin/);
+  await signInConsole(page);
   await enterCode(page, "123456");
   await page.getByRole("button", { name: "Verify" }).click();
   await expect(page.getByRole("heading", { name: "Universities on the platform" })).toBeVisible();
