@@ -196,7 +196,7 @@ function Detail({ id, canDecide, onBack, onDecided }: { id: string; canDecide: b
           <p className="text-body text-ink">“{r.note}”</p>
         </div>
       ) : null}
-      {r.proof ? (
+      {r.proof && r.kind !== "PHOTO" ? (
         <div className="flex flex-col gap-1">
           <p className="text-label text-ink">Proof</p>
           <button type="button" onClick={openProof} className="flex w-fit items-center gap-2 rounded-md border border-line px-3 py-2.5 text-left hover:bg-subtle">
