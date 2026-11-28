@@ -63,6 +63,12 @@ Codes: any 6 digits except `000000`; backup codes look like `4827-1930`.
 
 B2 in mock mode: the student **Tunde Ajayi** (`WU/ODL/24/0166`, password `Password1`) starts unpaid; card payments open a stand-in checkout (Pay, Decline, Close); a transfer or USSD "I have…" is confirmed about 15 seconds later. Wesley's seed also has a paid and registered student, a confirming transfer, a paid-twice refund and a reversal. Set the registration window for the demo with `http://wesley.localhost:3000/api/v1/dev/mock-b2?window=NOT_OPEN|OPEN|LATE|CLOSED|NOT_SET`. The coordinator is the "Admin with three roles" persona (Akure).
 
+B3 in mock mode: sign in as the student **Chidinma Okeke** (`WU/ODL/24/0201`, password `Password1`, registered for seven courses) for
+My courses, CSC 201's weeks (week 5 is filled; weeks 6 and 7 are closed), the player (fake media links do not play, so the player
+shows its states and the "did not load" message) and My profile. The lecturer persona (Dr Funmi Bello) builds CSC 201: uploads go
+to a stand-in host and a video becomes ready 20 seconds after its upload, slides 8 seconds after. The returning ODeL admin sees three
+waiting profile requests.
+
 ## Checks
 
 ```bash
