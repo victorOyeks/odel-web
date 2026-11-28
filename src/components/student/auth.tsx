@@ -237,6 +237,15 @@ function CodeStep({
           </>
         }
       >
+        {kind === "reset" ? (
+          <span className="mb-2 block">
+            Saved recovery codes?{" "}
+            <Link href="/reset-password?recovery=1" className="font-semibold text-brand underline">
+              Use a recovery code
+            </Link>
+            . Otherwise:
+          </span>
+        ) : null}
         The ODeL office at {sent.centre?.name ?? "your study centre"} can check your admission letter and update your email. Then we send you a new code.
         {sent.centre?.phone ? <span className="mt-2 block font-semibold text-ink">{sent.centre.phone}</span> : null}
       </Dialog>
@@ -403,6 +412,11 @@ function StartStep({
       {err?.error === "no_email" ? (
         <Banner tone="warning" title="We have no email address for you">
           {err.message?.replace(/^We have no email address for you, so we cannot/, "We cannot")}
+          {kind === "reset" ? (
+            <Link href={`/reset-password?recovery=1&login=${encodeURIComponent(login.trim())}`} className="mt-1 flex min-h-12 items-center font-semibold text-warning-ink underline md:min-h-0">
+              Use a recovery code instead
+            </Link>
+          ) : null}
           {err.centre?.phone ? (
             <a href={`tel:${err.centre.phone.replace(/\s+/g, "")}`} className="mt-1 flex min-h-12 items-center gap-1 font-semibold text-warning-ink md:min-h-0">
               <Icon name="call" size={16} />
@@ -448,10 +462,56 @@ function StartStep({
           {useEmail ? "Use my matric number instead" : "Use my email address instead"}
         </button>
       ) : (
-        <Link href="/sign-in" className={linkCls}>
-          Back to sign in
-        </Link>
+        <>
+          <Link href={`/reset-password?recovery=1${login.trim() ? `&login=${encodeURIComponent(login.trim())}` : ""}`} className={linkCls}>
+            Cannot open your email? Use a recovery code
+          </Link>
+          <Link href="/sign-in" className={linkCls}>
+            Back to sign in
+          </Link>
+        </>
       )}
+    </form>
+  );
+}
+
+// ---------------------------------------------------------------- recovery code (when she cannot open her email)
+
+function RecoveryStep({ initial, onVerified }: { initial: string; onVerified: (token: string, codesLeft: number) => void }) {
+  const [login, setLogin] = useState(initial);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<ApiError | null>(null);
+  async function submit() {
+    if (!login.trim()) return setErr({ error: "empty", message: "Enter your matric number or email." });
+    if (!code.trim()) return setErr({ error: "code", message: "Enter one of your recovery codes, like 4821-0937." });
+    setBusy(true);
+    setErr(null);
+    const r = await api<{ resetToken: string; codesLeft: number }>("POST", "/auth/student/password-reset/recovery", { login: login.trim(), recoveryCode: code.trim() });
+    setBusy(false);
+    if (r.ok) return onVerified(r.data.resetToken, r.data.codesLeft);
+    setErr(r.error);
+  }
+  return (
+    <form
+      noValidate
+      className="flex flex-col gap-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <AuthTitle>Use a recovery code</AuthTitle>
+      <AuthLead>Use one of the codes you saved from My profile. Each code works once.</AuthLead>
+      {err && !["empty", "code", "wrong_recovery_code", "not_found"].includes(err.error) ? <Banner tone={err.error === "no_recovery_codes" ? "warning" : "danger"} title={err.error === "no_recovery_codes" ? "You have no recovery codes" : "That did not work"}>{err.message}</Banner> : null}
+      <TextField label="Matric number or email" value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" autoCapitalize="characters" spellCheck={false} error={err?.error === "empty" || err?.error === "not_found" ? err.message : undefined} autoFocus={!initial} />
+      <TextField label="Recovery code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="4821-0937" autoComplete="one-time-code" spellCheck={false} inputClassName="font-mono" error={err?.error === "code" || err?.error === "wrong_recovery_code" ? err.message : undefined} autoFocus={!!initial} />
+      <Button type="submit" size="lg" block loading={busy}>
+        Continue
+      </Button>
+      <Link href={`/reset-password${login.trim() ? `?login=${encodeURIComponent(login.trim())}` : ""}`} className={linkCls}>
+        Get a code by email instead
+      </Link>
     </form>
   );
 }
@@ -662,9 +722,9 @@ function DetailsStep({ header }: { header: ReactNode }) {
 
 // ---------------------------------------------------------------- reset (M-09 … M-11)
 
-export function ResetFlow({ initialLogin, codeAlreadySent }: { initialLogin: string; codeAlreadySent: boolean }) {
-  type S = { step: "start"; restart: string | null } | { step: "resuming" } | { step: "code"; sent: CodeSent } | { step: "password"; token: string };
-  const [s, setS] = useState<S>(codeAlreadySent && initialLogin ? { step: "resuming" } : { step: "start", restart: null });
+export function ResetFlow({ initialLogin, codeAlreadySent, recovery = false }: { initialLogin: string; codeAlreadySent: boolean; recovery?: boolean }) {
+  type S = { step: "start"; restart: string | null } | { step: "resuming" } | { step: "recovery" } | { step: "code"; sent: CodeSent } | { step: "password"; token: string; codesLeft?: number };
+  const [s, setS] = useState<S>(recovery ? { step: "recovery" } : codeAlreadySent && initialLogin ? { step: "resuming" } : { step: "start", restart: null });
 
   useEffect(() => {
     if (s.step !== "resuming") return;
@@ -682,6 +742,7 @@ export function ResetFlow({ initialLogin, codeAlreadySent }: { initialLogin: str
       </div>
     );
   if (s.step === "start") return <StartStep kind="reset" initial={initialLogin} restartMessage={s.restart} header={null} onSent={(sent) => setS({ step: "code", sent })} />;
+  if (s.step === "recovery") return <RecoveryStep initial={initialLogin} onVerified={(token, codesLeft) => setS({ step: "password", token, codesLeft })} />;
   if (s.step === "code")
     return (
       <CodeStep
@@ -697,7 +758,7 @@ export function ResetFlow({ initialLogin, codeAlreadySent }: { initialLogin: str
     <PasswordStep
       header={null}
       title="Choose a new password"
-      lead="You will be signed out of other devices."
+      lead={s.codesLeft !== undefined ? `Recovery code accepted · ${s.codesLeft} left. You will be signed out of other devices.` : "You will be signed out of other devices."}
       button="Save and sign in"
       onSubmit={async (password, confirmPassword) => {
         const r = await api("POST", "/auth/student/password-reset/complete", { resetToken: s.token, password, confirmPassword });

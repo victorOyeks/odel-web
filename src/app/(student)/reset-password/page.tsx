@@ -14,7 +14,7 @@ export default async function ResetPassword({ searchParams }: PageProps<"/reset-
   if (ctx.data.tenant.status === "SUSPENDED") return <OpensSoon tenant={ctx.data.tenant} />;
   return (
     <AuthLayout ctx={ctx.data} surface="university" student>
-      <ResetFlow initialLogin={typeof sp.login === "string" ? sp.login : ""} codeAlreadySent={sp.sent === "1"} />
+      <ResetFlow key={sp.recovery === "1" ? "recovery" : "email"} initialLogin={typeof sp.login === "string" ? sp.login : ""} codeAlreadySent={sp.sent === "1"} recovery={sp.recovery === "1"} />
     </AuthLayout>
   );
 }
