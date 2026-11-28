@@ -728,7 +728,7 @@ await group("H", "People & roles (W-15, W-15b, W-15c); staff email is held by th
   const person = async (email) => ((await W(`/people?search=${enc(email)}`)).body.items ?? []).find((x) => x.email.toLowerCase() === email) ?? null;
   async function invite(pp, role, scopeLabel, option) {
     await a.getByRole("button", { name: "Invite staff" }).first().click(); await dialogOk(a, "Invite a staff member");
-    await dlg.getByLabel("Full name").fill(pp.name); await dlg.getByLabel("University email").fill(pp.email);
+    await dlg.getByLabel("Full name").fill(pp.name); await dlg.getByLabel("Work email").fill(pp.email);
     await dlg.getByRole("button", { name: role, exact: true }).click(); await pick(dlg.getByLabel(scopeLabel, { exact: true }), option);
     await dlg.getByRole("button", { name: "Send invite" }).click();
   }

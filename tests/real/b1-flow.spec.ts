@@ -192,7 +192,7 @@ test("B1 end to end through the web app against the real API", async ({ page }) 
       await page.getByRole("button", { name: "Invite staff" }).first().click();
       const dlg = page.getByRole("dialog", { name: "Invite a staff member" });
       await dlg.getByLabel("Full name").fill(name);
-      await dlg.getByLabel("University email").fill(email);
+      await dlg.getByLabel("Work email").fill(email);
       await dlg.getByRole("button", { name: role, exact: true }).click();
       await dlg.getByLabel(scopeLabel, { exact: true }).selectOption({ label: option });
       await dlg.getByRole("button", { name: "Send invite" }).click();

@@ -13,6 +13,7 @@ import { RetryButton } from "@/components/states/retry-button";
 import { KeyValues } from "@/components/console/kv";
 import { statusLabel } from "@/components/console/status-badge";
 import { ResendInvitation } from "@/components/console/resend-invitation";
+import { StaffSignInCard } from "@/components/console/staff-sign-in-card";
 import { CustomDomainCard } from "@/components/console/custom-domain-card";
 import { PaymentsCard } from "@/components/console/payments-card";
 import type { UniversityPayments } from "@/lib/types-b2";
@@ -112,7 +113,7 @@ export default async function UniversityPage({ params, searchParams }: PageProps
         rows={[
           { label: "University", value: `${t.name} · ${t.shortName}` },
           { label: "Short address", value: t.slug },
-          { label: "Staff sign-in", value: `Google accounts ending @${t.googleDomain}` },
+          { label: "Staff email domain", value: `@${t.staffEmailDomain ?? t.googleDomain}` },
           {
             label: "Branding",
             value: (
@@ -141,6 +142,7 @@ export default async function UniversityPage({ params, searchParams }: PageProps
           },
         ]}
       />
+      <StaffSignInCard tenantId={t.id} universityName={t.name} method={t.staffSignIn ?? "GOOGLE"} domain={t.staffEmailDomain ?? t.googleDomain ?? ""} />
       <CustomDomainCard tenantId={t.id} platformUrl={t.platformUrl} domain={t.customDomain} />
       <PaymentsCard tenantId={t.id} initial={pay.ok ? pay.data : null} />
       {t.status === "SETTING_UP" ? (

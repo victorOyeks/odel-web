@@ -2,6 +2,9 @@
 
 export type TenantStatus = "SETTING_UP" | "LIVE" | "SUSPENDED";
 
+/** How a university's staff prove who they are before the authenticator two-step (the console is always GOOGLE). */
+export type StaffSignIn = "GOOGLE" | "MICROSOFT" | "EMAIL_CODE";
+
 export interface PublicTenant {
   id?: string;
   slug?: string;
@@ -10,7 +13,11 @@ export interface PublicTenant {
   primaryColor: string;
   accentColor: string;
   logoUrl: string | null;
-  googleDomain?: string;
+  /** Staff work emails end with @ this domain. */
+  staffEmailDomain?: string | null;
+  staffSignIn?: StaffSignIn;
+  /** Old name of staffEmailDomain (still sent by the API). */
+  googleDomain?: string | null;
   status?: TenantStatus;
 }
 
@@ -163,7 +170,8 @@ export interface NewTenant {
   shortName: string;
   slug: string;
   webAddress: string | null;
-  googleDomain: string;
+  staffEmailDomain: string;
+  staffSignIn: StaffSignIn;
   branding: { primaryColor: string; accentColor: string; logoKey: string | null };
   firstAdmin: { fullName: string; email: string };
 }
@@ -191,7 +199,12 @@ export interface TenantDetail {
   /** Always live: https://<slug>.<base domain>. */
   platformUrl: string;
   customDomain: CustomDomain | null;
-  googleDomain: string;
+  staffEmailDomain: string;
+  staffSignIn: StaffSignIn;
+  /** "Google Workspace", "Microsoft 365", "Email code". */
+  staffSignInLabel: string;
+  /** Old name of staffEmailDomain. */
+  googleDomain?: string;
   status: TenantStatus;
   createdAt: string;
   createdBy: { fullName: string } | null;

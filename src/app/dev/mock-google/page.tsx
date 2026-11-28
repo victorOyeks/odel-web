@@ -7,9 +7,9 @@ import { homePath, safeNext } from "@/lib/host";
 import { PERSONAS } from "@/lib/mock/data";
 import { AuthLayout, AuthLead, AuthTitle } from "@/components/auth/auth-layout";
 
-export const metadata: Metadata = { title: "Mock Google sign-in", robots: { index: false } };
+export const metadata: Metadata = { title: "Mock sign-in", robots: { index: false } };
 
-/** Mock mode only: stands in for Google (like the API's dev stub) and lets you pick who signs in. */
+/** Mock mode only: stands in for Google or Microsoft (like the API's dev stand-in) and lets you pick who signs in. */
 export default async function MockGoogle({ searchParams }: PageProps<"/dev/mock-google">) {
   if (!MOCK_API) notFound();
   const sp = await searchParams;
@@ -18,12 +18,13 @@ export default async function MockGoogle({ searchParams }: PageProps<"/dev/mock-
   if (!ctx.ok) return null;
   const returnTo = safeNext(typeof sp.returnTo === "string" ? sp.returnTo : null, homePath(surface));
   const list = PERSONAS.filter((p) => p.surface === "both" || p.surface === surface);
+  const who = sp.provider === "microsoft" ? "Microsoft" : "Google";
   const link = (key: string, idle?: number) =>
-    `/api/v1/dev/mock-sign-in?persona=${key}&returnTo=${encodeURIComponent(returnTo)}${idle ? `&idle=${idle}` : ""}`;
+    `/api/v1/dev/mock-sign-in?persona=${key}&via=${who}&returnTo=${encodeURIComponent(returnTo)}${idle ? `&idle=${idle}` : ""}`;
   return (
     <AuthLayout ctx={ctx.data} surface={surface}>
-      <AuthTitle>Mock Google sign-in</AuthTitle>
-      <AuthLead>Mock mode. Choose who signs in. Codes: any 6 digits except 000000.</AuthLead>
+      <AuthTitle>Mock {who} sign-in</AuthTitle>
+      <AuthLead>Mock mode: this page stands in for {who}. Choose who signs in. Codes: any 6 digits except 000000.</AuthLead>
       <ul className="flex flex-col gap-3">
         {list.map((p) => (
           <li key={p.key} className="rounded-lg border border-line bg-surface">

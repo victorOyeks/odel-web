@@ -14,7 +14,7 @@ test("provider adds a university: SA-01 → SA-02b → SA-03b → SA-05 → SA-0
   await page.getByLabel("Full name").fill("Ajayi College of Education");
   await page.getByLabel("Web address").fill("odel.wesleyuni.edu.ng");
   await page.getByLabel(/First admin’s name/).fill("Tunde Ajayi");
-  await page.getByLabel("Staff Google domain").fill("ajayicoe.edu.ng");
+  await page.getByLabel("Staff email domain").fill("ajayicoe.edu.ng");
   await page.getByLabel(/First admin’s email/).fill("tunde.ajayi@ajayicoe.edu.ng");
   await page.getByRole("button", { name: "Next: branding" }).click();
   await expect(page.getByText("That web address is taken")).toBeVisible();

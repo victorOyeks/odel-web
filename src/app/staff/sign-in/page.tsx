@@ -6,7 +6,10 @@ import { getSurface } from "@/lib/request";
 import { homePath, safeNext } from "@/lib/host";
 import { AuthEyebrow, AuthLayout, AuthLead, AuthTitle } from "@/components/auth/auth-layout";
 import { Icon } from "@/components/ui/icon";
-import { GoogleButton } from "@/components/auth/google-button";
+import { GoogleButton, MicrosoftButton } from "@/components/auth/google-button";
+import { EmailCodeSignIn } from "@/components/auth/email-code-sign-in";
+import { firstStepName, staffDomainOf, staffSignInOf } from "@/lib/staff-sign-in";
+import type { StaffSignIn } from "@/lib/types";
 import { Banner } from "@/components/ui/banner";
 import { pathForStage } from "@/components/auth/routing";
 
@@ -14,13 +17,14 @@ export const metadata: Metadata = { title: "Sign in" };
 
 type Notice = { tone: "info" | "success" | "warning" | "danger"; title: string; body: string };
 
-function noticeFor(error: string | undefined, email: string | undefined, domain: string | undefined, reason: string | undefined, signedOut: boolean): Notice | null {
+function noticeFor(error: string | undefined, email: string | undefined, domain: string | undefined, reason: string | undefined, signedOut: boolean, method: StaffSignIn): Notice | null {
   const at = domain ? `@${domain}` : "university";
+  const provider = method === "MICROSOFT" ? "Microsoft" : "Google";
   switch (error) {
     case "not_linked":
       return {
         tone: "warning",
-        title: "The Google account you chose is not on the staff list",
+        title: `The ${provider} account you chose is not on the staff list`,
         body: `Check that you chose your ${at} account. If you are new, ask the ODeL office to add you to the portal, then sign in again.`,
       };
     case "no_role":
@@ -38,7 +42,19 @@ function noticeFor(error: string | undefined, email: string | undefined, domain:
     case "suspended":
       return { tone: "danger", title: "Your staff account is suspended", body: "Contact the ODeL office if you think this is a mistake." };
     case "cancelled":
-      return { tone: "info", title: "Sign-in was cancelled", body: "Choose your university Google account to continue." };
+      return { tone: "info", title: "Sign-in was cancelled", body: `Choose your ${at} ${provider} account to continue.` };
+    case "wrong_method":
+      return {
+        tone: "info",
+        title: "This university signs staff in another way",
+        body: method === "EMAIL_CODE" ? "Enter your work email below and we will send you a code." : `Use “Continue with ${provider}” below.`,
+      };
+    case "method_unavailable":
+      return {
+        tone: "warning",
+        title: "Microsoft sign-in is not switched on yet",
+        body: "The platform is still connecting to Microsoft. Ask the ODeL office when you can sign in, or try again later.",
+      };
     case "expired":
       return { tone: "warning", title: "Sign-in took too long", body: "For your security it timed out. Start again." };
     case "too_many_attempts":
@@ -77,7 +93,9 @@ export default async function SignInPage({ searchParams }: PageProps<"/staff/sig
   const t = ctx.data.tenant;
   const paused = surface === "university" && (t.status === "SUSPENDED" || str("error") === "university_suspended");
   const error = str("error");
-  const notice = noticeFor(error, str("email"), t.googleDomain, str("reason"), str("signedOut") === "1");
+  const method = staffSignInOf(t, surface);
+  const domain = staffDomainOf(t);
+  const notice = noticeFor(error, str("email"), domain || undefined, str("reason"), str("signedOut") === "1", method);
   const notLinked = error === "not_linked" || error === "wrong_domain" || error === "no_role";
 
   return (
@@ -100,9 +118,9 @@ export default async function SignInPage({ searchParams }: PageProps<"/staff/sig
           </div>
           {!notLinked ? (
             <AuthLead>
-              {t.googleDomain
-                ? `Use your @${t.googleDomain} Google account. You will not need a separate password.`
-                : "Use your work Google account. You will not need a separate password."}
+              {method === "EMAIL_CODE"
+                ? `Enter your @${domain} work email and we will send you a 6-digit code. You will not need a password.`
+                : `Use your ${domain ? `@${domain} ` : "work "}${method === "MICROSOFT" ? "Microsoft" : "Google"} account. You will not need a separate password.`}
             </AuthLead>
           ) : null}
           {notice ? (
@@ -110,10 +128,16 @@ export default async function SignInPage({ searchParams }: PageProps<"/staff/sig
               {notice.body}
             </Banner>
           ) : null}
-          <GoogleButton returnTo={next} />
+          {method === "MICROSOFT" ? (
+            <MicrosoftButton returnTo={next} />
+          ) : method === "EMAIL_CODE" ? (
+            <EmailCodeSignIn domain={domain} universityName={t.name} next={next} />
+          ) : (
+            <GoogleButton returnTo={next} />
+          )}
           <p className="flex items-start gap-2 text-body-sm text-ink-3">
             <Icon name="lock" size={16} className="mt-0.5 shrink-0" />
-            After Google, you confirm it is you with a 6-digit code from your authenticator app.
+            After {firstStepName(method)}, you confirm it is you with a 6-digit code from your authenticator app.
           </p>
           {surface === "university" ? (
             <>

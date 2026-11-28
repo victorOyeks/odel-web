@@ -1,5 +1,6 @@
 "use client";
 
+import type { StaffSignIn } from "@/lib/types";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api/client";
@@ -30,7 +31,7 @@ const STATUS: Record<Person["status"], { label: string; tone: BadgeTone }> = {
 
 type Filters = { search: string; role: string; status: string; page: string };
 
-export function PeopleView({ data, filters, domain, myEmail, canEdit, openId }: { data: PeoplePage; filters: Filters; domain: string; myEmail: string; canEdit: boolean; openId: string | null }) {
+export function PeopleView({ data, filters, domain, signIn = "GOOGLE", myEmail, canEdit, openId }: { data: PeoplePage; filters: Filters; domain: string; signIn?: StaffSignIn; myEmail: string; canEdit: boolean; openId: string | null }) {
   const router = useRouter();
   const [inviting, setInviting] = useState(false);
   const [bulk, setBulk] = useState(false);
@@ -82,7 +83,7 @@ export function PeopleView({ data, filters, domain, myEmail, canEdit, openId }: 
           icon="groups"
           action={filtered ? <ButtonLink href="/staff/people" variant="secondary">Clear filters</ButtonLink> : canEdit ? <Button leadingIcon="person_add" onClick={() => setInviting(true)}>Invite staff</Button> : undefined}
         >
-          {filtered ? "Try another name, role or status." : "Invite lecturers, facilitators, coordinators and exam officers. They sign in with the university’s Google accounts."}
+          {filtered ? "Try another name, role or status." : `Invite lecturers, facilitators, coordinators and exam officers. ${signInSentence(signIn, domain)}`}
         </EmptyCard>
       ) : (
         <>
@@ -105,6 +106,7 @@ export function PeopleView({ data, filters, domain, myEmail, canEdit, openId }: 
       {inviting ? (
         <InviteForm
           domain={domain}
+          signIn={signIn}
           onClose={() => setInviting(false)}
           onSaved={(p) => {
             setInviting(false);
@@ -141,7 +143,15 @@ export function PeopleView({ data, filters, domain, myEmail, canEdit, openId }: 
   );
 }
 
-function InviteForm({ domain, onClose, onSaved }: { domain: string; onClose: () => void; onSaved: (p: Person) => void }) {
+/** "They sign in with their Microsoft work account on @wesleyuni.edu.ng." */
+function signInSentence(m: StaffSignIn, domain: string): string {
+  const on = domain ? ` (their @${domain} address)` : "";
+  if (m === "MICROSOFT") return `They sign in with their Microsoft work account${on}.`;
+  if (m === "EMAIL_CODE") return `They sign in with a code sent to their work email${on}.`;
+  return `They sign in with their Google work account${on}.`;
+}
+
+function InviteForm({ domain, signIn, onClose, onSaved }: { domain: string; signIn: StaffSignIn; onClose: () => void; onSaved: (p: Person) => void }) {
   const act = useAction();
   const opts = useScopeOptions();
   const [name, setName] = useState("");
@@ -160,7 +170,7 @@ function InviteForm({ domain, onClose, onSaved }: { domain: string; onClose: () 
       open
       onClose={onClose}
       title="Invite a staff member"
-      description="They will sign in with their university Google account. We email them a link."
+      description={`${signInSentence(signIn, domain)} We email them the invitation with the link.`}
       onSubmit={save}
       footer={
         <>
@@ -175,7 +185,7 @@ function InviteForm({ domain, onClose, onSaved }: { domain: string; onClose: () 
     >
       {act.error && !Object.keys(act.fields).length ? <Banner tone="danger" title="Not sent">{act.error.message}</Banner> : null}
       <TextField label="Full name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Type their full name" error={act.fields.fullName} autoFocus autoComplete="off" />
-      <TextField label="University email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={`name@${domain}`} hint={act.fields.email ? undefined : `Must end in @${domain}`} error={act.fields.email} autoComplete="off" />
+      <TextField label="Work email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={`name@${domain}`} hint={act.fields.email ? undefined : `Must end in @${domain}`} error={act.fields.email} autoComplete="off" />
       <RoleEditor value={roles} onChange={setRoles} fields={act.fields} opts={opts} />
     </Panel>
   );

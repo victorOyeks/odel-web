@@ -3,7 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { api } from "@/lib/api/client";
-import type { AddressAvailability, LogoUpload, NewTenant, TenantDetail } from "@/lib/types";
+import type { AddressAvailability, LogoUpload, NewTenant, StaffSignIn, TenantDetail } from "@/lib/types";
+import { staffSignInHow, staffSignInLabel } from "@/lib/staff-sign-in";
+import { StaffSignInChoice } from "./staff-sign-in-choice";
 import { brandVariables, contrast, formatRatio, normaliseHex, suggestReadable, whiteTextPasses } from "@/lib/brand";
 import { cn } from "@/lib/cn";
 import { PageHeader } from "@/components/shell/page-header";
@@ -30,14 +32,14 @@ interface Form {
   shortName: string;
   webAddress: string;
   slug: string;
-  googleDomain: string;
+  staffEmailDomain: string;
   adminName: string;
   adminEmail: string;
   primary: string;
   accent: string;
 }
 
-type Errors = Partial<Record<keyof Form | "logo", string>>;
+type Errors = Partial<Record<keyof Form | "logo" | "staffSignIn", string>>;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const HOST_RE = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i;
@@ -74,7 +76,7 @@ export function NewUniversity() {
     shortName: "",
     webAddress: "",
     slug: "",
-    googleDomain: "",
+    staffEmailDomain: "",
     adminName: "",
     adminEmail: "",
     primary: "#1A2368",
@@ -91,6 +93,8 @@ export function NewUniversity() {
   const [fee, setFee] = useState({ amount: "15000", share: "3000" });
   const [feeErr, setFeeErr] = useState<{ amount?: string; share?: string; account?: string }>({});
   const [account, setAccount] = useState<ResolvedAccount | null>(null);
+  // New universities start on Google, the method every university used before 28 Nov 2026.
+  const [signIn, setSignIn] = useState<StaffSignIn>("GOOGLE");
   const [accountOk, setAccountOk] = useState(false);
 
   function set<K extends keyof Form>(k: K, v: string) {
@@ -102,7 +106,7 @@ export function NewUniversity() {
         if (!touched.current.has("slug")) next.slug = suggestSlug(v);
         if (!touched.current.has("shortName")) next.shortName = v.trim() ? `${v.trim().split(/\s+/)[0]} ODeL` : "";
       }
-      if (k === "webAddress" && !touched.current.has("googleDomain")) next.googleDomain = suggestDomain(v.trim());
+      if (k === "webAddress" && !touched.current.has("staffEmailDomain")) next.staffEmailDomain = suggestDomain(v.trim());
       return next;
     });
     setErrors((e) => ({ ...e, [k]: undefined }));
@@ -128,12 +132,13 @@ export function NewUniversity() {
     else if (f.webAddress.trim() && RESERVED_RE.test(f.webAddress.trim()))
       e.webAddress = "Use a real domain the university controls; test domains like .test or example.com can never be reached";
     if (!SLUG_RE.test(f.slug)) e.slug = "Use 2–31 lowercase letters, numbers or dashes, starting with a letter";
-    if (!f.googleDomain.trim() || !HOST_RE.test(f.googleDomain.trim())) e.googleDomain = "Enter the domain staff emails end with, for example crestfield.edu.ng";
+    const domain = f.staffEmailDomain.trim().replace(/^@/, "").toLowerCase();
+    if (!domain || !HOST_RE.test(domain)) e.staffEmailDomain = "Enter the part after @ in staff work emails, for example crestfield.edu.ng";
     if (!f.adminName.trim()) e.adminName = "Enter the first admin’s name";
     else if (!HAS_LETTER.test(f.adminName)) e.adminName = "Enter the first admin’s real name, in letters";
     if (!EMAIL_RE.test(f.adminEmail.trim())) e.adminEmail = "Enter an email address like name@crestfield.edu.ng";
-    else if (f.googleDomain && !f.adminEmail.trim().toLowerCase().endsWith(`@${f.googleDomain.trim().toLowerCase()}`))
-      e.adminEmail = `Use their @${f.googleDomain.trim()} address so they can sign in with Google`;
+    else if (domain && !f.adminEmail.trim().toLowerCase().endsWith(`@${domain}`))
+      e.adminEmail = `Use their @${domain} work email: staff sign in with an address on the staff email domain`;
     return e;
   }
 
@@ -223,7 +228,8 @@ export function NewUniversity() {
       shortName: f.shortName.trim(),
       slug: f.slug,
       webAddress: f.webAddress.trim() ? f.webAddress.trim().toLowerCase() : null,
-      googleDomain: f.googleDomain.trim().toLowerCase(),
+      staffEmailDomain: f.staffEmailDomain.trim().replace(/^@/, "").toLowerCase(),
+      staffSignIn: signIn,
       branding: { primaryColor: primaryHex!, accentColor: accentHex!, logoKey: logo?.key ?? null },
       firstAdmin: { fullName: f.adminName.trim(), email: f.adminEmail.trim().toLowerCase() },
     };
@@ -254,12 +260,14 @@ export function NewUniversity() {
       return;
     }
     if (r.error.fields && Object.keys(r.error.fields).length) {
-      const map: Record<string, keyof Form> = {
+      const map: Record<string, keyof Errors> = {
         name: "name",
         shortName: "shortName",
         slug: "slug",
         webAddress: "webAddress",
-        googleDomain: "googleDomain",
+        staffEmailDomain: "staffEmailDomain",
+        googleDomain: "staffEmailDomain",
+        staffSignIn: "staffSignIn",
         "firstAdmin.fullName": "adminName",
         "firstAdmin.email": "adminEmail",
         "branding.primaryColor": "primary",
@@ -328,9 +336,19 @@ export function NewUniversity() {
             <div className="flex flex-col gap-4">
               <TextField id="f-adminName" label="First admin’s name (they set up everything else)" placeholder="Type a name" value={f.adminName} onChange={(e) => set("adminName", e.target.value)} error={errors.adminName} autoComplete="off" />
               <TextField id="f-adminEmail" type="email" label="First admin’s email (the invitation goes here)" placeholder="Type an email address" value={f.adminEmail} onChange={(e) => set("adminEmail", e.target.value)} error={errors.adminEmail} autoComplete="off" autoCapitalize="none" spellCheck={false} />
-              <TextField id="f-googleDomain" label="Staff Google domain" placeholder="For example: crestfield.edu.ng" value={f.googleDomain} onChange={(e) => set("googleDomain", e.target.value)} error={errors.googleDomain} hint={errors.googleDomain ? undefined : "Staff sign in with Google accounts on this domain"} autoCapitalize="none" spellCheck={false} />
+              <TextField id="f-staffEmailDomain" label="Staff email domain" placeholder="For example: crestfield.edu.ng" value={f.staffEmailDomain} onChange={(e) => set("staffEmailDomain", e.target.value)} error={errors.staffEmailDomain} hint={errors.staffEmailDomain ? undefined : `Staff sign in with their work email on this domain, for example ${f.staffEmailDomain.trim().replace(/^@/, "") || "wesleyuni.edu.ng"}.`} autoCapitalize="none" spellCheck={false} />
             </div>
           </div>
+          <StaffSignInChoice
+            value={signIn}
+            onChange={(m) => {
+              setSignIn(m);
+              setErrors((e) => ({ ...e, staffSignIn: undefined }));
+            }}
+            layout="grid"
+            hint="How staff prove who they are. Every method is followed by a 6-digit code from an authenticator app. You can change it later on the university page."
+            error={errors.staffSignIn}
+          />
           {taken ? (
             <Banner tone="danger" title={taken === "web" ? "That web address is taken" : "That short address is taken"}>
               {taken === "web"
@@ -491,7 +509,8 @@ export function NewUniversity() {
                 label: "Own web address",
                 value: f.webAddress.trim() ? `${f.webAddress.trim().toLowerCase()} · we show the DNS record to add after you create it` : "None yet · can be added later",
               },
-              { label: "Staff sign-in", value: `Google accounts ending @${f.googleDomain.trim().toLowerCase()}` },
+              { label: "Staff email domain", value: `@${f.staffEmailDomain.trim().replace(/^@/, "").toLowerCase()}` },
+              { label: "Staff sign-in", value: `${staffSignInLabel(signIn)} · ${staffSignInHow(signIn).toLowerCase().replace(/^sign in/, "staff sign in")}, then an authenticator code` },
               {
                 label: "Branding",
                 value: (

@@ -80,7 +80,7 @@ test("console screens", async ({ page }) => {
   await page.getByLabel("Full name").fill("Crestfield University, Ibadan");
   await page.getByLabel("Web address").fill("odel.wesleyuni.edu.ng");
   await page.getByLabel(/First admin’s name/).fill("Dr Yemi Adeoye");
-  await page.getByLabel("Staff Google domain").fill("crestfield.edu.ng");
+  await page.getByLabel("Staff email domain").fill("crestfield.edu.ng");
   await page.getByLabel(/First admin’s email/).fill("yemi.adeoye@crestfield.edu.ng");
   await page.getByLabel("Short address").fill("crestfield-ib");
   await page.getByRole("button", { name: "Next: branding" }).click();
