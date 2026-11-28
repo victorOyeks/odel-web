@@ -6,7 +6,7 @@ export const KIND_ICON: Record<ItemKind, IconName> = {
   VIDEO: "play_circle",
   AUDIO: "headphones",
   PDF: "picture_as_pdf",
-  SLIDES: "slideshow",
+  SLIDES: "picture_as_pdf", // students get the slides as a PDF; the slideshow icon looked like a play button
   NOTES: "description",
   LINK: "link",
   PAGE: "article",

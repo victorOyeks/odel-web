@@ -157,44 +157,81 @@ export function SettingsForm({ o }: { o: Offering }) {
   const [outline, setOutline] = useState(o.outline ?? "");
   const [objectives, setObjectives] = useState<string[]>(o.objectives.length ? o.objectives : [""]);
   const [saved, setSaved] = useState(false);
+  const shownObjectives = objectives.map((x) => x.trim()).filter(Boolean);
   return (
-    <form
-      noValidate
-      className="flex max-w-2xl flex-col gap-4 rounded-lg border border-line bg-surface p-4 sm:p-6"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setSaved(false);
-        const r = await act.run("save", "PUT", `/content/offerings/${o.id}`, { outline: outline.trim(), objectives: objectives.map((x) => x.trim()).filter(Boolean) });
-        if (r.ok) {
-          setSaved(true);
-          router.refresh();
-        }
-      }}
-    >
-      {saved ? <Banner tone="success" title="Saved. Students see it under About." /> : null}
-      {act.error && !Object.keys(act.fields).length ? <Banner tone="danger" title={act.error.message ?? "Not saved."} /> : null}
-      <TextArea label="Course outline" value={outline} maxLength={600} onChange={(e) => setOutline(e.target.value)} hint={`${outline.length} / 600 · students read it on the course's About tab`} error={act.fields.outline} />
-      <fieldset className="flex flex-col gap-2">
-        <legend className="pb-1 text-label text-ink">Objectives (up to 8)</legend>
-        {objectives.map((x, i) => (
-          <div key={i} className="flex items-end gap-2">
-            <TextField label={`Objective ${i + 1}`} value={x} maxLength={200} onChange={(e) => setObjectives(objectives.map((y, k) => (k === i ? e.target.value : y)))} className="flex-1" />
-            <Button type="button" variant="ghost" size="sm" onClick={() => setObjectives(objectives.filter((_, k) => k !== i))} aria-label={`Remove objective ${i + 1}`}>
-              Remove
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start">
+      <form
+        noValidate
+        className="flex min-w-0 flex-col gap-4 rounded-lg border border-line bg-surface p-4 sm:p-6"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setSaved(false);
+          const r = await act.run("save", "PUT", `/content/offerings/${o.id}`, { outline: outline.trim(), objectives: shownObjectives });
+          if (r.ok) {
+            setSaved(true);
+            router.refresh();
+          }
+        }}
+      >
+        {saved ? <Banner tone="success" title="Saved. Students see it under About." /> : null}
+        {act.error && !Object.keys(act.fields).length ? <Banner tone="danger" title={act.error.message ?? "Not saved."} /> : null}
+        <TextArea label="Course outline" value={outline} maxLength={600} onChange={(e) => setOutline(e.target.value)} hint={`${outline.length} / 600 · students read it on the course's About tab`} error={act.fields.outline} />
+        <fieldset className="flex flex-col gap-2">
+          <legend className="pb-1 text-label text-ink">Objectives (up to 8)</legend>
+          {objectives.map((x, i) => (
+            <div key={i} className="flex items-center gap-2">
+              <span aria-hidden="true" className="w-6 shrink-0 text-right text-label text-ink-2">
+                {i + 1}.
+              </span>
+              <TextField label={<span className="sr-only">Objective {i + 1}</span>} value={x} maxLength={200} placeholder={i === 0 ? "e.g. Explain how a hash table handles collisions" : "e.g. Choose a data structure for a problem and say why"} onChange={(e) => setObjectives(objectives.map((y, k) => (k === i ? e.target.value : y)))} className="flex-1" />
+              <Button type="button" variant="ghost" size="sm" onClick={() => setObjectives(objectives.filter((_, k) => k !== i))} aria-label={`Remove objective ${i + 1}`}>
+                Remove
+              </Button>
+            </div>
+          ))}
+          {act.fields.objectives ? <p className="text-body-sm text-danger">{act.fields.objectives}</p> : null}
+          {objectives.length < 8 ? (
+            <Button type="button" variant="ghost" leadingIcon="add" className="w-fit" onClick={() => setObjectives([...objectives, ""])}>
+              Add an objective
             </Button>
+          ) : null}
+        </fieldset>
+        <p className="rounded-md bg-subtle p-3 text-body-sm text-ink-2">{o.assessment ?? "Coursework and exam weights are set by the ODeL office."}</p>
+        <Button type="submit" loading={act.busy === "save"} className="w-fit">
+          Save changes
+        </Button>
+      </form>
+      {/* What students see: the student About tab, live as she types. */}
+      <section aria-labelledby="preview-title" className="flex min-w-0 flex-col gap-4 rounded-lg border border-line bg-surface p-4 sm:p-6">
+        <div className="flex flex-col gap-0.5">
+          <h2 id="preview-title" className="text-h4 text-ink">
+            What students see
+          </h2>
+          <p className="text-body-sm text-ink-2">{o.course.code} · About tab · updates as you type</p>
+        </div>
+        <div className="flex flex-col gap-4 rounded-md border border-dashed border-line-strong p-4">
+          <div className="flex flex-col gap-1">
+            <h3 className="text-label-lg text-ink">About this course</h3>
+            <p className="text-body whitespace-pre-line text-ink">{outline.trim() || "Your lecturer has not written an outline yet."}</p>
           </div>
-        ))}
-        {act.fields.objectives ? <p className="text-body-sm text-danger">{act.fields.objectives}</p> : null}
-        {objectives.length < 8 ? (
-          <Button type="button" variant="ghost" leadingIcon="add" className="w-fit" onClick={() => setObjectives([...objectives, ""])}>
-            Add an objective
-          </Button>
-        ) : null}
-      </fieldset>
-      <p className="rounded-md bg-subtle p-3 text-body-sm text-ink-2">{o.assessment ?? "Coursework and exam weights are set by the ODeL office."}</p>
-      <Button type="submit" loading={act.busy === "save"} className="w-fit">
-        Save changes
-      </Button>
-    </form>
+          {shownObjectives.length ? (
+            <div className="flex flex-col gap-2">
+              <h3 className="text-label-lg text-ink">By the end you can</h3>
+              <ul className="flex list-disc flex-col gap-1 pl-5 text-body text-ink">
+                {shownObjectives.map((x, i) => (
+                  <li key={i}>{x}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {o.assessment ? (
+            <p className="rounded-md bg-subtle p-3 text-body text-ink-2">
+              <span className="font-semibold text-ink">How it is assessed: </span>
+              {o.assessment}
+            </p>
+          ) : null}
+        </div>
+      </section>
+    </div>
   );
 }

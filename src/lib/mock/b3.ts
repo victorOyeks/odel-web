@@ -292,7 +292,7 @@ function meta(i: MItem): string {
     case "AUDIO":
       return `Audio · ${sizeLabel(i.sizeBytes ?? 0)}`;
     case "PDF":
-      return `PDF · ${i.pages ? `${i.pages} pages · ` : ""}${sizeLabel(i.sizeBytes ?? 0)}`;
+      return `PDF · ${i.pages ? `${i.pages} ${i.pages === 1 ? "page" : "pages"} · ` : ""}${sizeLabel(i.sizeBytes ?? 0)}`;
     case "SLIDES":
     case "NOTES":
       return i.converted ? i.converted.label : i.status === "CONVERTING" ? "Converting to a compressed PDF" : `${i.file?.name ?? ""} · ${sizeLabel(i.file?.sizeBytes ?? 0)}`;
@@ -427,7 +427,7 @@ function studentItem(b: B3, i: MItem, studentId: string) {
         : i.kind === "PAGE"
           ? "under 10 KB"
           : sizeLabel(i.sizeBytes ?? i.file?.sizeBytes ?? 0);
-  const m = i.kind === "VIDEO" ? (studentReady(i) ? `Video · ${mins(dur)} min` : "Video · being prepared") : i.kind === "LINK" ? `Link · ${hostOf(i.url)}` : i.kind === "PAGE" ? `Page · ${readMinutes(i.body)} min read` : i.kind === "AUDIO" ? `Audio · ${sizeLabel(i.sizeBytes ?? 0)}` : `PDF · ${i.pages ? `${i.pages} pages · ` : ""}${sizeLabel(i.sizeBytes ?? 0)}`;
+  const m = i.kind === "VIDEO" ? (studentReady(i) ? `Video · ${mins(dur)} min` : "Video · being prepared") : i.kind === "LINK" ? `Link · ${hostOf(i.url)}` : i.kind === "PAGE" ? `Page · ${readMinutes(i.body)} min read` : i.kind === "AUDIO" ? `Audio · ${sizeLabel(i.sizeBytes ?? 0)}` : `PDF · ${i.pages ? `${i.pages} ${i.pages === 1 ? "page" : "pages"} · ` : ""}${sizeLabel(i.sizeBytes ?? 0)}`;
   return {
     id: i.id,
     kind: i.kind,

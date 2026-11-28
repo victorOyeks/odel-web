@@ -27,13 +27,13 @@ export function DocumentView({ d }: { d: MyItemDetail }) {
     <section className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-4 sm:p-6">
       <div className="flex items-start gap-3">
         <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-md bg-brand-subtle text-brand">
-          <Icon name={d.item.kind === "SLIDES" ? "slideshow" : d.item.kind === "NOTES" ? "description" : "picture_as_pdf"} size={24} />
+          <Icon name={d.item.kind === "NOTES" ? "description" : "picture_as_pdf"} size={24} />
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
           <p className="truncate text-label-lg text-ink">{f.name}</p>
           <p className="text-body-sm text-ink-2">
             {isPdf ? "PDF" : "Original file"} · {f.sizeLabel}
-            {d.item.pages ? ` · ${d.item.pages} pages` : ""}
+            {d.item.pages ? ` · ${d.item.pages} ${d.item.pages === 1 ? "page" : "pages"}` : ""}
             {f.converted ? " · turned into a PDF so it opens on any phone" : ""}
           </p>
         </div>
