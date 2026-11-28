@@ -179,6 +179,7 @@ export function CourseBuilder({ o, weeks, week }: { o: Offering; weeks: WeekSumm
                     first={idx === 0}
                     last={idx === week.items.length - 1}
                     upload={uploads.find((u) => u.itemId === it.id && u.status !== "done")}
+                    panelOpen={dlg?.t === "upload"}
                     onMove={async (dir) => {
                       const ids = week.items.map((x) => x.id);
                       const j = idx + dir;
@@ -300,7 +301,7 @@ export function CourseBuilder({ o, weeks, week }: { o: Offering; weeks: WeekSumm
 
 type ItemAction = "rename" | "hide" | "show" | "move" | "replace" | "again" | "delete";
 
-function ItemRow({ it, edit, first, last, upload, onMove, onAction }: { it: StaffItem; edit: boolean; first: boolean; last: boolean; upload?: Upload; onMove: (dir: -1 | 1) => void; onAction: (a: ItemAction) => void }) {
+function ItemRow({ it, edit, first, last, upload, panelOpen, onMove, onAction }: { it: StaffItem; edit: boolean; first: boolean; last: boolean; upload?: Upload; panelOpen: boolean; onMove: (dir: -1 | 1) => void; onAction: (a: ItemAction) => void }) {
   const [menu, setMenu] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -342,7 +343,8 @@ function ItemRow({ it, edit, first, last, upload, onMove, onAction }: { it: Staf
         <p className="text-body-sm text-ink-2">{it.meta}</p>
         {it.status === "FAILED" && it.failure ? <p className="text-body-sm text-danger">{it.failure.message}</p> : null}
         {it.replacement ? <p className="text-body-sm text-ink-2">New file: {it.replacement.statusLabel.toLowerCase()} · students keep the old one until it is ready</p> : null}
-        {upload && upload.status === "uploading" ? <UploadBar u={upload} /> : null}
+        {/* One loader at a time: while the upload panel is open it shows the progress, and the row keeps only its "Uploading" status. */}
+        {upload && upload.status === "uploading" && !panelOpen ? <UploadBar u={upload} /> : null}
         <span className="flex flex-wrap gap-1 pt-1 sm:hidden">
           {it.hidden ? <Badge tone="neutral">Hidden</Badge> : null}
           <Badge tone={STATUS_TONE[it.status]}>{status}</Badge>
