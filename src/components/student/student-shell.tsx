@@ -24,6 +24,7 @@ const SIDE: Item[] = [
   { key: "downloads", label: "Downloads", href: "/downloads", icon: "download" },
 ];
 const SIDE_FOOTER: Item[] = [
+  { key: "profile", label: "My profile", href: "/profile", icon: "person" },
   { key: "help", label: "Help", href: "/help", icon: "help" },
   { key: "settings", label: "Settings", href: "/settings", icon: "settings" },
 ];
@@ -109,7 +110,9 @@ export function StudentShell({ university, student, active, title, unread, child
         <header className="sticky top-0 z-20 hidden h-16 items-center gap-4 border-b border-line bg-surface px-6 lg:flex">
           <p className="min-w-0 flex-1 truncate text-h4 text-ink">{title}</p>
           <Bell unread={unread} />
-          <Avatar initials={student.initials} />
+          <Link href="/profile" aria-label="My profile" className="rounded-full">
+            <Avatar initials={student.initials} />
+          </Link>
         </header>
         <main id="main" className="flex flex-1 flex-col gap-4 p-4 pb-28 sm:p-6 sm:pb-28 lg:gap-6 lg:px-8 lg:py-7">
           <OfflineBanner />
