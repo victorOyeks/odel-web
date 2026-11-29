@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { pickOption } from "../helpers";
 
 // B1 end to end through the web app against the real API (odel-backend develop, dev profile, gateway :9300)
 // and the web app on :3000 (`bun run dev`, or `next start -p 3000` without ODEL_MOCK_API).
@@ -157,8 +158,8 @@ test("B1 end to end through the web app against the real API", async ({ page }) 
     await dlg.getByLabel("Code").fill("csc201");
     await dlg.getByLabel("Units").fill("3");
     await dlg.getByLabel("Title").fill("Data Structures");
-    await dlg.getByLabel("Level").selectOption("200");
-    await dlg.getByLabel("Semester").selectOption("1");
+    await pickOption(dlg, "Level", "200");
+    await pickOption(dlg, "Semester", "1");
     await dlg.getByRole("button", { name: "Offered to" }).click();
     await dlg.getByLabel(/^B\.Sc\. Computer Science/).check();
     await dlg.getByRole("button", { name: "Add course" }).click();
@@ -169,7 +170,7 @@ test("B1 end to end through the web app against the real API", async ({ page }) 
     dlg = page.getByRole("dialog", { name: "Add a study centre" });
     await dlg.getByLabel("Centre name").fill("Akure Study Centre");
     await dlg.getByLabel("Code").fill("AKR");
-    await dlg.getByLabel("State").selectOption("Ondo");
+    await pickOption(dlg, "State", "Ondo");
     await dlg.getByLabel(/Phone students can call/).fill("0803 555 0117");
     await dlg.getByRole("button", { name: "Add centre" }).click();
     const profile = page.getByRole("dialog", { name: "Akure Study Centre" });
@@ -194,14 +195,14 @@ test("B1 end to end through the web app against the real API", async ({ page }) 
       await dlg.getByLabel("Full name").fill(name);
       await dlg.getByLabel("Work email").fill(email);
       await dlg.getByRole("button", { name: role, exact: true }).click();
-      await dlg.getByLabel(scopeLabel, { exact: true }).selectOption({ label: option });
+      await pickOption(dlg, scopeLabel, { label: option }, { exact: true });
       await dlg.getByRole("button", { name: "Send invite" }).click();
       await expect(page.getByText(`Invited ${name}.`)).toBeVisible();
     }
     await page.goto(WEB("/staff/academic-setup/staffing"));
     await page.getByRole("button", { name: "Assign staff for CSC 201" }).click();
     const dlg = page.getByRole("dialog", { name: /Who teaches CSC 201/ });
-    await dlg.getByLabel("Lecturer").selectOption({ index: 1 });
+    await pickOption(dlg, "Lecturer", { index: 1 });
     await dlg.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Saved who teaches CSC 201.")).toBeVisible();
 

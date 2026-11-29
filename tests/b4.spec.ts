@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { enterCode, signInAs, wesley } from "./helpers";
+import { enterCode, pickOption, signInAs, wesley } from "./helpers";
 
 const SHOTS = process.env.B4_SHOTS;
 
@@ -59,10 +59,10 @@ test("lecturer: live classes list, schedule with a clash, class page, move, atte
   await page.getByRole("link", { name: /Open attendance/ }).click();
   await expect(page.getByRole("heading", { name: /Names to check \(2\)/ })).toBeVisible();
   await shot(page, "06-attendance");
-  const select = page.getByLabel("This is").first();
-  const opt = await select.locator("option").nth(1).getAttribute("value");
+  const box = page.getByLabel("This is").first();
+  const opt = await box.locator("xpath=following-sibling::select[1]").locator("option").nth(1).getAttribute("value");
   if (opt) {
-    await select.selectOption(opt);
+    await pickOption(page, box, opt);
     await page.getByRole("button", { name: /Save \d match/ }).click();
     await expect(page.getByText(/\d students? matched/)).toBeVisible();
   }

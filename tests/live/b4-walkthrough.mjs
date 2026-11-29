@@ -357,12 +357,20 @@ async function google(page, who) {
   if (who.includes("@")) { await page.fill("#email", who); await page.getByRole("button", { name: "Continue", exact: true }).click(); }
   else await page.getByRole("button", { name: new RegExp(who) }).click();
 }
-/** Choose the option whose text matches. */
-async function pick(select, re) {
-  await select.locator("option").nth(1).waitFor({ state: "attached" });
-  const v = await select.evaluate((el, src) => { const r = new RegExp(src); return [...el.options].find((o) => r.test(o.textContent))?.value ?? null; }, re.source);
-  if (v == null) throw new Error(`no option matching ${re}`);
-  await select.selectOption(v);
+/**
+ * A form dropdown (SelectField, InlineSelect: our own listbox, not the browser's popup): open the box and click the option
+ * with this value, or whose text matches the RegExp. `label` is the field's label in `scope`, or the box itself.
+ */
+async function pickOption(scope, label, want, { exact = false } = {}) {
+  const box = typeof label === "string" || label instanceof RegExp ? scope.getByLabel(label, { exact }) : label;
+  await box.click();
+  const list = box.page().getByRole("listbox");
+  await (want instanceof RegExp ? list.getByRole("option", { name: want }) : list.locator(`[role="option"][data-value=${JSON.stringify(String(want))}]`)).first().click();
+  await list.waitFor({ state: "hidden" });
+}
+/** Choose the option whose text matches (the box is the field's getByLabel). */
+async function pick(box, re) {
+  await pickOption(null, box, re);
 }
 /** A GET from inside the page (same origin, its cookies). */
 const apiGet = (page, path) => page.evaluate(async (p) => { const r = await fetch(p); return { status: r.status, body: await r.json().catch(() => null) }; }, path);
@@ -512,7 +520,7 @@ async function fillSchedule(dlg, o) {
   await dlg.getByLabel("Title students will see").fill(o.title);
   await dlg.getByLabel("Date", { exact: true }).fill(o.date);
   await dlg.getByLabel("Starts", { exact: true }).fill(o.start);
-  await dlg.getByLabel("Length", { exact: true }).selectOption(String(o.length));
+  await pickOption(dlg, "Length", String(o.length), { exact: true });
   await setSwitch(dlg, "Repeat every week", !!o.until);
   if (o.until) await dlg.getByLabel("Until", { exact: true }).fill(o.until);
   if (o.note != null) await dlg.getByLabel("Note to students (optional)").fill(o.note);
@@ -1047,7 +1055,7 @@ await group("Z", "The pasted-link Zoom class after it ends: the Zoom participant
   if (!["PUBLISHED", "PREPARING", "HIDDEN"].includes((await classById(z.id)).recording.status)) await step(p, "The class → Upload the recording: the class's week is picked; \"Or attach a video already in this week\" → the clip → Attach → Recording attached", async () => {
     await p.goto(`${UNI}/staff/live-classes/${z.id}`); await p.getByRole("button", { name: "Upload the recording" }).click();
     const dlg = p.getByRole("dialog", { name: "Upload the recording" }); await dlg.waitFor(); await dlg.getByLabel("Course week").waitFor();
-    const wk = await dlg.getByLabel("Course week").evaluate((el) => el.options[el.selectedIndex].textContent); console.log(`      week picked: ${wk}`);
+    const wk = await dlg.getByLabel("Course week").innerText(); console.log(`      week picked: ${wk}`);
     if (!/Week 5 · Hashing/.test(wk)) throw new Error(`the week picked is ${wk}`);
     await dlg.getByText(CLIP_TITLE, { exact: true }).click(); await dialogOk(p, "Upload the recording - attach the clip");
     await dlg.getByRole("button", { name: "Attach", exact: true }).click(); await dlg.waitFor({ state: "detached", timeout: 30_000 });
