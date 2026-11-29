@@ -378,6 +378,14 @@ export interface ProfileRequest {
   decision?: { at: string; by: string; note?: string | null } | null;
 }
 
+export interface MyRequestList {
+  items: ProfileRequest[];
+  page: number;
+  size: number;
+  total: number;
+  counts: { all: number; pending: number; done: number };
+}
+
 export interface FullProfile {
   id: string;
   matricNumber: string;

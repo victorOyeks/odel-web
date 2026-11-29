@@ -10,7 +10,7 @@ import { activeRole } from "@/components/staff-b2/reg-tabs";
 import { ButtonLink } from "@/components/ui/button";
 import { FilterSelect, SearchBox } from "@/components/ui/fields";
 import { LiveSearchForm } from "@/components/ui/live-search";
-import { ChipLinks } from "@/components/ui/nav-bits";
+import { ChipLinks, Pager } from "@/components/ui/nav-bits";
 
 export const metadata: Metadata = { title: "Profile requests" };
 
@@ -21,7 +21,9 @@ export default async function ProfileRequestsPage({ searchParams }: PageProps<"/
   const sp = await searchParams;
   const role = await activeRole();
   const f = { status: str(sp.status) || "PENDING", kind: str(sp.kind), q: str(sp.q) };
-  const r = await apiGet<ProfileRequestList>(`/students/profile-requests?${qs(f, { size: "100" })}`).then(expectSession);
+  const page = Math.max(0, Number(str(sp.page)) || 0);
+  // 25 a page; the counts and the search are over every request, not just this page.
+  const r = await apiGet<ProfileRequestList>(`/students/profile-requests?${qs(f, { size: "25", page: String(page) })}`).then(expectSession);
   if (!r.ok) return <LoadFailed result={r} what="the profile requests" />;
   const d = r.data;
   const chip = (kind: string) => `/staff/students/profile-requests?${qs({ status: f.status === "PENDING" ? "" : f.status, q: f.q, kind })}`;
@@ -53,6 +55,7 @@ export default async function ProfileRequestsPage({ searchParams }: PageProps<"/
           <option value="ALL">Everything</option>
         </FilterSelect>
       </LiveSearchForm>
+      {d.total > d.size ? <Pager page={d.page} size={d.size} total={d.total} href={(p) => `/staff/students/profile-requests?${qs(f, p ? { page: String(p) } : {})}`} noun="requests" /> : null}
       <ProfileRequests
         items={d.items}
         selectedId={str(sp.id) || null}

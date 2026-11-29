@@ -1051,7 +1051,7 @@ function change(b: B3, s: MStudent, field: string, oldValue: string | null, newV
 }
 
 async function profile(ctx: B1Ctx, demo: boolean): Promise<Response> {
-  const { path, method, uni: u } = ctx;
+  const { path, method, url, uni: u } = ctx;
   const b = b3For(u, demo);
   let m: RegExpMatchArray | null;
 
@@ -1181,7 +1181,16 @@ async function profile(ctx: B1Ctx, demo: boolean): Promise<Response> {
     b.requests.unshift(r);
     return json(201, reqView(r));
   }
-  if (path === "/student-profile/requests" && method === "GET") return json(200, { items: b.requests.filter((r) => r.studentId === s.id).map(reqView) });
+  if (path === "/student-profile/requests" && method === "GET") {
+    const mine = b.requests.filter((r) => r.studentId === s.id);
+    const st = (url.searchParams.get("status") ?? "").toUpperCase();
+    const list = st === "PENDING" ? mine.filter((r) => r.status === "PENDING") : st === "DONE" ? mine.filter((r) => r.status !== "PENDING") : mine;
+    const size = url.searchParams.get("size") ? Math.min(Math.max(Number(url.searchParams.get("size")), 1), 100) : null;
+    const page = Math.max(Number(url.searchParams.get("page") ?? 0), 0);
+    const items = size ? list.slice(page * size, page * size + size) : list;
+    const pending = mine.filter((r) => r.status === "PENDING").length;
+    return json(200, { items: items.map(reqView), page: size ? page : 0, size: size ?? items.length, total: list.length, counts: { all: mine.length, pending, done: mine.length - pending } });
+  }
   if ((m = path.match(/^\/student-profile\/requests\/([^/]+)(\/proof|\/withdraw)?$/))) {
     const r = b.requests.find((x) => x.id === m![1] && x.studentId === s.id);
     if (!r) return notFound("that request");

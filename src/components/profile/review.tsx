@@ -268,10 +268,28 @@ function Detail({ id, canDecide, onBack, onDecided }: { id: string; canDecide: b
 /** W-22b "Changes": every change to the record (by the student, an approved request or the office). */
 export function ProfileChanges({ studentId }: { studentId: string }) {
   const [items, setItems] = useState<ProfileChange[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(0);
+  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(false);
+  // 10 a page, newest first; "Show 10 more" adds the next page.
   useEffect(() => {
-    api<{ items: ProfileChange[] }>("GET", `/students/${studentId}/profile-changes?size=50`).then((r) => (r.ok ? setItems(r.data.items) : setErr(true)));
+    api<{ items: ProfileChange[]; total: number }>("GET", `/students/${studentId}/profile-changes?size=10&page=0`).then((r) => {
+      if (!r.ok) return setErr(true);
+      setItems(r.data.items);
+      setTotal(r.data.total);
+      setPage(0);
+    });
   }, [studentId]);
+  async function more() {
+    setBusy(true);
+    const r = await api<{ items: ProfileChange[]; total: number }>("GET", `/students/${studentId}/profile-changes?size=10&page=${page + 1}`);
+    setBusy(false);
+    if (!r.ok) return setErr(true);
+    setItems((x) => [...(x ?? []), ...r.data.items]);
+    setTotal(r.data.total);
+    setPage(page + 1);
+  }
   if (err) return <p className="text-body-sm text-ink-2">We could not load the changes. Close and open the record again.</p>;
   if (!items) return <SkeletonLine className="w-2/3" />;
   if (!items.length) return <p className="text-body-sm text-ink-2">No changes since the record was imported.</p>;
@@ -288,6 +306,14 @@ export function ProfileChanges({ studentId }: { studentId: string }) {
           </p>
         </li>
       ))}
+      {items.length < total ? (
+        <li>
+          <Button size="sm" variant="secondary" loading={busy} onClick={() => void more()}>
+            {`Show ${Math.min(10, total - items.length)} more`}
+          </Button>
+          <span className="ml-3 text-body-sm text-ink-2">{`${items.length} of ${total}`}</span>
+        </li>
+      ) : null}
     </ol>
   );
 }

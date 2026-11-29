@@ -6,7 +6,7 @@ import { api } from "@/lib/api/client";
 import { REQUEST_TONE_B3, bytesLabel } from "@/lib/b3";
 import { formatDate, formatWhen } from "@/lib/format";
 import { NG_STATES } from "@/lib/staff-roles";
-import type { CorrectionFieldOption, EmailChangeSent, FullProfile, ProfileRequest, ProfileUploadTicket, Security, SignedInDevice } from "@/lib/types-b3";
+import type { CorrectionFieldOption, EmailChangeSent, FullProfile, MyRequestList, ProfileRequest, ProfileUploadTicket, Security, SignedInDevice } from "@/lib/types-b3";
 import { useAction } from "@/lib/use-action";
 import { OtpInput } from "@/components/auth/otp-input";
 import { Badge } from "@/components/ui/badge";
@@ -56,7 +56,7 @@ async function squarePhoto(file: File): Promise<Blob> {
 }
 
 /** L-14 My profile with L-14b … L-14j. */
-export function ProfileView({ p, security, requests }: { p: FullProfile; security: Security | null; requests: ProfileRequest[] }) {
+export function ProfileView({ p, security, requests, requestsTotal = requests.length }: { p: FullProfile; security: Security | null; requests: ProfileRequest[]; requestsTotal?: number }) {
   const router = useRouter();
   const [open, setOpen] = useState<Open>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -133,7 +133,7 @@ export function ProfileView({ p, security, requests }: { p: FullProfile; securit
         </Card>
       </div>
 
-      {requests.length ? <MyRequests requests={requests} onChanged={(m) => saved(m)} /> : null}
+      {requests.length ? <MyRequests requests={requests} total={requestsTotal} onChanged={(m) => saved(m)} /> : null}
 
       {open === "phone" ? <PhoneDialog open onClose={close} p={p} onSaved={saved} /> : null}
       {open === "email" ? <EmailDialog open onClose={close} p={p} onSaved={saved} /> : null}
@@ -705,16 +705,36 @@ function CorrectionDialog({ open, onClose, onSaved, pending }: { open: boolean; 
 
 // ---------------------------------------------------------------- my requests
 
-function MyRequests({ requests, onChanged }: { requests: ProfileRequest[]; onChanged: (m: string) => void }) {
+/** Waiting requests, then the 3 most recent decided ones; "Show all requests (n)" opens the full list 10 at a time, newest first. */
+function MyRequests({ requests, total, onChanged }: { requests: ProfileRequest[]; total: number; onChanged: (m: string) => void }) {
   const act = useAction();
+  const [all, setAll] = useState<{ items: ProfileRequest[]; total: number; page: number } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  async function more(page: number) {
+    setLoading(true);
+    setLoadError(null);
+    const r = await api<MyRequestList>("GET", `/student-profile/requests?size=10&page=${page}`);
+    setLoading(false);
+    if (!r.ok) return setLoadError(r.error.message ?? "We could not load your requests. Try again.");
+    setAll((prev) => ({ items: [...(page === 0 ? [] : (prev?.items ?? [])), ...r.data.items], total: r.data.total, page }));
+  }
+  const shown = all ? all.items : requests;
   return (
     <section aria-labelledby="my-req" className="flex flex-col gap-3">
-      <h2 id="my-req" className="text-h4 text-ink">
-        My requests to the ODeL office
-      </h2>
+      <div className="flex flex-wrap items-baseline gap-2">
+        <h2 id="my-req" className="flex-1 text-h4 text-ink">
+          My requests to the ODeL office
+        </h2>
+        {all ? (
+          <button type="button" onClick={() => setAll(null)} className="inline-flex min-h-12 items-center text-label text-brand hover:underline md:min-h-0">
+            Show fewer
+          </button>
+        ) : null}
+      </div>
       <FormError act={act} />
       <ul className="flex flex-col gap-3">
-        {requests.map((r) => (
+        {shown.map((r) => (
           <li key={r.id} className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4 sm:flex-row sm:items-start">
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <p className="text-label-lg text-ink">
@@ -750,6 +770,18 @@ function MyRequests({ requests, onChanged }: { requests: ProfileRequest[]; onCha
           </li>
         ))}
       </ul>
+      {loadError ? <p role="alert" className="text-body-sm text-danger">{loadError}</p> : null}
+      {!all && total > requests.length ? (
+        <Button variant="secondary" size="sm" className="w-fit" loading={loading} onClick={() => void more(0)}>
+          {`Show all requests (${total})`}
+        </Button>
+      ) : null}
+      {all && all.items.length < all.total ? (
+        <Button variant="secondary" size="sm" className="w-fit" loading={loading} onClick={() => void more(all.page + 1)}>
+          {`Show ${Math.min(10, all.total - all.items.length)} more`}
+        </Button>
+      ) : null}
+      {all ? <p className="text-body-sm text-ink-2">{`Showing ${all.items.length} of ${all.total}, newest first`}</p> : null}
     </section>
   );
 }
