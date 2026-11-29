@@ -364,12 +364,20 @@ async function google(page, who) {
   if (who.includes("@")) { await page.fill("#email", who); await page.getByRole("button", { name: "Continue", exact: true }).click(); }
   else await page.getByRole("button", { name: new RegExp(who) }).click();
 }
-/** Choose the option whose text matches. */
-async function pick(select, re) {
-  await select.locator("option").nth(1).waitFor({ state: "attached" });
-  const v = await select.evaluate((el, src) => { const r = new RegExp(src); return [...el.options].find((o) => r.test(o.textContent))?.value ?? null; }, re.source);
-  if (v == null) throw new Error(`no option matching ${re}`);
-  await select.selectOption(v);
+/**
+ * A form dropdown (SelectField, InlineSelect: our own listbox, not the browser's popup): open the box and click the option
+ * with this value, or whose text matches the RegExp. `label` is the field's label in `scope`, or the box itself.
+ */
+async function pickOption(scope, label, want, { exact = false } = {}) {
+  const box = typeof label === "string" || label instanceof RegExp ? scope.getByLabel(label, { exact }) : label;
+  await box.click();
+  const list = box.page().getByRole("listbox");
+  await (want instanceof RegExp ? list.getByRole("option", { name: want }) : list.locator(`[role="option"][data-value=${JSON.stringify(String(want))}]`)).first().click();
+  await list.waitFor({ state: "hidden" });
+}
+/** Choose the option whose text matches (the box is the field's getByLabel). */
+async function pick(box, re) {
+  await pickOption(null, box, re);
 }
 /** A GET from inside the page (same origin, its cookies). */
 const apiGet = (page, path) => page.evaluate(async (p) => { const r = await fetch(p); return { status: r.status, body: await r.json().catch(() => null) }; }, path);
@@ -967,14 +975,14 @@ await group("S", "Adeola learns: My courses → CSC 201 → week 5; data cost fi
   await step(s, "Back to 360p, speed 1.5x: the playback rate changes", async () => {
     await s.getByRole("group", { name: "Video or audio" }).getByRole("button", { name: "Video" }).click(); await s.waitForTimeout(1500);
     await s.getByRole("button", { name: /^Quality: / }).click(); await s.getByRole("menuitemradio", { name: /^360p/ }).click(); await s.waitForTimeout(2500);
-    await s.getByLabel("Speed").selectOption("1.5"); await s.waitForTimeout(2000);
+    await pickOption(s, "Speed", "1.5"); await s.waitForTimeout(2000);
     const m = await mediaState(); if (m.rate !== 1.5) throw new Error(`rate ${m.rate}`);
   });
   // (her place, Continue and Resume on a lecture she has not finished; group V covers them with fresh clips once both lectures are done)
   if (!v.progress?.done) {
   let stoppedAt = 0;
   await step(s, "She watches on to about 0:45 and pauses (the place is saved)", async () => {
-    await playUntil(45); await s.getByLabel("Speed").selectOption("1"); await s.getByRole("button", { name: "Pause" }).click(); await s.waitForTimeout(2500);
+    await playUntil(45); await pickOption(s, "Speed", "1"); await s.getByRole("button", { name: "Pause" }).click(); await s.waitForTimeout(2500);
     stoppedAt = Math.floor((await mediaState()).t); console.log(`      paused at ${stoppedAt} s`);
   });
   await step(s, "She leaves for Home: \"Continue where you stopped · CSC 201\" with the lecture", async () => {
@@ -1069,7 +1077,7 @@ await group("V", "End of a video (owner's report): Done in the player and on the
     const it = await clip(title);
     await s.goto(`${base}/weeks/${w5.id}`); await s.getByRole("link", { name: new RegExp(title.replace(/[()]/g, ".")) }).click(); await s.getByRole("heading", { name: title }).waitFor();
     await s.getByRole("button", { name: /^Play at 360p/ }).click(); await playUntil(1);
-    if (speed !== 1) await s.getByLabel("Speed").selectOption(String(speed));
+    if (speed !== 1) await pickOption(s, "Speed", String(speed));
     await s.waitForFunction(() => { const m = document.querySelector("main video"); return m && m.ended; }, null, { timeout: 60_000 });
     await s.getByText("Done ✓").first().waitFor({ timeout: 10_000 }); await shot(s, `${title} - Done in the player`);
     await s.getByRole("link", { name: `Week ${(await wk()).number}` }).first().click(); await s.getByRole("heading", { name: /^Week \d+ · Hashing/ }).waitFor();
@@ -1208,9 +1216,9 @@ await group("F", "Adeola's profile (L-14): phone, address, next of kin; surname 
   const addr = prof0.address?.line === "14 Oyemekun Road" ? { line: "7 Allen Avenue", town: "Ikeja", state: "Lagos" } : { line: "14 Oyemekun Road", town: "Akure", state: "Ondo" };
   await step(s, `Home address: without a state → "Choose a state."; then ${addr.line}, ${addr.town}, ${addr.state} → saved`, async () => {
     await s.getByRole("button", { name: /(Add|Change)\s+home address/ }).click(); const dlg = s.getByRole("dialog", { name: "Home address" }); await dialogOk(s, "Home address");
-    await dlg.getByLabel("House number and street").fill(addr.line); await dlg.getByLabel("Town or city").fill(addr.town); await dlg.getByLabel("State").selectOption("");
+    await dlg.getByLabel("House number and street").fill(addr.line); await dlg.getByLabel("Town or city").fill(addr.town); await pickOption(dlg, "State", "");
     await dlg.getByRole("button", { name: "Save address" }).click(); await dlg.getByText(/Choose (a|your) state\./).waitFor();
-    await dlg.getByLabel("State").selectOption(addr.state); await dlg.getByRole("button", { name: "Save address" }).click(); await s.getByText("Home address saved").first().waitFor();
+    await pickOption(dlg, "State", addr.state); await dlg.getByRole("button", { name: "Save address" }).click(); await s.getByText("Home address saved").first().waitFor();
     await s.getByText(`${addr.line}, ${addr.town}, ${addr.state}`).first().waitFor({ timeout: 10_000 });
   }, { allow: [400] });
   await step(s, "Next of kin: a bad phone → \"Enter a Nigerian mobile number …\"; then Mrs Chioma Okafor (Mother) → saved", async () => {
@@ -1228,7 +1236,7 @@ await group("F", "Adeola's profile (L-14): phone, address, next of kin; surname 
   const corr = s.getByRole("dialog", { name: "Ask for a correction" });
   async function askSurname(to, note, negatives) {
     await s.goto(`${UNI}/profile`); await s.getByRole("button", { name: /Request a correction/ }).first().click(); await corr.waitFor();
-    await corr.getByLabel("What is wrong").selectOption("SURNAME"); await corr.getByLabel("Should be").fill(to); await corr.getByLabel("Anything else").fill(note);
+    await pickOption(corr, "What is wrong", "SURNAME"); await corr.getByLabel("Should be").fill(to); await corr.getByLabel("Anything else").fill(note);
     if (negatives) {
       await corr.getByRole("button", { name: "Send request" }).click(); await corr.getByText("Add a document that shows the right spelling (proof is required).").waitFor();
       await dialogOk(s, "Correction without proof");

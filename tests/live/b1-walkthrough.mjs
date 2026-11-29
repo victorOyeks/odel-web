@@ -355,12 +355,20 @@ async function filterTo(page, name, want) {
   await sel.locator("xpath=preceding-sibling::button[1]").click();
   await page.getByRole("listbox").getByRole("option", { name: text, exact: true }).click();
 }
-/** Choose the option whose text matches. */
-async function pick(select, re) {
-  await select.locator("option").nth(1).waitFor({ state: "attached" });
-  const v = await select.evaluate((el, src) => { const r = new RegExp(src); return [...el.options].find((o) => r.test(o.textContent))?.value ?? null; }, re.source);
-  if (v == null) throw new Error(`no option matching ${re}`);
-  await select.selectOption(v);
+/**
+ * A form dropdown (SelectField, InlineSelect: our own listbox, not the browser's popup): open the box and click the option
+ * with this value, or whose text matches the RegExp. `label` is the field's label in `scope`, or the box itself.
+ */
+async function pickOption(scope, label, want, { exact = false } = {}) {
+  const box = typeof label === "string" || label instanceof RegExp ? scope.getByLabel(label, { exact }) : label;
+  await box.click();
+  const list = box.page().getByRole("listbox");
+  await (want instanceof RegExp ? list.getByRole("option", { name: want }) : list.locator(`[role="option"][data-value=${JSON.stringify(String(want))}]`)).first().click();
+  await list.waitFor({ state: "hidden" });
+}
+/** Choose the option whose text matches (the box is the field's getByLabel). */
+async function pick(box, re) {
+  await pickOption(null, box, re);
 }
 /** A GET from inside the page (same origin, its cookies). */
 const apiGet = (page, path) => page.evaluate(async (p) => { const r = await fetch(p); return { status: r.status, body: await r.json().catch(() => null) }; }, path);
@@ -663,7 +671,7 @@ await group("F", "Course catalogue (W-13, W-13b, W-13c)", async () => {
   const addCourse = async (codeTyped, title) => {
     await a.getByRole("button", { name: "Add course" }).first().click(); const dlg = a.getByRole("dialog", { name: "Add a course" }); await dialogOk(a, "Add a course");
     await dlg.getByLabel("Code").fill(codeTyped); await dlg.getByLabel("Units").fill("3"); await dlg.getByLabel("Title").fill(title);
-    await dlg.getByLabel("Level").selectOption("200"); await dlg.getByLabel("Semester").selectOption("1");
+    await pickOption(dlg, "Level", "200"); await pickOption(dlg, "Semester", "1");
     await dlg.getByRole("button", { name: "Offered to" }).click(); await dlg.getByLabel(/^B\.Sc\. Computer Science/).check();
     await dlg.getByRole("button", { name: "Add course" }).click(); return dlg;
   };
@@ -708,7 +716,7 @@ await group("G", "Study centres and rooms (W-14, W-14c, W-14d)", async () => {
     if (!akr) {
       await a.getByRole("button", { name: "Add centre" }).first().click(); const dlg = a.getByRole("dialog", { name: "Add a study centre" }); await dialogOk(a, "Add a study centre");
       await dlg.getByLabel("Centre name").fill("Akure Study Centre"); await dlg.getByLabel("Code").fill("AKR");
-      await dlg.getByLabel("State").selectOption("Ondo"); await dlg.getByLabel(/Phone students can call/).fill("0803 555 0117");
+      await pickOption(dlg, "State", "Ondo"); await dlg.getByLabel(/Phone students can call/).fill("0803 555 0117");
       await dlg.getByRole("button", { name: "Add centre" }).click(); await a.keyboard.press("Escape");
       akr = (await W("/academic/centres")).body.items.find((x) => x.code === "AKR");
     }

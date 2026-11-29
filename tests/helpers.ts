@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 export const PORT = Number(process.env.PORT ?? 3100);
 export const wesley = (path = "/") => `http://wesley.localhost:${PORT}${path}`;
@@ -38,3 +38,24 @@ export async function signInAdmin(page: Page, host = wesley) {
 
 /** A CSV file for a file input. */
 export const csv = (name: string, rows: string[]) => ({ name, mimeType: "text/csv", buffer: Buffer.from(rows.join("\n") + "\n") });
+
+/**
+ * A form dropdown (SelectField, InlineSelect: our own listbox, not the browser's popup): open the box and click the option
+ * with this value, whose text matches the RegExp, whose text is exactly `{ label }`, or the `{ index }`th option.
+ * `label` is the field's label (looked up in `scope`) or the box itself.
+ */
+export async function pickOption(scope: Page | Locator, label: string | RegExp | Locator, want: string | RegExp | { label: string } | { index: number }, opts: { exact?: boolean } = {}) {
+  const box = typeof label === "string" || label instanceof RegExp ? scope.getByLabel(label, { exact: opts.exact }) : label;
+  await box.click();
+  const list = box.page().getByRole("listbox");
+  const option =
+    typeof want === "string"
+      ? list.locator(`[role="option"][data-value=${JSON.stringify(want)}]`)
+      : want instanceof RegExp
+        ? list.getByRole("option", { name: want })
+        : "index" in want
+          ? list.getByRole("option").nth(want.index)
+          : list.getByRole("option", { name: want.label, exact: true });
+  await option.first().click();
+  await expect(list).toBeHidden();
+}

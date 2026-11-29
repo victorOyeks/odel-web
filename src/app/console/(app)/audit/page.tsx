@@ -7,6 +7,7 @@ import { formatWhen } from "@/lib/format";
 import { PageHeader } from "@/components/shell/page-header";
 import { PageState } from "@/components/ui/page-state";
 import { Button } from "@/components/ui/button";
+import { SelectField } from "@/components/ui/fields";
 import { RetryButton } from "@/components/states/retry-button";
 import { ExportCsv } from "@/components/console/export-csv";
 
@@ -37,17 +38,10 @@ export default async function AuditPage({ searchParams }: PageProps<"/console/au
         actions={<ExportCsv items={items} />}
       />
       <form method="get" action="/audit" className="flex flex-col gap-2 sm:flex-row sm:items-end">
-        <label className="flex flex-col gap-1 text-label text-ink">
-          University
-          <select
-            name="tenantId"
-            defaultValue={tenantId}
-            className="h-12 min-w-64 rounded-md border border-line-strong bg-surface px-3 text-body-lg text-ink md:h-10 md:text-body"
-          >
-            <option value="">All universities</option>
-            {tenants.ok ? tenants.data.items.map((t) => <option key={t.id} value={t.id}>{t.name}</option>) : null}
-          </select>
-        </label>
+        <SelectField label="University" name="tenantId" defaultValue={tenantId} className="sm:w-auto sm:min-w-64">
+          <option value="">All universities</option>
+          {tenants.ok ? tenants.data.items.map((t) => <option key={t.id} value={t.id}>{t.name}</option>) : null}
+        </SelectField>
         <Button type="submit" variant="secondary">
           Show
         </Button>

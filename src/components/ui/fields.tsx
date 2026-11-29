@@ -31,34 +31,6 @@ function Help({ id, error, hint }: { id: string; error?: ReactNode; hint?: React
 
 const described = (id: string, error?: ReactNode, hint?: ReactNode) => [error ? `${id}-error` : null, hint ? `${id}-hint` : null].filter(Boolean).join(" ") || undefined;
 
-/** Native select with the text-field look. */
-export function SelectField({
-  label,
-  hint,
-  error,
-  className,
-  children,
-  id,
-  ...rest
-}: { label: ReactNode; hint?: ReactNode; error?: ReactNode; className?: string; children: ReactNode } & Omit<ComponentProps<"select">, "className">) {
-  const auto = useId();
-  const sid = id ?? auto;
-  return (
-    <div className={cn("flex w-full flex-col gap-1", className)}>
-      <label htmlFor={sid} className="text-label text-ink">
-        {label}
-      </label>
-      <div className="relative">
-        <select id={sid} aria-invalid={error ? true : undefined} aria-describedby={described(sid, error, hint)} className={cn(box(error), "h-12 appearance-none pr-10")} {...rest}>
-          {children}
-        </select>
-        <Icon name="expand_more" className="pointer-events-none absolute top-3.5 right-3 text-icon-2" />
-      </div>
-      <Help id={sid} error={error} hint={hint} />
-    </div>
-  );
-}
-
 export function TextArea({
   label,
   hint,
@@ -143,36 +115,19 @@ function optionsOf(children: ReactNode, group?: string, groupDisabled = false): 
 }
 
 /**
- * Compact filter select for list toolbars: "Label: Value ▾". Our own listbox (not the browser's popup, which Chrome on a
- * Mac draws away from the box in its own font): it opens right under the box (above it when there is no room below), fits
- * the window and scrolls, and is full width on a phone. A hidden native <select> with the same name and options stays the
- * form's field: a choice sets its value and fires input and change on it, exactly as the native one did, so
- * LiveSearchForm (and plain GET forms) work unchanged.
+ * The listbox behind SelectField, FilterSelect and InlineSelect (our own, not the browser's popup, which Chrome on a Mac
+ * draws away from the box in its own font): it opens right under the box (above it when there is no room below), fits the
+ * window and scrolls, is full width on a phone, ticks the current option, and takes the keyboard (arrows, Home/End, Enter,
+ * Space, Escape, Tab) and type-ahead. Spread `trigger` on the box (a <button>) and render `popup` next to it.
  */
-export function FilterSelect({ label, name, defaultValue, children }: { label: string; name: string; defaultValue?: string; children: ReactNode }) {
-  const opts = optionsOf(children);
-  const first = opts.find((o) => !o.disabled)?.value ?? "";
-  const initial = defaultValue != null && opts.some((o) => o.value === defaultValue) ? defaultValue : first;
-  const [value, setValue] = useState(initial);
-  const [seenDefault, setSeenDefault] = useState(defaultValue);
-  if (seenDefault !== defaultValue) {
-    // the page came back with another filter (a link, Back): show what the address says
-    setSeenDefault(defaultValue);
-    setValue(initial);
-  }
+function useListbox({ opts, value, label, labelledBy, onPick }: { opts: Opt[]; value: string; label?: string; labelledBy?: string; onPick: (o: Opt) => void }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const btn = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const select = useRef<HTMLSelectElement>(null);
   const typed = useRef({ text: "", at: 0 });
   const id = useId();
   const optId = (i: number) => `${id}-o${i}`;
-  const current = opts.find((o) => o.value === value);
-
-  useEffect(() => {
-    if (select.current && select.current.value !== value) select.current.value = value;
-  }, [value]);
 
   // Place the list under the box (or above it), inside the window; follow the box while the page scrolls.
   useLayoutEffect(() => {
@@ -251,13 +206,7 @@ export function FilterSelect({ label, name, defaultValue, children }: { label: s
     const o = opts[i];
     if (!o || o.disabled) return;
     close();
-    if (o.value === value) return;
-    setValue(o.value);
-    const s = select.current;
-    if (!s) return;
-    s.value = o.value;
-    s.dispatchEvent(new Event("input", { bubbles: true }));
-    s.dispatchEvent(new Event("change", { bubbles: true }));
+    if (o.value !== value) onPick(o);
   }
   function typeAhead(ch: string, now: number) {
     const t = typed.current;
@@ -308,6 +257,7 @@ export function FilterSelect({ label, name, defaultValue, children }: { label: s
         role="option"
         aria-selected={sel}
         aria-disabled={o.disabled || undefined}
+        data-value={o.value}
         onPointerDown={(e) => e.preventDefault()}
         onPointerMove={() => enabled(i) && active !== i && setActive(i)}
         onClick={() => pick(i)}
@@ -323,21 +273,88 @@ export function FilterSelect({ label, name, defaultValue, children }: { label: s
     );
   };
 
+  const trigger = {
+    ref: btn,
+    type: "button" as const,
+    "aria-haspopup": "listbox" as const,
+    "aria-expanded": open,
+    "aria-controls": open ? `${id}-list` : undefined,
+    onClick: () => (open ? close() : show()),
+    onKeyDown: (e: ReactKeyboardEvent) => {
+      if (["Enter", " ", "ArrowDown", "ArrowUp"].includes(e.key)) {
+        e.preventDefault();
+        if (!open) show();
+      }
+    },
+  };
+  const popup = open ? (
+    <div
+      ref={list}
+      id={`${id}-list`}
+      role="listbox"
+      aria-label={labelledBy ? undefined : label}
+      aria-labelledby={labelledBy}
+      tabIndex={-1}
+      aria-activedescendant={enabled(active) ? optId(active) : undefined}
+      onKeyDown={onListKey}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node) && e.relatedTarget !== btn.current) setOpen(false);
+      }}
+      className="fixed z-50 flex w-max flex-col overflow-y-auto overscroll-contain rounded-lg border border-line bg-surface p-1 font-normal text-ink shadow-pop outline-none"
+    >
+      {groups.map((g, gi) =>
+        g.label ? (
+          <div key={gi} role="group" aria-labelledby={`${id}-g${gi}`} className="flex flex-col">
+            <div id={`${id}-g${gi}`} className="px-3 pt-2 pb-1 text-label-sm text-ink-2">
+              {g.label}
+            </div>
+            {g.items.map(row)}
+          </div>
+        ) : (
+          <Fragment key={gi}>{g.items.map(row)}</Fragment>
+        ),
+      )}
+    </div>
+  ) : null;
+  return { open, trigger, popup, focus: () => btn.current?.focus() };
+}
+
+/**
+ * Compact filter select for list toolbars: "Label: Value ▾", with the listbox above. A hidden native <select> with the same
+ * name and options stays the form's field: a choice sets its value and fires input and change on it, exactly as the native
+ * one did, so LiveSearchForm (and plain GET forms) work unchanged.
+ */
+export function FilterSelect({ label, name, defaultValue, children }: { label: string; name: string; defaultValue?: string; children: ReactNode }) {
+  const opts = optionsOf(children);
+  const first = opts.find((o) => !o.disabled)?.value ?? "";
+  const initial = defaultValue != null && opts.some((o) => o.value === defaultValue) ? defaultValue : first;
+  const [value, setValue] = useState(initial);
+  const [seenDefault, setSeenDefault] = useState(defaultValue);
+  if (seenDefault !== defaultValue) {
+    // the page came back with another filter (a link, Back): show what the address says
+    setSeenDefault(defaultValue);
+    setValue(initial);
+  }
+  const select = useRef<HTMLSelectElement>(null);
+  const current = opts.find((o) => o.value === value);
+  const lb = useListbox({
+    opts,
+    value,
+    label,
+    onPick: (o) => {
+      setValue(o.value);
+      fire(select.current, o.value);
+    },
+  });
+
+  useEffect(() => {
+    if (select.current && select.current.value !== value) select.current.value = value;
+  }, [value]);
+
   return (
     <>
       <button
-        ref={btn}
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={open ? `${id}-list` : undefined}
-        onClick={() => (open ? close() : show())}
-        onKeyDown={(e) => {
-          if (["Enter", " ", "ArrowDown", "ArrowUp"].includes(e.key)) {
-            e.preventDefault();
-            if (!open) show();
-          }
-        }}
+        {...lb.trigger}
         className="relative flex h-12 min-w-0 cursor-pointer items-center gap-1 rounded-md border border-line-strong bg-surface pr-9 pl-3 text-left text-body outline-none focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus md:h-10"
       >
         <span className="shrink-0 text-ink-2">{label}:</span>
@@ -354,34 +371,115 @@ export function FilterSelect({ label, name, defaultValue, children }: { label: s
       <select ref={select} name={name} defaultValue={initial} hidden aria-hidden="true" tabIndex={-1}>
         {children}
       </select>
-      {open ? (
-        <div
-          ref={list}
-          id={`${id}-list`}
-          role="listbox"
-          aria-label={label}
-          tabIndex={-1}
-          aria-activedescendant={enabled(active) ? optId(active) : undefined}
-          onKeyDown={onListKey}
-          onBlur={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node) && e.relatedTarget !== btn.current) setOpen(false);
-          }}
-          className="fixed z-50 flex w-max flex-col overflow-y-auto overscroll-contain rounded-lg border border-line bg-surface p-1 shadow-pop outline-none"
-        >
-          {groups.map((g, gi) =>
-            g.label ? (
-              <div key={gi} role="group" aria-labelledby={`${id}-g${gi}`} className="flex flex-col">
-                <div id={`${id}-g${gi}`} className="px-3 pt-2 pb-1 text-label-sm text-ink-2">
-                  {g.label}
-                </div>
-                {g.items.map(row)}
-              </div>
-            ) : (
-              <Fragment key={gi}>{g.items.map(row)}</Fragment>
-            ),
-          )}
-        </div>
-      ) : null}
+      {lb.popup}
     </>
+  );
+}
+
+/** Puts a value on a native select and fires input and change, as a choice in the browser's own popup does. */
+function fire(s: HTMLSelectElement | null, value: string) {
+  if (!s) return;
+  s.value = value;
+  s.dispatchEvent(new Event("input", { bubbles: true }));
+  s.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+/**
+ * Form select with the text-field look: label above, hint and error below. The box opens our own listbox (the same one as
+ * FilterSelect, not the browser's popup, which Chrome on a Mac draws away from the box in its own font). A native <select>
+ * with the caller's props (name, value or defaultValue, onChange, required, form) lies invisibly over the box: a choice
+ * sets its value and fires input and change on it, so `onChange={(e) => set(e.target.value)}`, controlled values and plain
+ * forms work as before, and the browser's "Please select" message for a required field points at the box.
+ */
+export function SelectField({
+  label,
+  hint,
+  error,
+  className,
+  children,
+  id,
+  value: controlled,
+  defaultValue,
+  disabled,
+  autoFocus,
+  "aria-busy": busy,
+  ...native
+}: { label: ReactNode; hint?: ReactNode; error?: ReactNode; className?: string; children: ReactNode } & Omit<ComponentProps<"select">, "className" | "multiple">) {
+  const auto = useId();
+  const sid = id ?? auto;
+  const opts = optionsOf(children);
+  const first = opts.find((o) => !o.disabled)?.value ?? "";
+  const isControlled = controlled !== undefined;
+  const [own, setOwn] = useState(() => (defaultValue != null ? String(defaultValue) : first));
+  const raw = isControlled ? String(controlled ?? "") : own;
+  // like a native select: a value with no option shows the first one
+  const value = opts.some((o) => o.value === raw) ? raw : first;
+  const current = opts.find((o) => o.value === value);
+  const select = useRef<HTMLSelectElement>(null);
+  const lb = useListbox({
+    opts,
+    value,
+    labelledBy: `${sid}-label`,
+    onPick: (o) => {
+      if (!isControlled) setOwn(o.value);
+      fire(select.current, o.value);
+    },
+  });
+  return (
+    <div className={cn("flex w-full flex-col gap-1", className)}>
+      <label id={`${sid}-label`} htmlFor={sid} className="text-label text-ink">
+        {label}
+      </label>
+      <div className="relative">
+        <button
+          {...lb.trigger}
+          id={sid}
+          role="combobox"
+          disabled={disabled}
+          autoFocus={autoFocus}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={described(sid, error, hint)}
+          aria-busy={busy}
+          className={cn(box(error), "flex h-12 cursor-pointer items-center pr-10 text-left disabled:cursor-not-allowed")}
+        >
+          <span className="min-w-0 flex-1 truncate">{current?.label ?? " "}</span>
+        </button>
+        <select
+          ref={select}
+          {...native}
+          {...(isControlled ? { value: controlled } : { defaultValue })}
+          disabled={disabled}
+          aria-hidden="true"
+          tabIndex={-1}
+          onFocus={() => lb.focus()}
+          className="pointer-events-none absolute inset-0 size-full opacity-0"
+        >
+          {children}
+        </select>
+        <Icon name="expand_more" className="pointer-events-none absolute top-3.5 right-3 text-icon-2" />
+        {lb.popup}
+      </div>
+      <Help id={sid} error={error} hint={hint} />
+    </div>
+  );
+}
+
+/**
+ * A small select with no visible label (the label is for screen readers), for a value inside a row or a toolbar: Core or
+ * elective on a programme row, the player's speed. Same listbox as SelectField; `className` styles the box.
+ */
+export function InlineSelect({ label, value, onChange, children, className }: { label: string; value: string | number; onChange: (value: string) => void; children: ReactNode; className?: string }) {
+  const opts = optionsOf(children);
+  const v = String(value);
+  const current = opts.find((o) => o.value === v) ?? opts.find((o) => !o.disabled);
+  const lb = useListbox({ opts, value: current?.value ?? "", label, onPick: (o) => onChange(o.value) });
+  return (
+    <span className="relative inline-flex">
+      <button {...lb.trigger} aria-label={label} className={cn("flex cursor-pointer items-center gap-0.5 pr-1 text-left outline-none focus-visible:outline-2 focus-visible:outline-focus", className)}>
+        <span className="truncate">{current?.label}</span>
+        <Icon name="expand_more" size={20} className="pointer-events-none shrink-0 opacity-70" />
+      </button>
+      {lb.popup}
+    </span>
   );
 }

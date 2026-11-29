@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { crestfield, csv, signInAdmin, wesley } from "./helpers";
+import { crestfield, csv, pickOption, signInAdmin, wesley } from "./helpers";
 
 // Crestfield starts on day one in mock mode, so this walks W-10's academic steps from nothing.
 const Y = 2040 + Math.floor(Math.random() * 40);
@@ -83,8 +83,8 @@ test("academic setup on day one: session, structure with a CSV import, course, c
   await dlg.getByLabel("Code").fill("csc201");
   await dlg.getByLabel("Units").fill("3");
   await dlg.getByLabel("Title").fill("Data Structures");
-  await dlg.getByLabel("Level").selectOption("200");
-  await dlg.getByLabel("Semester").selectOption("1");
+  await pickOption(dlg, "Level", "200");
+  await pickOption(dlg, "Semester", "1");
   await dlg.getByRole("button", { name: "Offered to" }).click();
   await dlg.getByLabel(/^B\.Sc\. Computer Science/).check();
   await dlg.getByRole("button", { name: "Add course" }).click();
@@ -96,7 +96,7 @@ test("academic setup on day one: session, structure with a CSV import, course, c
   dlg = page.getByRole("dialog", { name: "Add a study centre" });
   await dlg.getByLabel("Centre name").fill("Akure Study Centre");
   await dlg.getByLabel("Code").fill("AKR");
-  await dlg.getByLabel("State").selectOption("Ondo");
+  await pickOption(dlg, "State", "Ondo");
   await dlg.getByRole("button", { name: "Add centre" }).click();
   const profile = page.getByRole("dialog", { name: "Akure Study Centre" });
   await expect(profile.getByText("No rooms yet")).toBeVisible();
@@ -119,7 +119,7 @@ test("academic setup on day one: session, structure with a CSV import, course, c
   await dlg.getByLabel("Full name").fill("Dr Funmi Bello");
   await dlg.getByLabel("Work email").fill("f.bello@gmail.com");
   await dlg.getByRole("button", { name: "Lecturer" }).click();
-  await dlg.getByLabel("Department", { exact: true }).selectOption({ label: "Computer Science · Faculty of Science" });
+  await pickOption(dlg, "Department", { label: "Computer Science · Faculty of Science" }, { exact: true });
   await dlg.getByRole("button", { name: "Send invite" }).click();
   await expect(dlg.getByText("Use their @crestfield.edu.ng work email")).toBeVisible();
   await dlg.getByLabel("Work email").fill("f.bello@crestfield.edu.ng");
@@ -130,7 +130,7 @@ test("academic setup on day one: session, structure with a CSV import, course, c
   await dlg.getByLabel("Full name").fill("Mrs Bisi Ade");
   await dlg.getByLabel("Work email").fill("b.ade@crestfield.edu.ng");
   await dlg.getByRole("button", { name: "Centre coordinator" }).click();
-  await dlg.getByLabel("Study centre").selectOption({ label: "Akure Study Centre" });
+  await pickOption(dlg, "Study centre", { label: "Akure Study Centre" });
   await dlg.getByRole("button", { name: "Send invite" }).click();
   await expect(page.getByText("Invited Mrs Bisi Ade.")).toBeVisible();
 
@@ -140,13 +140,13 @@ test("academic setup on day one: session, structure with a CSV import, course, c
   await expect(page.getByText(/No students imported yet for/)).toBeVisible();
   await page.getByRole("button", { name: "Assign staff for CSC 201" }).click();
   dlg = page.getByRole("dialog", { name: /Who teaches CSC 201/ });
-  await dlg.getByLabel("Lecturer").selectOption({ label: "Dr Funmi Bello (invited) · Department of Computer Science" });
+  await pickOption(dlg, "Lecturer", { label: "Dr Funmi Bello (invited) · Department of Computer Science" });
   await dlg.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved who teaches CSC 201.")).toBeVisible();
   await page.getByRole("link", { name: /^Centres \(/ }).click();
   await page.getByRole("button", { name: "Assign coordinator for Akure Study Centre" }).click();
   dlg = page.getByRole("dialog", { name: "Coordinator for Akure Study Centre" });
-  await dlg.getByLabel("Coordinator").selectOption({ label: "Mrs Bisi Ade (invited) · Akure Study Centre" });
+  await pickOption(dlg, "Coordinator", { label: "Mrs Bisi Ade (invited) · Akure Study Centre" });
   await dlg.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved the coordinator for Akure Study Centre.")).toBeVisible();
 

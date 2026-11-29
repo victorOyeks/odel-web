@@ -12,7 +12,8 @@ export interface ScopeOptions {
   FACULTY: { id: string; label: string }[];
   DEPARTMENT: { id: string; label: string }[];
   COURSE: { id: string; label: string }[];
-  CENTRE: { id: string; label: string }[];
+  /** With the centre's coordinator in the current session (from Staffing), for the invite form's replace question. */
+  CENTRE: { id: string; label: string; coordinator?: { id: string; fullName: string } | null }[];
 }
 
 /** Faculties, departments, courses and centres for the scope pickers; loaded when a role form opens. */
@@ -31,7 +32,7 @@ export function useScopeOptions() {
         FACULTY: fac.map((f) => ({ id: f.id, label: f.name })),
         DEPARTMENT: fac.flatMap((f) => f.departments.map((d) => ({ id: d.id, label: `${d.name} · ${f.name}` }))),
         COURSE: c.ok ? c.data.items.map((x) => ({ id: x.id, label: `${x.code} · ${x.title}` })) : [],
-        CENTRE: ce.ok ? ce.data.items.map((x) => ({ id: x.id, label: x.name })) : [],
+        CENTRE: ce.ok ? ce.data.items.map((x) => ({ id: x.id, label: x.name, coordinator: x.coordinator })) : [],
       });
     });
     return () => {

@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import type { Playback } from "@/lib/types-b3";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
+import { InlineSelect } from "@/components/ui/fields";
 import { Icon } from "@/components/ui/icon";
 
 type Mode = "video" | "audio";
@@ -357,16 +358,13 @@ export function VideoPlayer({ itemId, title, playback, onDone }: { itemId: strin
                   {clock(time)} / {clock(duration)}
                 </span>
                 <span className="flex-1" />
-                <label className="flex items-center gap-1 text-body-sm">
-                  <span className="sr-only">Speed</span>
-                  <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} className="h-9 rounded-md bg-white/10 px-1.5 text-white">
-                    {(p.speeds.length ? p.speeds : [1, 1.25, 1.5, 2]).map((s) => (
-                      <option key={s} value={s} className="text-ink">
-                        {s}x
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <InlineSelect label="Speed" value={speed} onChange={(x) => setSpeed(Number(x))} className="h-9 rounded-md bg-white/10 px-1.5 text-body-sm text-white hover:bg-white/15">
+                  {(p.speeds.length ? p.speeds : [1, 1.25, 1.5, 2]).map((s) => (
+                    <option key={s} value={s}>
+                      {s}x
+                    </option>
+                  ))}
+                </InlineSelect>
                 {mode === "video" ? (
                   <button type="button" aria-label="Full screen" onClick={() => (document.fullscreenElement ? document.exitFullscreen() : wrap.current?.requestFullscreen?.())} className="flex size-10 items-center justify-center rounded-md hover:bg-white/10">
                     <Icon name="fullscreen" size={24} />

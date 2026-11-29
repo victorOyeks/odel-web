@@ -10,7 +10,7 @@ import { Banner } from "@/components/ui/banner";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
 import { LiveSearchForm } from "@/components/ui/live-search";
-import { Checkbox, FilterSelect, SearchBox, SelectField } from "@/components/ui/fields";
+import { Checkbox, FilterSelect, InlineSelect, SearchBox, SelectField } from "@/components/ui/fields";
 import { Pager } from "@/components/ui/nav-bits";
 import { Panel } from "@/components/ui/panel";
 import { TextField } from "@/components/ui/text-field";
@@ -272,13 +272,15 @@ function CourseForm({ course, programmes, lecturers, onClose, onSaved }: { cours
                   }
                 />
                 {offered[p.id] ? (
-                  <label className="flex items-center gap-2 text-body text-ink-2">
-                    <span className="sr-only">Core or elective in {p.name}</span>
-                    <select value={offered[p.id]} onChange={(e) => setOffered((o) => ({ ...o, [p.id]: e.target.value as OfferKind }))} className="h-12 rounded-md border border-line-strong bg-surface px-2 text-body text-ink md:h-9">
-                      <option value="COMPULSORY">Core</option>
-                      <option value="ELECTIVE">Elective</option>
-                    </select>
-                  </label>
+                  <InlineSelect
+                    label={`Core or elective in ${p.name}`}
+                    value={offered[p.id]}
+                    onChange={(x) => setOffered((o) => ({ ...o, [p.id]: x as OfferKind }))}
+                    className="h-12 rounded-md border border-line-strong bg-surface px-2 text-body text-ink md:h-9"
+                  >
+                    <option value="COMPULSORY">Core</option>
+                    <option value="ELECTIVE">Elective</option>
+                  </InlineSelect>
                 ) : null}
               </li>
             ))}

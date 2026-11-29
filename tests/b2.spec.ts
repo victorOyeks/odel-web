@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { consoleHost, enterCode, signInAdmin, wesley, signInConsole } from "./helpers";
+import { consoleHost, enterCode, pickOption, signInAdmin, wesley, signInConsole } from "./helpers";
 
 // B2 Pay and register against the mock (ODEL_MOCK_API=1). Tunde Ajayi (WU/ODL/24/0166) is the seeded active student.
 async function signInStudent(page: Page) {
@@ -68,7 +68,7 @@ test("A-01 payments (no split), A-03c approve, A-07 report, A-06 move", async ({
 
   await page.goto(wesley("/staff/students?student=st-3"));
   await page.getByRole("button", { name: "Move to another centre" }).click();
-  await page.getByLabel("To", { exact: true }).selectOption("LAG");
+  await pickOption(page, "To", "LAG", { exact: true });
   await page.getByRole("button", { name: "Move student" }).click();
   await expect(page.getByText("Say why the student is moving (3 to 500 characters).")).toBeVisible();
   await page.getByLabel(/Reason/).fill("Moved to Lagos for work");
@@ -86,7 +86,7 @@ test("SA-01b settlement account (masked) and the settlement report; /staff/sign-
   await expect(page.getByRole("heading", { name: "Payments" })).toBeVisible();
   await expect(page.getByText(/₦12,000 provider · ₦3,000 ODeL centre/)).toBeVisible();
   await page.getByRole("button", { name: "Change settlement account" }).click();
-  await page.getByLabel("Bank").selectOption("058");
+  await pickOption(page, "Bank", "058");
   await page.getByLabel("Account number").fill("0123454521");
   await page.getByRole("button", { name: "Verify" }).click();
   await expect(page.getByRole("checkbox")).toBeVisible();
