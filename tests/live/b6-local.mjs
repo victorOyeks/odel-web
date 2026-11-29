@@ -410,8 +410,8 @@ async function main() {
   await ra.getByRole("button", { name: "Hold a student's results…" }).click();
   await ra.getByRole("textbox", { name: "Student", exact: true }).fill("Kemi");
   await ra.getByRole("button", { name: /Kemi Ade/ }).click();
-  await ra.getByText("Exam conduct case not yet decided").click();
-  await ra.getByLabel("The case").fill("GST 201 paper exam · with the misconduct panel");
+  await ra.getByText("Exam conduct case not yet decided", { exact: true }).click();
+  await ra.getByRole("textbox", { name: "The case" }).fill("GST 201 paper exam · with the misconduct panel");
   await ra.getByRole("button", { name: "Hold results" }).click();
   await ra.getByText(/Held · Kemi Ade/).waitFor();
   await shot(ra, "RS-15 publish with released and held");
