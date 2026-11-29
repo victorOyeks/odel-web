@@ -16,7 +16,7 @@ const SIDE: Item[] = [
   { key: "home", label: "Home", href: "/", icon: "home" },
   { key: "registration", label: "Registration", href: "/registration", icon: "how_to_reg" },
   { key: "courses", label: "My courses", href: "/courses", icon: "menu_book" },
-  { key: "classes", label: "Live classes", href: "/classes", icon: "videocam" },
+  { key: "classes", label: "Live classes", href: "/live-classes", icon: "videocam" },
   { key: "assessments", label: "Assessments", href: "/assessments", icon: "quiz" },
   { key: "exams", label: "Exams", href: "/exams", icon: "assignment" },
   { key: "results", label: "Results", href: "/results", icon: "grading" },
@@ -33,7 +33,7 @@ const SIDE_FOOTER: Item[] = [
 const TABS: Item[] = [
   { key: "home", label: "Home", href: "/", icon: "home" },
   { key: "courses", label: "Courses", href: "/courses", icon: "menu_book" },
-  { key: "classes", label: "Classes", href: "/classes", icon: "videocam" },
+  { key: "classes", label: "Classes", href: "/live-classes", icon: "videocam" },
   { key: "exams", label: "Exams", href: "/exams", icon: "assignment" },
   { key: "more", label: "More", href: "/more", icon: "more_horiz" },
 ];

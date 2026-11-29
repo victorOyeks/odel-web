@@ -39,6 +39,7 @@ const ADMIN_NAV: NavItem[] = [
   { label: "Registration", href: "/staff/registration", icon: "how_to_reg" },
   { label: "Courses", href: "/staff/courses", icon: "menu_book" },
   { label: "Course content", href: "/staff/teaching", icon: "play_circle" },
+  { label: "Live classes", href: "/staff/live-classes", icon: "videocam" },
   { label: "Centres", href: "/staff/centres", icon: "location_on" },
   { label: "People & roles", href: "/staff/people", icon: "groups" },
   { label: "Academic setup", href: "/staff/academic-setup", icon: "account_tree" },
@@ -52,6 +53,7 @@ const HOME_NAV: NavItem[] = [{ label: "Home", href: "/staff", icon: "home" }];
 const LECTURER_NAV: NavItem[] = [
   { label: "Home", href: "/staff", icon: "home" },
   { label: "My courses", href: "/staff/teaching", icon: "menu_book" },
+  { label: "Live classes", href: "/staff/live-classes", icon: "videocam" },
 ];
 
 /** B2: the coordinator decides requests and sees registrations at their centres (A-03, A-07). */
@@ -60,6 +62,7 @@ const COORDINATOR_NAV: NavItem[] = [
   { label: "Approvals", href: "/staff/registration/requests", icon: "fact_check" },
   { label: "Registrations", href: "/staff/registration", icon: "how_to_reg", also: ["/staff/registration/students"] },
   { label: "Course progress", href: "/staff/teaching", icon: "play_circle" },
+  { label: "Live classes", href: "/staff/live-classes", icon: "videocam" },
 ];
 
 /** B2: the director reads payments and registrations; management reads payments. */
@@ -68,12 +71,20 @@ const DIRECTOR_NAV: NavItem[] = [
   { label: "Payments", href: "/staff/payments", icon: "payments" },
   { label: "Registration", href: "/staff/registration", icon: "how_to_reg" },
   { label: "Course content", href: "/staff/teaching", icon: "play_circle" },
+  { label: "Live classes", href: "/staff/live-classes", icon: "videocam" },
   { label: "Profile requests", href: "/staff/students/profile-requests", icon: "badge" },
 ];
 const MANAGEMENT_NAV: NavItem[] = [
   { label: "Home", href: "/staff", icon: "home" },
   { label: "Payments", href: "/staff/payments", icon: "payments" },
   { label: "Course content", href: "/staff/teaching", icon: "play_circle" },
+  { label: "Live classes", href: "/staff/live-classes", icon: "videocam" },
+];
+
+/** B4: facilitators see their courses' live classes (read only). */
+const FACILITATOR_NAV: NavItem[] = [
+  { label: "Home", href: "/staff", icon: "home" },
+  { label: "Live classes", href: "/staff/live-classes", icon: "videocam" },
 ];
 
 /** The menu for a role, with counts beside items (profile requests waiting). */
@@ -87,6 +98,7 @@ export function staffNav(role: RoleCode | undefined): NavItem[] {
   if (role === "ODEL_DIRECTOR") return DIRECTOR_NAV;
   if (role === "MANAGEMENT") return MANAGEMENT_NAV;
   if (role === "LECTURER") return LECTURER_NAV;
+  if (role === "FACILITATOR") return FACILITATOR_NAV;
   return HOME_NAV;
 }
 

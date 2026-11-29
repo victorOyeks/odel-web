@@ -31,6 +31,7 @@ import { studentSessionUser, studentsRoute } from "./b1-students";
 import type { B1Ctx } from "./b1-util";
 import { b2PlatformRoute, b2Route, withCentreMoves } from "./b2";
 import { b3Route } from "./b3";
+import { b4Route } from "./b4";
 
 interface MockSession {
   id: string;
@@ -561,6 +562,8 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
           for (const [k, v] of st.sessions) if (v.studentId === studentId && !(exceptCurrent && v === session)) st.sessions.delete(k);
         },
       };
+      const b4 = await b4Route(ctx, { demo: hostLabel(host) === "wesley" && process.env.ODEL_MOCK_SEED !== "empty" });
+      if (b4) return b4;
       const b3 = await b3Route(ctx, { demo: hostLabel(host) === "wesley" && process.env.ODEL_MOCK_SEED !== "empty" });
       if (b3) return b3;
       const b2 = await b2Route(ctx, { demo: hostLabel(host) === "wesley" && process.env.ODEL_MOCK_SEED !== "empty", tenantId: t.id });
