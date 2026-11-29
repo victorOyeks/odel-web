@@ -140,7 +140,7 @@ test("academic setup on day one: session, structure with a CSV import, course, c
   await expect(page.getByText(/No students imported yet for/)).toBeVisible();
   await page.getByRole("button", { name: "Assign staff for CSC 201" }).click();
   dlg = page.getByRole("dialog", { name: /Who teaches CSC 201/ });
-  await dlg.getByLabel("Lecturer").selectOption({ label: "Dr Funmi Bello (invited) · Computer Science" });
+  await dlg.getByLabel("Lecturer").selectOption({ label: "Dr Funmi Bello (invited) · Department of Computer Science" });
   await dlg.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved who teaches CSC 201.")).toBeVisible();
   await page.getByRole("link", { name: /^Centres \(/ }).click();
