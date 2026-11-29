@@ -308,7 +308,8 @@ function seed(u: Uni, demo: boolean): B5 {
     for (const d of DIFFS)
       for (let i = 0; i < counts[d]; i++) {
         const st = stems[tp.id][i % 4];
-        add({ topicId: tp.id, difficulty: d, text: i < 4 && d === "EASY" ? st : `${st} (${d.toLowerCase()} · ${i + 1})`, type: i === 5 ? "TRUE_FALSE" : "SINGLE" });
+        const tf = i === 5;
+        add({ topicId: tp.id, difficulty: d, text: tf ? `True or false: ${tp.name.toLowerCase()} can be stored in an array (${d.toLowerCase()}).` : i < 4 && d === "EASY" ? st : `${st} (${d.toLowerCase()} · ${i + 1})`, type: tf ? "TRUE_FALSE" : "SINGLE" });
       }
   }
   // Theory, Section B
@@ -353,7 +354,7 @@ function seed(u: Uni, demo: boolean): B5 {
   }
   const gst = course("GST 201");
   if (gst) b.exams.push(ex({ id: "ex-gst201", courseId: gst.id, mode: "PAPER", status: "PUBLISHED", paper: { fileName: "GST201-paper.pdf", size: 348_211, at: Date.now() - 2 * DAY, by: "Kayode Ojo" }, printAt: Date.now() - DAY, paperVersion: 1, publishedAt: Date.now() - 2 * DAY, publishedBy: "Kayode Ojo", scoresDueOn: ymd(Date.now() + 6 * DAY), lecturer: "Dr Grace Ige", candidates: 12 }));
-  const c103 = course("CSC 103") ?? course("CSC 101");
+  const c103 = course("CSC 103") ?? course("IFT 101");
   if (c103) b.exams.push(ex({ id: "ex-c103", courseId: c103.id, mode: "CBT", status: "PUBLISHED", paperVersion: 1, publishedAt: Date.now() - DAY, publishedBy: "Kayode Ojo", lecturer: "Dr Tayo Akande", candidates: 12 }));
 
   // Six CSC 201 scripts waiting for theory marking
