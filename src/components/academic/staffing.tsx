@@ -14,6 +14,7 @@ import { Checkbox, SelectField } from "@/components/ui/fields";
 import { ChipLinks } from "@/components/ui/nav-bits";
 import { Panel } from "@/components/ui/panel";
 import { EmptyCard } from "@/components/staff/load-state";
+import { CoordinatorNotes, ReplaceCoordinatorDialog, needsReplaceConfirm, useCoordinatorCheck } from "@/components/academic/coordinator-check";
 
 function Who({ p, missing }: { p: PersonRef | null; missing: string }) {
   if (!p) return <span className="font-semibold text-danger">{missing}</span>;
@@ -143,9 +144,10 @@ export function StaffingView({ staffing, tab }: { staffing: Staffing; tab: "cour
       {centre ? (
         <CentreCoordinator
           row={centre}
+          sessionId={staffing.session?.id ?? null}
           onClose={() => setCentre(null)}
-          onSaved={() => {
-            setNotice(`Saved the coordinator for ${centre.centre.name}.`);
+          onSaved={(saved) => {
+            setNotice(`Saved the coordinator for ${centre.centre.name}.${saved.replaced ? ` ${saved.replaced.fullName} is no longer its coordinator.` : ""}${saved.warning ? ` ${saved.warning}` : ""}`);
             setCentre(null);
             router.refresh();
           }}
@@ -337,14 +339,22 @@ function CourseStaffing({ row, centres, onClose, onSaved }: { row: StaffingCours
   );
 }
 
-function CentreCoordinator({ row, onClose, onSaved }: { row: StaffingCentre; onClose: () => void; onSaved: () => void }) {
+function CentreCoordinator({ row, sessionId, onClose, onSaved }: { row: StaffingCentre; sessionId: string | null; onClose: () => void; onSaved: (saved: StaffingCentre) => void }) {
   const staff = useStaffOptions(["CENTRE_COORDINATOR"]);
   const act = useAction();
   const [id, setId] = useState(row.coordinator?.id ?? "");
   const [notify, setNotify] = useState(true);
-  async function save() {
-    const r = await act.run("save", "PUT", `/academic/staffing/centres/${row.centre.id}`, { sessionId: null, coordinatorId: id || null, notify });
-    if (r.ok) onSaved();
+  const [confirmReplace, setConfirmReplace] = useState(false);
+  const picked = id && id !== (row.coordinator?.id ?? "") ? id : "";
+  const check = useCoordinatorCheck(picked ? { method: "GET", path: `/academic/staffing/centres/${row.centre.id}/check?coordinatorId=${picked}${sessionId ? `&sessionId=${sessionId}` : ""}` } : null);
+  async function save(confirmed = false) {
+    if (!confirmed && needsReplaceConfirm(check)) {
+      setConfirmReplace(true);
+      return;
+    }
+    const r = await act.run<StaffingCentre>("save", "PUT", `/academic/staffing/centres/${row.centre.id}`, { sessionId, coordinatorId: id || null, notify });
+    if (r.ok) onSaved(r.data);
+    else setConfirmReplace(false);
   }
   return (
     <Panel
@@ -352,7 +362,7 @@ function CentreCoordinator({ row, onClose, onSaved }: { row: StaffingCentre; onC
       width="sm"
       onClose={onClose}
       title={`Coordinator for ${row.centre.name}`}
-      onSubmit={save}
+      onSubmit={() => save()}
       footer={
         <>
           <Button variant="ghost" type="button" onClick={onClose}>
@@ -367,7 +377,16 @@ function CentreCoordinator({ row, onClose, onSaved }: { row: StaffingCentre; onC
       {staff.failed ? <LoadFailed onRetry={staff.retry} /> : null}
       {act.error && !Object.keys(act.fields).length ? <Banner tone="danger" title="Not saved">{act.error.message}</Banner> : null}
       <PersonSelect label="Coordinator" hint="Staff with the Centre coordinator role. Students at this centre contact them." value={id} onChange={setId} options={staff.of("CENTRE_COORDINATOR")} current={row.coordinator} error={act.fields.coordinatorId} emptyLabel="Needs a coordinator" />
+      <CoordinatorNotes check={check} />
       <Checkbox label="Email them that they have been assigned" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
+      <ReplaceCoordinatorDialog
+        check={check}
+        open={confirmReplace}
+        busy={act.busy === "save"}
+        error={act.error && !Object.keys(act.fields).length ? act.error.message : null}
+        onCancel={() => setConfirmReplace(false)}
+        onConfirm={() => save(true)}
+      />
     </Panel>
   );
 }

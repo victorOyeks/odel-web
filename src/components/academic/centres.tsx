@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api/client";
 import { NG_STATES } from "@/lib/staff-roles";
-import type { Centre, CentreDetail, Room, StaffOption } from "@/lib/types-b1";
+import type { Centre, CentreDetail, Room, StaffOption, StaffingCentre } from "@/lib/types-b1";
+import { CoordinatorNotes, ReplaceCoordinatorDialog, needsReplaceConfirm, useCoordinatorCheck } from "@/components/academic/coordinator-check";
 import { plural, useAction } from "@/lib/use-action";
 import { PageHeader } from "@/components/shell/page-header";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
@@ -161,7 +162,10 @@ function CentreProfile({ id, onClose, onSaved }: { id: string; onClose: () => vo
   const [room, setRoom] = useState<Room | "new" | null>(null);
   const [editAll, setEditAll] = useState(false);
   const [reload, setReload] = useState(0);
+  const [confirmReplace, setConfirmReplace] = useState(false);
   const act = useAction();
+  const picked = c && v.coordinatorId && v.coordinatorId !== (c.coordinator?.id ?? "") ? v.coordinatorId : "";
+  const check = useCoordinatorCheck(picked ? { method: "GET", path: `/academic/staffing/centres/${id}/check?coordinatorId=${picked}` } : null);
 
   useEffect(() => {
     let alive = true;
@@ -180,15 +184,26 @@ function CentreProfile({ id, onClose, onSaved }: { id: string; onClose: () => vo
     };
   }, [id, reload]);
 
-  async function save() {
+  async function save(confirmed = false) {
     if (!c) return;
+    if (!confirmed && needsReplaceConfirm(check)) {
+      setConfirmReplace(true);
+      return;
+    }
     if (v.address !== (c.address ?? "") || v.phone !== (c.phone ?? "")) {
       const r = await act.run("save", "PUT", `/academic/centres/${c.id}`, { name: c.name, code: c.code, state: c.state, address: v.address, phone: v.phone });
       if (!r.ok) return;
     }
     if (v.coordinatorId !== (c.coordinator?.id ?? "")) {
-      const r = await act.run("save", "PUT", `/academic/staffing/centres/${c.id}`, { sessionId: null, coordinatorId: v.coordinatorId || null, notify: true });
-      if (!r.ok) return;
+      const r = await act.run<StaffingCentre>("save", "PUT", `/academic/staffing/centres/${c.id}`, { sessionId: null, coordinatorId: v.coordinatorId || null, notify: true });
+      if (!r.ok) {
+        setConfirmReplace(false);
+        return;
+      }
+      const row = r.data;
+      onSaved(`Saved ${c.name}.${row.replaced ? ` ${row.replaced.fullName} is no longer its coordinator.` : ""}${row.warning ? ` ${row.warning}` : ""}`);
+      onClose();
+      return;
     }
     onSaved(`Saved ${c.name}.`);
     onClose();
@@ -210,7 +225,7 @@ function CentreProfile({ id, onClose, onSaved }: { id: string; onClose: () => vo
       onClose={onClose}
       title={c?.name ?? "Study centre"}
       description={c ? `${c.code} · ${c.state} · ${plural(c.students, "student")}` : undefined}
-      onSubmit={save}
+      onSubmit={() => save()}
       footer={
         c ? (
           <>
@@ -256,6 +271,7 @@ function CentreProfile({ id, onClose, onSaved }: { id: string; onClose: () => vo
               </option>
             ))}
           </SelectField>
+          <CoordinatorNotes check={check} />
           <TextField label="Phone students can call" type="tel" value={v.phone} onChange={(e) => setV((x) => ({ ...x, phone: e.target.value }))} error={act.fields.phone} />
           <Button variant="ghost" size="sm" type="button" className="w-fit" leadingIcon="edit" onClick={() => setEditAll(true)}>
             Change name, code or state
@@ -292,6 +308,14 @@ function CentreProfile({ id, onClose, onSaved }: { id: string; onClose: () => vo
         </>
       )}
     </Panel>
+      <ReplaceCoordinatorDialog
+        check={check}
+        open={confirmReplace}
+        busy={act.busy === "save"}
+        error={act.error && !Object.keys(act.fields).length ? act.error.message : null}
+        onCancel={() => setConfirmReplace(false)}
+        onConfirm={() => save(true)}
+      />
       {room && c ? (
         <RoomForm
           centreId={c.id}

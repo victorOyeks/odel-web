@@ -22,6 +22,7 @@ import { TextField } from "@/components/ui/text-field";
 import { CsvImport } from "@/components/staff/csv-import";
 import { EmptyCard } from "@/components/staff/load-state";
 import { RoleEditor, rolesValid, useScopeOptions } from "./role-editor";
+import { CoordinatorNotes, ReplaceCoordinatorDialog, needsReplaceConfirm, useCoordinatorCheck } from "@/components/academic/coordinator-check";
 
 const STATUS: Record<Person["status"], { label: string; tone: BadgeTone }> = {
   ACTIVE: { label: "Active", tone: "success" },
@@ -281,9 +282,9 @@ function PersonSheet({ id, self, canEdit, onClose, onChanged }: { id: string; se
               ))}
             </ul>
             <h3 className="text-overline text-ink-3 uppercase">This session</h3>
-            {d!.staffing.length ? (
+            {d!.staffing.some((s) => s.current) ? (
               <ul className="flex flex-col gap-1 text-body text-ink">
-                {d!.staffing.map((s) => (
+                {d!.staffing.filter((s) => s.current).map((s) => (
                   <li key={s.what}>{s.what}</li>
                 ))}
               </ul>
@@ -359,7 +360,18 @@ function EditRoles({ person, onClose, onSaved }: { person: Person; onClose: () =
   const act = useAction();
   const opts = useScopeOptions();
   const [roles, setRoles] = useState<RoleInput[]>(person.roles.map((r) => ({ role: r.role, scopeType: r.scopeType, scopeId: r.scopeId })));
-  async function save() {
+  const [confirmReplace, setConfirmReplace] = useState(false);
+  // A centre's coordinator is the same thing as this role: adding a centre may replace its coordinator, and one person may
+  // run several centres (with a warning).
+  const centresNow = person.roles.filter((r) => r.role === "CENTRE_COORDINATOR" && r.scopeId).map((r) => r.scopeId!).sort();
+  const centresWanted = [...new Set(roles.filter((r) => r.role === "CENTRE_COORDINATOR" && r.scopeId).map((r) => r.scopeId!))].sort();
+  const adding = centresWanted.some((c) => !centresNow.includes(c));
+  const check = useCoordinatorCheck(adding ? { method: "POST", path: "/academic/staffing/coordinators/check", body: { userId: person.id, centreIds: centresWanted } } : null);
+  async function save(confirmed = false) {
+    if (!confirmed && rolesValid(roles) && needsReplaceConfirm(check)) {
+      setConfirmReplace(true);
+      return;
+    }
     if (!rolesValid(roles)) {
       act.setFields(roles.length ? {} : { roles: "Keep at least one role. To stop someone signing in, suspend them instead." });
       if (roles.length) act.setError({ error: "invalid", message: "Choose where each role applies." });
@@ -367,14 +379,15 @@ function EditRoles({ person, onClose, onSaved }: { person: Person; onClose: () =
     }
     const r = await act.run("save", "PUT", `/people/${person.id}/roles`, { roles });
     if (r.ok) onSaved();
+    else setConfirmReplace(false);
   }
   return (
     <Panel
       open
       onClose={onClose}
       title={`Roles for ${person.fullName}`}
-      description="Removing a role signs them out everywhere; they see their new roles when they sign in again."
-      onSubmit={save}
+      description="Removing a role signs them out everywhere; they see their new roles when they sign in again. A Centre coordinator role makes them that centre's coordinator."
+      onSubmit={() => save()}
       footer={
         <>
           <Button variant="ghost" type="button" onClick={onClose}>
@@ -388,6 +401,24 @@ function EditRoles({ person, onClose, onSaved }: { person: Person; onClose: () =
     >
       {act.error && !Object.keys(act.fields).length ? <Banner tone="danger" title="Not saved">{act.error.message}</Banner> : null}
       <RoleEditor value={roles} onChange={setRoles} fields={act.fields} opts={opts} />
+      <CoordinatorNotes check={check} />
+      <ReplaceCoordinatorDialog
+        check={check}
+        open={confirmReplace}
+        busy={act.busy === "save"}
+        error={act.error && !Object.keys(act.fields).length ? act.error.message : null}
+        onCancel={() => setConfirmReplace(false)}
+        onConfirm={() => save(true)}
+      />
+      <CoordinatorNotes check={check} />
+      <ReplaceCoordinatorDialog
+        check={check}
+        open={confirmReplace}
+        busy={act.busy === "save"}
+        error={act.error && !Object.keys(act.fields).length ? act.error.message : null}
+        onCancel={() => setConfirmReplace(false)}
+        onConfirm={() => save(true)}
+      />
     </Panel>
   );
 }

@@ -10,6 +10,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { SearchBox } from "@/components/ui/fields";
 import { LiveSearchForm } from "@/components/ui/live-search";
 import { ChipLinks } from "@/components/ui/nav-bits";
+import { CentreSwitcher, myCentres } from "@/components/staff-b2/centre-switcher";
 
 export const metadata: Metadata = { title: "Course students" };
 
@@ -22,13 +23,13 @@ export default async function CourseStudents({ params, searchParams }: PageProps
   const l = await loadOffering(offeringId);
   if (!l.ok) return l.node;
   const o = l.o;
-  const f = { filter: str(sp.filter) || "ALL", q: str(sp.q) };
+  const f = { filter: str(sp.filter) || "ALL", q: str(sp.q), centreId: str(sp.centreId) };
   const role = await activeRole();
-  const r = await apiGet<ProgressList>(`/content/offerings/${o.id}/progress?${qs(f)}`);
+  const [r, my] = await Promise.all([apiGet<ProgressList>(`/content/offerings/${o.id}/progress?${qs(f)}`), myCentres(role)]);
   if (!r.ok) return <LoadFailed result={r} what="the students' progress" />;
   const d = r.data;
   const base = `/staff/teaching/${o.id}/students`;
-  const chip = (filter: string) => `${base}?${qs({ q: f.q, filter: filter === "ALL" ? "" : filter })}`;
+  const chip = (filter: string) => `${base}?${qs({ q: f.q, centreId: f.centreId, filter: filter === "ALL" ? "" : filter })}`;
   return (
     <>
       <CourseHeader
@@ -47,6 +48,7 @@ export default async function CourseStudents({ params, searchParams }: PageProps
           </>
         }
       />
+      <CentreSwitcher centres={my} active={f.centreId} href={(id) => `${base}?${qs({ q: f.q, filter: f.filter === "ALL" ? "" : f.filter, centreId: id })}`} />
       <ChipLinks
         label="Show"
         active={f.filter}
@@ -59,6 +61,7 @@ export default async function CourseStudents({ params, searchParams }: PageProps
       />
       <LiveSearchForm action={base} label="Search students" className="flex">
         {f.filter !== "ALL" ? <input type="hidden" name="filter" value={f.filter} /> : null}
+        {f.centreId ? <input type="hidden" name="centreId" value={f.centreId} /> : null}
         <SearchBox defaultValue={f.q} placeholder="Name or matric number" label="Search students" />
       </LiveSearchForm>
       {d.items.length ? (

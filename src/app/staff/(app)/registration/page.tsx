@@ -15,7 +15,8 @@ import { LiveSearchForm } from "@/components/ui/live-search";
 import { Pager } from "@/components/ui/nav-bits";
 import { EmptyCard, LoadFailed } from "@/components/staff/load-state";
 import { DownloadLink, StatCard, StatGrid, qs } from "@/components/staff-b2/bits";
-import { RegTabs } from "@/components/staff-b2/reg-tabs";
+import { RegTabs, activeRole } from "@/components/staff-b2/reg-tabs";
+import { CentreSwitcher, myCentres } from "@/components/staff-b2/centre-switcher";
 
 export const metadata: Metadata = { title: "Registrations" };
 
@@ -34,10 +35,12 @@ export default async function RegistrationReportPage({ searchParams }: PageProps
   const sp = await searchParams;
   const f = { q: str(sp.q), centreId: str(sp.centreId), programmeId: str(sp.programmeId), level: str(sp.level), status: str(sp.status) };
   const page = str(sp.page) || "0";
-  const [res, centres, structure] = await Promise.all([
+  const role = await activeRole();
+  const [res, centres, structure, my] = await Promise.all([
     apiGet<RegReport>(`/registration/report?${qs(f, { page, size: "25" })}`).then(expectSession),
     apiGet<{ items: Centre[] }>("/academic/centres"),
     apiGet<Structure>("/academic/structure"),
+    myCentres(role),
   ]);
   if (!res.ok) {
     if (res.status === 404 && res.error.error === "no_session")
@@ -61,6 +64,7 @@ export default async function RegistrationReportPage({ searchParams }: PageProps
     <>
       <PageHeader title="Registrations" subtitle={r.subtitle} actions={<DownloadLink href={`/api/v1/registration/report.csv?${qs(f)}`}>Export</DownloadLink>} />
       <RegTabs active="students" pending={c.lateRequests + c.courseChanges} />
+      <CentreSwitcher centres={my} active={f.centreId} href={(id) => `/staff/registration?${qs(f, { centreId: id })}`} />
       <StatGrid>
         <StatCard icon="how_to_reg" iconClass="text-success" label="Registered" value={c.registered.toLocaleString("en-NG")} sub={c.paid != null ? `of ${c.paid.toLocaleString("en-NG")} who paid` : undefined} />
         <StatCard icon="pending" iconClass="text-warning" label="Paid, not registered" value={c.paidNotRegistered != null ? c.paidNotRegistered.toLocaleString("en-NG") : "—"} sub={c.paidNotRegistered === null ? "Fee status unavailable" : "Can register now"} />
@@ -74,14 +78,18 @@ export default async function RegistrationReportPage({ searchParams }: PageProps
       ) : null}
       <LiveSearchForm action="/staff/registration" label="Find registrations" className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
         <SearchBox name="q" defaultValue={f.q} placeholder="Name or matric no." label="Search registrations" />
-        <FilterSelect label="Centre" name="centreId" defaultValue={f.centreId}>
-          <option value="">All</option>
-          {(centres.ok ? centres.data.items : []).map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.name}
-            </option>
-          ))}
-        </FilterSelect>
+        {role === "CENTRE_COORDINATOR" ? (
+          f.centreId ? <input type="hidden" name="centreId" value={f.centreId} /> : null
+        ) : (
+          <FilterSelect label="Centre" name="centreId" defaultValue={f.centreId}>
+            <option value="">All</option>
+            {(centres.ok ? centres.data.items : []).map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </FilterSelect>
+        )}
         <FilterSelect label="Status" name="status" defaultValue={f.status}>
           <option value="">All</option>
           {STATUSES.map(([k, v]) => (

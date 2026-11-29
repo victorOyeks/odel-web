@@ -579,6 +579,42 @@ function staffingCentreRow(u: Uni, sid: string, id: string) {
   return { centre: { id: c.id, name: c.name, code: c.code }, coordinator: coord, students: u.students.filter((s) => s.centreCode === c.code).length, needsCoordinator: !coord };
 }
 
+function pronoun(name: string, object: boolean) {
+  const t = name.trim().split(/\s+/)[0].toLowerCase().replace(".", "");
+  if (["mr", "sir"].includes(t)) return object ? "him" : "He";
+  if (["mrs", "ms", "miss", "madam"].includes(t)) return object ? "her" : "She";
+  return object ? "them" : "They";
+}
+
+const and = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+function coordinatorWarning(name: string, existing: string[], added: string[]) {
+  const total = existing.length + added.length;
+  if (!added.length || total < 2) return null;
+  if (existing.length) return `${name} already coordinates ${and(existing)}. ${pronoun(name, false)} will coordinate ${total === 2 ? "both" : `all ${total}`}.`;
+  return `${name} will coordinate ${total === 2 ? "both " : `all ${total}: `}${and(added)}.`;
+}
+
+function coordinatorCheck(u: Uni, coord: Record<string, string | null>, name: string, userId: string, wanted: string[]) {
+  const replacements: { centre: { id: string; name: string; code: string }; current: ReturnType<typeof personRef>; question: string }[] = [];
+  const existing: string[] = [];
+  const added: string[] = [];
+  const also: { id: string; name: string; code: string }[] = [];
+  for (const c of u.centres) {
+    if (!wanted.includes(c.id)) continue;
+    const now = coord[c.id];
+    if (now === userId) {
+      existing.push(c.name);
+      also.push({ id: c.id, name: c.name, code: c.code });
+      continue;
+    }
+    added.push(c.name);
+    const p = personRef(u, now);
+    if (p) replacements.push({ centre: { id: c.id, name: c.name, code: c.code }, current: p, question: `${c.name}'s coordinator is ${p.fullName}. Replace ${pronoun(p.fullName, true)} with ${name}?` });
+  }
+  return { replacements, warning: coordinatorWarning(name, existing, added), alsoCoordinates: also, centres: new Set(wanted).size };
+}
+
 // ---------------------------------------------------------------- the router
 
 export async function academicRoute(ctx: B1Ctx): Promise<Response | null> {
@@ -586,7 +622,7 @@ export async function academicRoute(ctx: B1Ctx): Promise<Response | null> {
   if (!path.startsWith("/academic/") && !path.startsWith("/setup/")) return null;
   if (!ctx.staff) return err(401, "signed_out", "You were signed out. Sign in again to continue.");
   const role = ctx.staff.role;
-  const openRead = method === "GET" && ["/academic/sessions", "/academic/structure", "/academic/courses", "/academic/centres"].includes(path);
+  const openRead = method === "GET" && ["/academic/sessions", "/academic/structure", "/academic/courses", "/academic/centres", "/academic/staffing/my-centres"].includes(path);
   const canRead = role === "ODEL_ADMIN" || role === "ODEL_DIRECTOR" || openRead;
   if (method === "GET" ? !canRead : role !== "ODEL_ADMIN") return forbidden();
   let m: RegExpMatchArray | null;
@@ -993,9 +1029,36 @@ export async function academicRoute(ctx: B1Ctx): Promise<Response | null> {
     const fields: Record<string, string> = {};
     checkPick(u, b.coordinatorId, "CENTRE_COORDINATOR", "Centre coordinator", "coordinatorId", fields);
     if (Object.keys(fields).length) return invalid(fields);
+    const prev = st.s.centres[c.id] ?? null;
+    const others = b.coordinatorId ? u.centres.filter((x) => x.id !== c.id && st.s.centres[x.id] === b.coordinatorId).map((x) => x.name) : [];
     st.s.centres[c.id] = b.coordinatorId ?? null;
     record(ctx, "STAFFING_UPDATED", `Updated the coordinator of ${c.name}`);
-    return json(200, staffingCentreRow(u, st.id, c.id));
+    const changed = !!b.coordinatorId && prev !== b.coordinatorId;
+    const name = u.people.find((p) => p.id === b.coordinatorId)?.fullName ?? "";
+    return json(200, { ...staffingCentreRow(u, st.id, c.id), replaced: changed && prev ? personRef(u, prev) : null, warning: changed ? coordinatorWarning(name, others, [c.name]) : null });
+  }
+  // ---- centre coordinators: one per centre, one person may run several (with a warning)
+  if (method === "GET" && path === "/academic/staffing/my-centres") {
+    const st = staffingFor(u, null);
+    const me = ctx.staff.id;
+    return json(200, { items: st ? u.centres.filter((c) => st.s.centres[c.id] === me).map((c) => ({ id: c.id, name: c.name, code: c.code })) : [] });
+  }
+  if ((method === "GET" && (m = path.match(/^\/academic\/staffing\/centres\/([^/]+)\/check$/))) || (method === "POST" && path === "/academic/staffing/coordinators/check")) {
+    const st = staffingFor(u, null);
+    if (!st) return err(409, "no_session", "Create a session first.");
+    let userId: string;
+    let wanted: string[];
+    if (method === "GET") {
+      userId = url.searchParams.get("coordinatorId") ?? "";
+      wanted = [...u.centres.filter((c) => st.s.centres[c.id] === userId).map((c) => c.id), m![1]];
+    } else {
+      const b = await body<{ userId: string; centreIds: string[] }>(ctx.req);
+      userId = b.userId;
+      wanted = b.centreIds ?? [];
+    }
+    const person = u.people.find((p) => p.id === userId);
+    if (!person) return notFound("that person");
+    return json(200, coordinatorCheck(u, st.s.centres, person.fullName, userId, wanted));
   }
   if (method === "POST" && path === "/academic/staffing/copy") {
     const b = await body<{ toSessionId?: string | null; fromSessionId?: string | null }>(ctx.req);

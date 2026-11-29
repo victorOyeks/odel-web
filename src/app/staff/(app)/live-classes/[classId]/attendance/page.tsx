@@ -11,6 +11,8 @@ import { SearchBox } from "@/components/ui/fields";
 import { LiveSearchForm } from "@/components/ui/live-search";
 import { ChipLinks } from "@/components/ui/nav-bits";
 import { AttendanceTools, ChangeButton, NamesToCheck } from "@/components/live/attendance";
+import { activeRole } from "@/components/staff-b2/reg-tabs";
+import { CentreSwitcher, myCentres } from "@/components/staff-b2/centre-switcher";
 
 export const metadata: Metadata = { title: "Attendance" };
 
@@ -22,20 +24,23 @@ export default async function AttendancePage({ params, searchParams }: PageProps
   const sp = await searchParams;
   const status = typeof sp.status === "string" && (FILTERS as readonly string[]).includes(sp.status) ? sp.status : "ALL";
   const q = typeof sp.q === "string" ? sp.q : "";
+  const centreId = typeof sp.centreId === "string" ? sp.centreId : "";
   const cls = await apiGet<LiveClass>(`/live/classes/${classId}`).then(expectSession);
   if (!cls.ok) return <LoadFailed result={cls} what="the class" />;
   const c = cls.data;
-  const p = new URLSearchParams({ status, ...(q ? { q } : {}) });
-  const [list, names, all] = await Promise.all([
+  const p = new URLSearchParams({ status, ...(q ? { q } : {}), ...(centreId ? { centreId } : {}) });
+  const [list, names, all, my] = await Promise.all([
     apiGet<AttendanceList>(`/live/classes/${classId}/attendance?${p}`),
     apiGet<{ items: NameToCheck[] }>(`/live/classes/${classId}/attendance/names`),
     // Everyone on the list, for matching a name that has no suggestion (absent students first: they are the likely ones).
-    status === "ALL" && !q ? Promise.resolve(null) : apiGet<AttendanceList>(`/live/classes/${classId}/attendance?status=ALL`),
+    status === "ALL" && !q && !centreId ? Promise.resolve(null) : apiGet<AttendanceList>(`/live/classes/${classId}/attendance?status=ALL`),
+    activeRole().then(myCentres),
   ]);
   if (!list.ok) return <LoadFailed result={list} what="the attendance" />;
   const a = list.data;
   const hasData = a.status === "READY" || a.counts.present + a.counts.absent > 0;
-  const href = (s: string) => `/staff/live-classes/${classId}/attendance?${new URLSearchParams({ ...(s !== "ALL" ? { status: s } : {}), ...(q ? { q } : {}) })}`.replace(/\?$/, "");
+  const href = (s: string, centre = centreId) =>
+    `/staff/live-classes/${classId}/attendance?${new URLSearchParams({ ...(s !== "ALL" ? { status: s } : {}), ...(q ? { q } : {}), ...(centre ? { centreId: centre } : {}) })}`.replace(/\?$/, "");
   const label: Record<string, string> = { ALL: `All ${a.counts.all}`, PRESENT: `Present ${a.counts.present}`, ABSENT: `Absent ${a.counts.absent}`, LATE: `Late ${a.counts.late}`, CHANGED: `Changed ${a.counts.changed}` };
   return (
     <>
@@ -74,14 +79,16 @@ export default async function AttendancePage({ params, searchParams }: PageProps
         </Banner>
       ) : null}
       {names.ok ? <NamesToCheck c={c} names={names.data.items} everyone={[...((all?.ok ? all.data : a).items)].sort((x, y) => (x.status === y.status ? x.fullName.localeCompare(y.fullName) : x.status === "ABSENT" ? -1 : 1))} /> : null}
-      {hasData || q || status !== "ALL" ? (
+      {hasData || q || status !== "ALL" || centreId ? (
         <>
+          <CentreSwitcher centres={my} active={centreId} href={(id) => href(status, id)} />
           <div className="flex flex-col gap-3 md:flex-row md:items-center">
             <div className="flex-1">
               <ChipLinks label="Show" active={status} chips={FILTERS.map((f) => ({ key: f, label: label[f], href: href(f) }))} />
             </div>
             <LiveSearchForm action={`/staff/live-classes/${classId}/attendance`} label="Find a student">
               {status !== "ALL" ? <input type="hidden" name="status" value={status} /> : null}
+              {centreId ? <input type="hidden" name="centreId" value={centreId} /> : null}
               <SearchBox defaultValue={q} placeholder="Name or matric number" label="Find a student" />
             </LiveSearchForm>
           </div>

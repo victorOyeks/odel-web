@@ -42,8 +42,8 @@ export function useScopeOptions() {
 }
 
 /**
- * W-15b roles: toggle chips for each role; every chosen role then asks where it applies (scope). One row per role;
- * the API allows the same role twice with different scopes, which People & roles edits one at a time.
+ * W-15b roles: toggle chips for each role; every chosen role then asks where it applies (scope). One row per role, except
+ * Centre coordinator: one row per centre the person coordinates ("Coordinate another centre"), each centre once.
  */
 export function RoleEditor({ value, onChange, fields, opts }: { value: RoleInput[]; onChange: (v: RoleInput[]) => void; fields: Record<string, string>; opts: ScopeOptions | null }) {
   const has = (r: StaffRoleCode) => value.some((x) => x.role === r);
@@ -55,6 +55,8 @@ export function RoleEditor({ value, onChange, fields, opts }: { value: RoleInput
     }
   }
   const update = (i: number, patch: Partial<RoleInput>) => onChange(value.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const centreRows = value.filter((x) => x.role === "CENTRE_COORDINATOR");
+  const lastCentreRow = value.map((x) => x.role).lastIndexOf("CENTRE_COORDINATOR");
   return (
     <div className="flex flex-col gap-3">
       <fieldset className="flex flex-col gap-2">
@@ -81,10 +83,19 @@ export function RoleEditor({ value, onChange, fields, opts }: { value: RoleInput
       {value.map((r, i) => {
         const def = STAFF_ROLES.find((x) => x.role === r.role)!;
         const scopes = def.scopes;
-        const list = r.scopeType === "UNIVERSITY" ? [] : opts?.[r.scopeType as keyof ScopeOptions] ?? [];
+        const all = r.scopeType === "UNIVERSITY" ? [] : opts?.[r.scopeType as keyof ScopeOptions] ?? [];
+        // A centre is picked once: the other coordinator rows' centres are not offered again.
+        const list = r.role === "CENTRE_COORDINATOR" ? all.filter((o) => o.id === r.scopeId || !value.some((x, j) => j !== i && x.role === "CENTRE_COORDINATOR" && x.scopeId === o.id)) : all;
         return (
           <div key={`${r.role}-${i}`} className="flex flex-col gap-2 rounded-md border border-line p-3">
-            <p className="text-label text-ink">{def.label}: where it applies</p>
+            <div className="flex items-center gap-2">
+              <p className="flex-1 text-label text-ink">{def.label}: where it applies</p>
+              {r.role === "CENTRE_COORDINATOR" && centreRows.length > 1 ? (
+                <button type="button" onClick={() => onChange(value.filter((_, j) => j !== i))} className="text-label text-danger hover:underline">
+                  Remove this centre
+                </button>
+              ) : null}
+            </div>
             <div className="grid gap-2 sm:grid-cols-2">
               {scopes.length > 1 ? (
                 <SelectField label="Scope" value={r.scopeType} onChange={(e) => update(i, { scopeType: e.target.value as StaffScopeType, scopeId: null })} error={fields[`roles[${i}].scopeType`]}>
@@ -115,6 +126,15 @@ export function RoleEditor({ value, onChange, fields, opts }: { value: RoleInput
                 <p className="text-body text-ink-2 sm:col-span-2">Applies to the whole university.</p>
               )}
             </div>
+            {r.role === "CENTRE_COORDINATOR" && i === lastCentreRow && opts && centreRows.length < (opts.CENTRE?.length ?? 0) ? (
+              <button
+                type="button"
+                onClick={() => onChange([...value.slice(0, i + 1), { role: "CENTRE_COORDINATOR", scopeType: "CENTRE", scopeId: null }, ...value.slice(i + 1)])}
+                className="w-fit text-label text-brand hover:underline"
+              >
+                + Coordinate another centre
+              </button>
+            ) : null}
           </div>
         );
       })}

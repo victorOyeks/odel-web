@@ -12,6 +12,7 @@ import { EmptyCard, LoadFailed } from "@/components/staff/load-state";
 import { qs } from "@/components/staff-b2/bits";
 import { RegTabs, activeRole } from "@/components/staff-b2/reg-tabs";
 import { Approvals } from "@/components/staff-b2/approvals";
+import { CentreSwitcher, myCentres } from "@/components/staff-b2/centre-switcher";
 
 export const metadata: Metadata = { title: "Approvals" };
 
@@ -22,9 +23,10 @@ export default async function ApprovalsPage({ searchParams }: PageProps<"/staff/
   const sp = await searchParams;
   const role = await activeRole();
   const f = { kind: str(sp.kind), status: str(sp.status) || "PENDING", centreId: str(sp.centreId), noCoordinator: str(sp.noCoordinator) };
-  const [res, centres] = await Promise.all([
+  const [res, centres, my] = await Promise.all([
     apiGet<Paged<RegRequest> & { counts: { late: number; change: number } }>(`/registration/requests?${qs(f, { size: "50" })}`).then(expectSession),
     apiGet<{ items: Centre[] }>("/academic/centres"),
+    myCentres(role),
   ]);
   if (!res.ok) return <LoadFailed result={res} what="the approvals" />;
   const d = res.data;
@@ -32,11 +34,12 @@ export default async function ApprovalsPage({ searchParams }: PageProps<"/staff/
   const chip = (kind: string) => `/staff/registration/requests?${qs(base, { kind })}`;
   const mine = role === "CENTRE_COORDINATOR";
   const centreList = centres.ok ? centres.data.items : [];
-  const scope = mine ? "from students at your centres" : f.noCoordinator === "true" ? "from centres with no coordinator this session (the ODeL office decides these)" : "from every study centre";
+  const scope = mine ? (my.length > 1 && f.centreId ? `from students at ${my.find((c) => c.id === f.centreId)?.name ?? "this centre"}` : "from students at your centres") : f.noCoordinator === "true" ? "from centres with no coordinator this session (the ODeL office decides these)" : "from every study centre";
   return (
     <>
       <PageHeader title="Approvals" subtitle={`Late registrations and course changes ${scope}. Reply within 2 working days.`} />
       <RegTabs active="approvals" pending={f.status === "PENDING" ? d.counts.late + d.counts.change : undefined} />
+      <CentreSwitcher centres={my} active={f.centreId} href={(id) => `/staff/registration/requests?${qs({ ...base, kind: f.kind }, { centreId: id })}`} />
       <ChipLinks
         label="Kind of request"
         active={f.kind || "all"}
@@ -48,6 +51,7 @@ export default async function ApprovalsPage({ searchParams }: PageProps<"/staff/
       />
       <LiveSearchForm action="/staff/registration/requests" label="Filter requests" className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
         {f.kind ? <input type="hidden" name="kind" value={f.kind} /> : null}
+        {mine && f.centreId ? <input type="hidden" name="centreId" value={f.centreId} /> : null}
         <FilterSelect label="Show" name="status" defaultValue={f.status}>
           <option value="PENDING">Waiting for a decision</option>
           <option value="APPROVED">Approved</option>

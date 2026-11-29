@@ -223,6 +223,17 @@ export interface StaffingCentre {
   coordinator: PersonRef | null;
   students: number;
   needsCoordinator: boolean;
+  /** On a save only: who lost the centre, and "… She will coordinate both." when the coordinator runs other centres too. */
+  replaced?: PersonRef | null;
+  warning?: string | null;
+}
+
+/** Before saving a centre's coordinator, or a person's Centre coordinator roles. */
+export interface CoordinatorCheck {
+  replacements: { centre: { id: string; name: string; code: string }; current: PersonRef; question: string }[];
+  warning?: string | null;
+  alsoCoordinates: { id: string; name: string; code: string }[];
+  centres: number;
 }
 
 export interface Staffing {
