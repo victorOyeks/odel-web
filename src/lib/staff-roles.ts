@@ -27,6 +27,13 @@ export const SCOPE_LABEL: Record<StaffScopeType, string> = {
   CENTRE: "A study centre",
 };
 
+/** (Mock API) a department or faculty name as the server labels a role's scope: "Department of Computer Science", "Faculty of Science". */
+export function placeLabel(kind: "DEPARTMENT" | "FACULTY", name: string | undefined): string | null {
+  if (name == null) return null;
+  const already = kind === "DEPARTMENT" ? /^(department|dept|school|institute|centre|center|unit)\b/i : /^(faculty|school|college|institute)\b/i;
+  return already.test(name) ? name : `${kind === "DEPARTMENT" ? "Department of " : "Faculty of "}${name}`;
+}
+
 /** Nigeria's 36 states and the FCT, for the centre form. */
 export const NG_STATES = [
   "Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno", "Cross River", "Delta", "Ebonyi", "Edo",

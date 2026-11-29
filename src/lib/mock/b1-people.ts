@@ -1,14 +1,15 @@
 // Mock of api-b1-academic.md §8 People & roles and §9 the university's audit log.
 import type { Person, StaffRoleCode, StaffScopeType } from "@/lib/types-b1";
-import { roleLabel, scopesFor, STAFF_ROLES } from "@/lib/staff-roles";
+import { placeLabel, roleLabel, scopesFor, STAFF_ROLES } from "@/lib/staff-roles";
 import { currentSession } from "./b1-academic";
 import type { MPerson, Uni } from "./b1-data";
 import { body, csvResponse, err, forbidden, initialsOf, invalid, json, noContent, notFound, page, parseCsv, readUpload, record, uid, uploadTicket, type B1Ctx } from "./b1-util";
 
-function scopeLabel(u: Uni, t: StaffScopeType, id: string | null, uniName: string): string | null {
-  if (t === "UNIVERSITY") return uniName;
-  if (t === "FACULTY") return u.faculties.find((f) => f.id === id)?.name ?? null;
-  if (t === "DEPARTMENT") return u.departments.find((d) => d.id === id)?.name ?? null;
+/** Like the server: "Department of Computer Science", "Faculty of Science", "CSC 201 · Computer Science", "Akure Study Centre", "Whole university". */
+function scopeLabel(u: Uni, t: StaffScopeType, id: string | null): string | null {
+  if (t === "UNIVERSITY") return "Whole university";
+  if (t === "FACULTY") return placeLabel("FACULTY", u.faculties.find((f) => f.id === id)?.name);
+  if (t === "DEPARTMENT") return placeLabel("DEPARTMENT", u.departments.find((d) => d.id === id)?.name);
   if (t === "CENTRE") return u.centres.find((c) => c.id === id)?.name ?? null;
   const c = u.courses.find((x) => x.id === id);
   if (!c) return null;
@@ -17,8 +18,8 @@ function scopeLabel(u: Uni, t: StaffScopeType, id: string | null, uniName: strin
   return dept ? `${c.code} · ${dept.name}` : c.code;
 }
 
-function view(u: Uni, p: MPerson, uniName: string): Person {
-  const roles = p.roles.map((r) => ({ ...r, roleLabel: roleLabel(r.role), scopeLabel: scopeLabel(u, r.scopeType, r.scopeId, uniName) ?? "" }));
+function view(u: Uni, p: MPerson): Person {
+  const roles = p.roles.map((r) => ({ ...r, roleLabel: roleLabel(r.role), scopeLabel: scopeLabel(u, r.scopeType, r.scopeId) ?? "" }));
   return {
     id: p.id,
     fullName: p.fullName,
@@ -90,7 +91,6 @@ export async function peopleRoute(ctx: B1Ctx): Promise<Response | null> {
   if (!ctx.staff) return err(401, "signed_out", "You were signed out. Sign in again to continue.");
   const role = ctx.staff.role;
   if (method === "GET" ? !(role === "ODEL_ADMIN" || role === "ODEL_DIRECTOR") : role !== "ODEL_ADMIN") return forbidden();
-  const uniName = ctx.tenant.name;
   const domain = ctx.tenant.googleDomain.toLowerCase();
   const me = u.people.find((p) => p.email.toLowerCase() === ctx.staff!.email.toLowerCase());
   let m: RegExpMatchArray | null;
@@ -120,7 +120,7 @@ export async function peopleRoute(ctx: B1Ctx): Promise<Response | null> {
     const all = u.people
       .filter((p) => (!q || p.fullName.toLowerCase().includes(q) || p.email.toLowerCase().includes(q)) && (!r || p.roles.some((x) => x.role === r)) && (!s || p.status === s))
       .sort((a, b) => a.fullName.replace(/^(Dr|Prof\.?|Mr|Mrs|Ms)\s+/, "").localeCompare(b.fullName.replace(/^(Dr|Prof\.?|Mr|Mrs|Ms)\s+/, "")))
-      .map((p) => view(u, p, uniName));
+      .map((p) => view(u, p));
     const counts = {
       total: u.people.length,
       active: u.people.filter((p) => p.status === "ACTIVE").length,
@@ -154,7 +154,7 @@ export async function peopleRoute(ctx: B1Ctx): Promise<Response | null> {
       suspendedReason: null,
     };
     u.people.push(p);
-    const v = view(u, p, uniName);
+    const v = view(u, p);
     record(ctx, "STAFF_INVITED", `Invited ${p.fullName} as ${v.roles.map((r) => `${r.roleLabel} for ${r.scopeLabel}`).join(", ")}`);
     return json(201, v);
   }
@@ -247,7 +247,7 @@ export async function peopleRoute(ctx: B1Ctx): Promise<Response | null> {
     if (!p) return notFound("that person");
     const action = m[2] ?? "";
     const self = me?.id === p.id;
-    if (method === "GET" && action === "") return json(200, { person: view(u, p, uniName), staffing: placesOf(u, p.id) });
+    if (method === "GET" && action === "") return json(200, { person: view(u, p), staffing: placesOf(u, p.id) });
     if (method === "GET" && action === "/suspend-check") {
       const places = placesOf(u, p.id);
       const warnings: string[] = [];
@@ -274,7 +274,7 @@ export async function peopleRoute(ctx: B1Ctx): Promise<Response | null> {
       b.roles!.filter((r) => !before.has(key(r))).forEach((r) => record(ctx, "ROLE_GRANTED", `Gave ${p.fullName} the ${roleLabel(r.role!)} role`));
       p.roles.filter((r) => !after.has(key(r))).forEach((r) => record(ctx, "ROLE_REMOVED", `Removed ${roleLabel(r.role)} from ${p.fullName}`));
       p.roles = b.roles!.map((r) => ({ id: uid(), role: r.role as StaffRoleCode, scopeType: r.scopeType as StaffScopeType, scopeId: r.scopeType === "UNIVERSITY" ? null : r.scopeId ?? null }));
-      return json(200, view(u, p, uniName));
+      return json(200, view(u, p));
     }
     if (method === "POST" && action === "/suspend") {
       const b = await body<{ reason?: string }>(ctx.req);
@@ -286,7 +286,7 @@ export async function peopleRoute(ctx: B1Ctx): Promise<Response | null> {
       p.suspendedAt = new Date().toISOString();
       p.suspendedReason = reason;
       record(ctx, "STAFF_SUSPENDED", `Suspended ${p.fullName}: ${reason}`);
-      return json(200, view(u, p, uniName));
+      return json(200, view(u, p));
     }
     if (method === "POST" && action === "/reinstate") {
       if (p.status !== "SUSPENDED") return err(409, "not_suspended", `${p.fullName} is not suspended.`);
@@ -294,7 +294,7 @@ export async function peopleRoute(ctx: B1Ctx): Promise<Response | null> {
       p.suspendedAt = null;
       p.suspendedReason = null;
       record(ctx, "STAFF_REINSTATED", `Restored access for ${p.fullName}`);
-      return json(200, view(u, p, uniName));
+      return json(200, view(u, p));
     }
     if (method === "POST" && action === "/resend-invitation") {
       if (p.status !== "INVITED") return err(409, "already_active", `${p.fullName} has already signed in.`);

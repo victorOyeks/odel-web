@@ -1,6 +1,6 @@
 // Mock of api-b1-academic.md: sessions, structure, catalogue, centres, staffing, grading, checklist.
 import type { AcademicImport, AcademicSession, ChecklistB1, GradeBand, GradingRules, Standing } from "@/lib/types-b1";
-import { NG_STATES } from "@/lib/staff-roles";
+import { NG_STATES, placeLabel } from "@/lib/staff-roles";
 import { defaultRules, type MCourse, type MRules, type MSession, type Uni } from "./b1-data";
 import {
   body,
@@ -1051,7 +1051,7 @@ export async function academicRoute(ctx: B1Ctx): Promise<Response | null> {
       .filter((p) => p.status !== "SUSPENDED" && p.roles.some((x) => x.role === r))
       .map((p) => {
         const ro = p.roles.find((x) => x.role === r)!;
-        const scopeLabel = ro.scopeType === "DEPARTMENT" ? u.departments.find((d) => d.id === ro.scopeId)?.name ?? null : ro.scopeType === "CENTRE" ? u.centres.find((c) => c.id === ro.scopeId)?.name ?? null : null;
+        const scopeLabel = ro.scopeType === "DEPARTMENT" ? placeLabel("DEPARTMENT", u.departments.find((d) => d.id === ro.scopeId)?.name) : ro.scopeType === "CENTRE" ? u.centres.find((c) => c.id === ro.scopeId)?.name ?? null : null;
         return { id: p.id, fullName: p.fullName, email: p.email, status: p.status, scopeLabel, first: dep && ro.scopeId === dep ? 0 : 1 };
       })
       .sort((a, b) => a.first - b.first || a.fullName.localeCompare(b.fullName))
