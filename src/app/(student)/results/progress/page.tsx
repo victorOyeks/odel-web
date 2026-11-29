@@ -32,7 +32,7 @@ export default async function ProgressPage() {
         (() => {
           const d = r.data;
           const g = d.graduation;
-          const cls = g.degreeClass ?? g.class;
+          const cls = g.degreeClass;
           return (
             <>
               {g.status === "ELIGIBLE" ? (

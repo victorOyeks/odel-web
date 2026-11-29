@@ -60,7 +60,9 @@ export interface SheetRow {
   decision?: "ABSENT" | "INCOMPLETE";
   missing: ("CA" | "EXAM")[];
   flag?: string;
+  /** Changed by a change request, or since the sheet was last returned (then `was` holds the values at the return). */
   changed: boolean;
+  was?: { ca?: number; exam?: number; total?: number; grade?: string; decision?: "ABSENT" | "INCOMPLETE"; at: string };
 }
 export interface SheetStats {
   students: number;
@@ -125,6 +127,8 @@ export interface InboxGroup {
   label: string;
   department?: Ref;
   faculty?: Ref;
+  semesterId?: string;
+  semesterLabel?: string;
   sheets: InboxSheet[];
   coursesIn: number;
   coursesTotal: number;
@@ -132,6 +136,7 @@ export interface InboxGroup {
   summary: string;
 }
 export interface Inbox {
+  semester?: SemesterRef;
   step?: StepKind;
   stepLabel?: string;
   groups: InboxGroup[];
@@ -159,6 +164,24 @@ export interface SenateView {
   decisions: SenateDecision[];
   changesToNote: Change[];
 }
+/** RS-17a: GET /results/senate/waiting, by faculty and department. */
+export interface SenateWaiting {
+  semester?: SemesterRef;
+  sheets: number;
+  students: number;
+  summary: string;
+  faculties: { id?: string; name: string; count: number; students: number; departments: { id?: string; name: string; count: number; students: number; sheets: InboxSheet[] }[] }[];
+}
+/** RS-15g: GET /results/holds/students, the student to hold. */
+export interface StudentHit {
+  id: string;
+  matricNumber: string;
+  fullName: string;
+  centre?: string;
+  programme?: string;
+  level: number;
+  held: boolean;
+}
 export interface BroadCell {
   courseId: string;
   code?: string;
@@ -169,7 +192,6 @@ export interface BroadCell {
 export interface Graduation {
   status: "ELIGIBLE" | "NOT_ELIGIBLE" | "NOT_YET";
   degreeClass?: string;
-  class?: string;
   reasons: string[];
   message?: string;
 }

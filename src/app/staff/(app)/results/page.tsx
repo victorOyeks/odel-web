@@ -20,8 +20,8 @@ export default async function ResultsHome({ searchParams }: PageProps<"/staff/re
   if (role === "MANAGEMENT") redirect("/staff/results/sheets");
   const sp = await searchParams;
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
-  const list = await apiGet<SheetListT>("/results/sheets").then(expectSession);
   if (role === "LECTURER") {
+    const list = await apiGet<SheetListT>("/results/sheets").then(expectSession);
     if (!list.ok) return <LoadFailed result={list} what="your result sheets" />;
     const d = list.data;
     return (
@@ -40,10 +40,12 @@ export default async function ResultsHome({ searchParams }: PageProps<"/staff/re
   }
   const [inbox, settings] = await Promise.all([apiGet<Inbox>("/results/approvals").then(expectSession), apiGet<ResultsSettings>("/results/settings")]);
   if (!inbox.ok) return <LoadFailed result={inbox} what="the results waiting for you" />;
-  const semesterId = list.ok ? list.data.semester?.id ?? "" : "";
+  // The inbox names its semester (and each group's): no need to read /results/sheets for it.
+  const semesterId = inbox.data.semester?.id ?? inbox.data.groups[0]?.semesterId ?? "";
+  const semesterLabel = inbox.data.semester?.label ?? inbox.data.groups[0]?.semesterLabel ?? "";
   return (
     <>
-      <PageHeader title={`Results approvals · ${inbox.data.stepLabel ?? ""}`} subtitle={`${list.ok ? list.data.semester?.label ?? "" : ""} · approve a course or a whole ${inbox.data.step === "DIRECTOR" ? "faculty" : "department"}, or return a sheet to its lecturer with a comment.`} />
+      <PageHeader title={`Results approvals · ${inbox.data.stepLabel ?? ""}`} subtitle={`${semesterLabel} · approve a course or a whole ${inbox.data.step === "DIRECTOR" ? "faculty" : "department"}, or return a sheet to its lecturer with a comment.`} />
       <ResultsTabs active="home" />
       <Flash sp={sp} />
       <InboxView inbox={inbox.data} semesterId={semesterId} settings={settings.ok ? settings.data : null} />

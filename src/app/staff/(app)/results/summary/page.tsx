@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { apiGet } from "@/lib/api/server";
 import { expectSession } from "@/lib/guard";
-import type { Inbox, ResultsSettings, SheetList, Summary } from "@/lib/types-b6";
+import type { Inbox, ResultsSettings, Summary } from "@/lib/types-b6";
 import { activeRole } from "@/components/staff-b2/reg-tabs";
 import { PageHeader } from "@/components/shell/page-header";
 import { EmptyCard, LoadFailed } from "@/components/staff/load-state";
@@ -21,8 +21,7 @@ export default async function SummaryPage({ searchParams }: PageProps<"/staff/re
   const role = await activeRole();
   const asked = typeof sp.facultyId === "string" ? sp.facultyId : "";
   const facultyId = asked || (role === "DEAN" ? "DEAN" : "");
-  const [list, inbox, settings] = await Promise.all([
-    apiGet<SheetList>("/results/sheets").then(expectSession),
+  const [inbox, settings] = await Promise.all([
     role === "DEAN" || role === "ODEL_DIRECTOR" ? apiGet<Inbox>("/results/approvals") : null,
     apiGet<ResultsSettings>("/results/settings"),
   ]);
@@ -33,7 +32,7 @@ export default async function SummaryPage({ searchParams }: PageProps<"/staff/re
   if (!r.ok) return <LoadFailed result={r} what="the summary" />;
   const d = r.data;
   const byDept = d.groupBy === "DEPARTMENT";
-  const semesterId = list.ok ? list.data.semester?.id ?? "" : "";
+  const semesterId = d.semester?.id ?? (inbox?.ok ? inbox.data.semester?.id : undefined) ?? "";
   const next = nextAfter(settings.ok ? settings.data : null, inbox?.ok ? inbox.data.step : undefined);
   const groupFor = (id: string) => (inbox?.ok ? inbox.data.groups.find((g) => (byDept ? g.department?.id === id : g.faculty?.id === id)) : undefined);
   const canAct = (role === "DEAN" && byDept) || (role === "ODEL_DIRECTOR" && !byDept);

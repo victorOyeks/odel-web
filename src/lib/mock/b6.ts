@@ -96,7 +96,10 @@ interface Row {
   examSource: "EXAM" | "TYPED" | "NONE";
   examStatus: "SCORED" | "ABSENT" | "INCOMPLETE" | "AWAITING_THEORY" | "MARKING" | "NONE";
   decision: "ABSENT" | "INCOMPLETE" | null;
+  /** set by a change request */
   changed: boolean;
+  /** the row as it was at the last return (the API's `was`) */
+  was?: { ca: number | null; exam: number | null; decision: "ABSENT" | "INCOMPLETE" | null; total: number | null; grade: string | null; at: number } | null;
 }
 interface Ev {
   action: string;
@@ -409,9 +412,19 @@ function computeRow(r: Row) {
   return { missing, total, grade, point, flag };
 }
 
+/** Changed since the last return: coursework, exam, decision, total or grade differ from the snapshot. */
+function sinceReturn(r: Row) {
+  const w = r.was;
+  if (!w) return null;
+  const c = computeRow(r);
+  const same = w.ca === r.ca && w.exam === r.exam && w.decision === r.decision && w.total === (c.total ?? null) && w.grade === (c.grade ?? null);
+  return same ? null : w;
+}
+
 function rowView(b: B6, r: Row) {
   const s = stu(b, r.sid)!;
   const c = computeRow(r);
+  const w = sinceReturn(r);
   return {
     studentId: s.id,
     matricNumber: s.matric,
@@ -430,7 +443,8 @@ function rowView(b: B6, r: Row) {
     ...(r.decision ? { decision: r.decision } : {}),
     missing: c.missing,
     ...(c.flag ? { flag: c.flag } : {}),
-    changed: r.changed,
+    changed: r.changed || !!w,
+    ...(w ? { was: { ...(w.ca != null ? { ca: w.ca } : {}), ...(w.exam != null ? { exam: w.exam } : {}), ...(w.total != null ? { total: w.total } : {}), ...(w.grade ? { grade: w.grade } : {}), ...(w.decision ? { decision: w.decision } : {}), at: iso(w.at) } } : {}),
   };
 }
 
@@ -1062,7 +1076,6 @@ export async function b6Route(ctx: B1Ctx, opts: { demo: boolean }): Promise<Resp
       }
       if ("decision" in x) r.decision = x.decision ?? null;
       if (r.ca != null && r.exam != null) r.decision = null;
-      if (sh.status === "RETURNED") r.changed = true;
       sh.updatedAt = Date.now();
       const action = "decision" in x ? "RESULTS_DECISION" : "exam" in x ? "RESULTS_EXAM_TYPED" : "RESULTS_CA_TYPED";
       audit(b, w, action, sh.code, `${w.name} ${"decision" in x ? `marked ${name} ${x.decision ? x.decision.toLowerCase() : "undecided"}` : `typed ${"exam" in x ? "the exam" : "coursework"} for ${name}`} on ${sh.code}`, { studentId: r.sid, matric: stu(b, r.sid)!.matric, ...before }, { ca: r.ca, exam: r.exam, decision: r.decision });
@@ -1147,7 +1160,6 @@ export async function b6Route(ctx: B1Ctx, opts: { demo: boolean }): Promise<Resp
           const r = sh.rows.find((y) => y.sid === x.sid)!;
           r.ca = x.ca;
           if (r.ca != null && r.exam != null) r.decision = null;
-          if (sh.status === "RETURNED") r.changed = true;
           n++;
         }
       sh.caSource = "UPLOADED";
@@ -1242,10 +1254,13 @@ export async function b6Route(ctx: B1Ctx, opts: { demo: boolean }): Promise<Resp
         label: kind === "HOD" || kind === "FACULTY_BOARD" ? `Department of ${d.name}` : kind === "DIRECTOR" ? f.name : SEM_LABEL,
         department: { id: d.id, name: d.name },
         faculty: { id: f.id, name: f.name },
+        semesterId: SEM,
+        semesterLabel: SEM_LABEL,
         sheets: list.map((s) => {
           const st = stats(s.rows);
           const inc = s.rows.filter((r) => r.decision === "INCOMPLETE").length;
-          const flags = [...(st.passRate != null && st.passRate < 50 ? [`Pass rate ${st.passRate}%`] : []), ...(inc ? [`${inc} incomplete`] : [])];
+          const fixed = s.rows.filter((r) => sinceReturn(r)).length;
+          const flags = [...(st.passRate != null && st.passRate < 50 ? [`Pass rate ${st.passRate}%`] : []), ...(inc ? [`${inc} incomplete`] : []), ...(fixed ? [`Changed since the return: ${fixed} student${fixed === 1 ? "" : "s"}`] : [])];
           return { id: s.id, course: { id: `c-${s.code.replace(" ", "").toLowerCase()}`, code: s.code, title: s.title, units: s.units, level: s.level }, lecturer: s.lecturer, students: s.rows.length, ...(st.passRate != null ? { passRate: st.passRate } : {}), waitingSince: iso(s.updatedAt), waitingLabel: waiting(s.updatedAt), flags };
         }),
         coursesIn: inN,
@@ -1255,7 +1270,7 @@ export async function b6Route(ctx: B1Ctx, opts: { demo: boolean }): Promise<Resp
       };
     });
     const changes = b.changes.filter((c) => (kind === "HOD" && c.status === "WAITING_HOD") || (kind === "DIRECTOR" && c.status === "WAITING_DIRECTOR")).map((c) => changeView(b, c));
-    return json(200, { step: kind, stepLabel: STEP_LABEL[kind], groups: out, changes, counts: { sheets: mine.length, changes: changes.length } });
+    return json(200, { semester: { id: SEM, label: SEM_LABEL }, step: kind, stepLabel: STEP_LABEL[kind], groups: out, changes, counts: { sheets: mine.length, changes: changes.length } });
   }
   if (path === "/results/approvals/approve" && method === "POST") {
     const kind = stepOf(w.role);
@@ -1301,6 +1316,26 @@ export async function b6Route(ctx: B1Ctx, opts: { demo: boolean }): Promise<Resp
       decisions: b.senate.map((d) => ({ ...d, at: iso(d.at), ...(d.comment ? {} : { comment: undefined }) })),
       changesToNote: b.changes.filter((c) => c.status === "APPLIED" && !c.senateNoted).map((c) => changeView(b, c)),
     });
+  }
+  if (path === "/results/senate/waiting" && method === "GET") {
+    if (!["REGISTRY", "ODEL_ADMIN", "ODEL_DIRECTOR", "MANAGEMENT"].includes(w.role)) return err(403, "forbidden", "Senate's list is for the Registry, the ODeL office and management. Your sheets are in your approvals inbox.");
+    const idx = b.steps.indexOf("SENATE");
+    const wait = b.sheets.filter((s) => s.status === "SUBMITTED" && s.step === idx);
+    const count = (list: MSheet[]) => new Set(list.flatMap((s) => s.rows.map((r) => r.sid))).size;
+    const item = (s: MSheet) => {
+      const st = stats(s.rows);
+      return { id: s.id, course: { id: `c-${s.code.replace(" ", "").toLowerCase()}`, code: s.code, title: s.title, units: s.units, level: s.level }, lecturer: s.lecturer, students: s.rows.length, ...(st.passRate != null ? { passRate: st.passRate } : {}), waitingSince: iso(s.updatedAt), waitingLabel: waiting(s.updatedAt), flags: st.passRate != null && st.passRate < 50 ? [`Pass rate ${st.passRate}%`] : [] };
+    };
+    const faculties = b.faculties
+      .map((f) => {
+        const inF = wait.filter((s) => deptOf(b, s.dept).facultyId === f.id);
+        const depts = [...new Set(inF.map((s) => s.dept))].map((id) => deptOf(b, id)).sort((x, y) => x.name.localeCompare(y.name));
+        return { id: f.id, name: f.name, count: inF.length, students: count(inF), departments: depts.map((d) => { const l = inF.filter((s) => s.dept === d.id).sort((x, y) => x.code.localeCompare(y.code)); return { id: d.id, name: d.name, count: l.length, students: count(l), sheets: l.map(item) }; }) };
+      })
+      .filter((f) => f.count)
+      .sort((x, y) => x.name.localeCompare(y.name));
+    const n = count(wait);
+    return json(200, { semester: { id: SEM, label: SEM_LABEL }, sheets: wait.length, students: n, summary: wait.length ? `${wait.length} course sheet${wait.length === 1 ? "" : "s"} · ${n} student${n === 1 ? "" : "s"} · ${faculties.length} ${faculties.length === 1 ? "faculty" : "faculties"}` : "Nothing waiting for Senate", faculties });
   }
   if (path === "/results/senate/decisions" && method === "POST") {
     if (!["REGISTRY", "ODEL_ADMIN"].includes(w.role)) return err(403, "not_your_step", "Senate's decision is recorded by the Registry (or the ODeL admin).");
@@ -1557,6 +1592,20 @@ export async function b6Route(ctx: B1Ctx, opts: { demo: boolean }): Promise<Resp
     if (!["ODEL_DIRECTOR", "ODEL_ADMIN", "REGISTRY", "MANAGEMENT"].includes(w.role)) return forbidden();
     return json(200, { items: b.holds.map(holdView) });
   }
+  if (path === "/results/holds/students" && method === "GET") {
+    if (!["ODEL_DIRECTOR", "ODEL_ADMIN", "REGISTRY"].includes(w.role)) return readOnly();
+    const q = (url.searchParams.get("q") ?? "").trim();
+    if (q.length < 2) return invalid({ q: "Type at least 2 letters of the name or matric number." });
+    const size = Math.max(1, Math.min(20, Number(url.searchParams.get("size")) || 8));
+    const norm = (x: string) => x.replace(/\s+/g, "").toUpperCase();
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const items = b.students
+      .filter((x) => norm(x.matric).includes(norm(q)) || words.every((wd) => x.name.toLowerCase().includes(wd)))
+      .sort((x, y) => (norm(x.matric) === norm(q) ? 0 : 1) - (norm(y.matric) === norm(q) ? 0 : 1) || x.matric.localeCompare(y.matric))
+      .slice(0, size)
+      .map((x) => ({ id: x.id, matricNumber: x.matric, fullName: x.name, centre: x.centre, programme: "BSC-CSC-ODL", level: x.level, held: heldNow(b, x.id) }));
+    return json(200, { items });
+  }
   if (path === "/results/holds" && method === "POST") {
     if (!["ODEL_DIRECTOR", "ODEL_ADMIN", "REGISTRY"].includes(w.role)) return forbidden();
     const x = await body<{ studentId?: string; matricNumber?: string; semesterId?: string; reason?: string; note?: string }>(ctx.req);
@@ -1716,7 +1765,11 @@ function returnSheet(b: B6, s: MSheet, kind: Kind, by: string, comment: string) 
   s.step = null;
   s.returned = { by, kind, comment, at: Date.now() };
   s.updatedAt = Date.now();
-  for (const r of s.rows) r.changed = false;
+  // the API keeps every row as it is at the return; what she changes since shows old → new
+  for (const r of s.rows) {
+    const c = computeRow(r);
+    r.was = { ca: r.ca, exam: r.exam, decision: r.decision, total: c.total ?? null, grade: c.grade ?? null, at: Date.now() };
+  }
 }
 function rank(b: B6, s: MSheet) {
   return s.status === "DRAFT" || s.status === "RETURNED" ? -1 : s.status === "SUBMITTED" ? s.step ?? 0 : s.status === "APPROVED" ? 10 : 11;

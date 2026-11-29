@@ -106,9 +106,12 @@ it. It covers:
    needs fixing (at least 5 characters).* Write *Chidinma Okeke's special-slot exam has now been marked (51/70). Please replace the
    Absent before resubmitting.* → **Return CSC 201** → the sheet shows *Returned by the HOD*. Dr Bello gets an email and a bell item.
 3. Dr Bello: the sheet has a red banner with the comment and is editable again. Type the exam score **51** for that student (allowed:
-   the CBT has no score for her) → the row shows **Changed** and its new total and grade.
+   the CBT has no score for her) → the row shows **Changed since the return** and *was CA … · exam — · … F (absent) → … A* (old → new).
+   Reload the page: the marker stays (the server keeps it). Rows she did not touch have no marker.
 4. **Preview and resubmit** → *Your answer to Prof. Kehinde Adeyemi* (*Okeke's make-up exam is now in (51).*) → tick → **Resubmit** →
    *Resubmitted · with the HOD*. The timeline keeps the return, his comment and her answer.
+5. Prof. Adeyemi: **Results** → the CSC 201 row has the flag *Changed since the return: 1 student*; **Review** → the student's row shows
+   **Changed since the return** with the old and new values.
 
 ## 4. Approvals to Senate (RS-08b, RS-09, RS-12, RS-13, RS-17)
 
@@ -125,7 +128,8 @@ it. It covers:
 4. Dr Afolabi: **Results** → **Faculty of Science** → **Approve Faculty of Science** with the same confirm → *… waiting for Senate*.
    **Summary** shows a row per faculty; a faculty opens its departments.
 5. Mr Adewale (Registry): **Results** opens **Senate approvals**: sheets waiting per faculty, students, decisions recorded, changes to
-   note. **Record Senate approval** without a minute reference → *Enter Senate's minute reference, for example SEN/2027/04/12.*; a
+   note; the waiting sheets are listed under a heading per faculty and department (*Faculty of Science · Computer Science · n sheets ·
+   n students*), each course with its lecturer, students, pass rate and how long it has waited. **Record Senate approval** without a minute reference → *Enter Senate's minute reference, for example SEN/2027/04/12.*; a
    meeting date in the future → *The meeting date cannot be in the future.* Fill **SEN/2027/04/12** → *Senate approval recorded · n
    course sheets ready to publish*. Dr Afolabi gets an email and a bell item.
 
@@ -133,7 +137,8 @@ it. It covers:
 
 1. **Results → Publish and holds**: cards Course sheets approved, Released, Held (*n conduct cases · n at the university's request*),
    Students; the note *Held results are never for fees …*; what is still in approval; **Held results** with Release per row.
-2. **Hold a student's results…**: type a name or matric (the list narrows as you type), choose *Held at the university's request* or
+2. **Hold a student's results…**: type a name or matric (the list narrows as you type; Mr Adewale (Registry) and Mrs Adebayo can
+   search too; a student already held shows *Already held* and cannot be chosen), choose *Held at the university's request* or
    *Exam conduct case not yet decided*, write a note → **Hold results** → *Held · … is told her results are held and why*. There is no
    fee option (the API also refuses one with *Results are held only for a conduct case or at the university's request, never for fees.*).
 3. **At a set date and time** → tomorrow 8:00 am → **Schedule for …** → the confirm → **Schedule** → banner *Results will be published on

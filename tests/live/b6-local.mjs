@@ -366,7 +366,11 @@ async function main() {
   await fb.getByText(/special-slot exam has now been marked/).first().waitFor();
   await vis(fb, "Exam for Chidi Nwosu").fill("51");
   await vis(fb, "Exam for Chidi Nwosu").press("Enter");
-  await fb.getByText("Changed", { exact: true }).first().waitFor();
+  // the server marks the fix since the return (old → new), and keeps it after a reload
+  await fb.getByText("Changed since the return", { exact: true }).first().waitFor();
+  await fb.getByText(/^was CA .* \(absent\) → \d+ [A-F]$/).first().waitFor();
+  await fb.reload();
+  await fb.getByText("Changed since the return", { exact: true }).first().waitFor();
   await shot(fb, "RS-06b returned, fixed");
   await fb.getByRole("button", { name: "Preview and resubmit" }).click();
   await fb.getByLabel(/Your answer to/).fill("Chidi's make-up exam is now in (51).");
@@ -375,8 +379,12 @@ async function main() {
   await fb.getByText(/Resubmitted/).first().waitFor();
   await shot(fb, "RS-05b resubmitted with the timeline");
 
-  // 4. HOD approves the course, the dean the department, the director the faculty, the Registry records Senate
+  // 4. HOD sees what changed since her return and approves the course, the dean the department, the director the faculty, the Registry records Senate
+  await ka.goto(url("/staff/results"));
+  await ka.getByText("Changed since the return: 1 student").first().waitFor();
+  await shot(ka, "RS-06b HOD inbox flags the change since the return");
   await ka.goto(url(`/staff/results/sheets/${sheet["CSC 201"]}`));
+  await ka.getByText("Changed since the return", { exact: true }).first().waitFor();
   await ka.getByRole("button", { name: "Approve CSC 201" }).click();
   await ka.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
   await ka.getByText(/With the faculty board/).first().waitFor();
@@ -400,12 +408,23 @@ async function main() {
   const ga = await as(EM("gbenga.adewale"));
   await ga.goto(url("/staff/results"));
   await ga.getByRole("heading", { name: "Senate approvals" }).waitFor();
+  // RS-17a: the waiting sheets by faculty and department
+  await ga.getByRole("heading", { name: /^Faculty of Science · Computer Science/ }).waitFor();
+  await ga.getByText(/^Waiting for Senate · \d+ course sheets · \d+ students · 1 faculty$/).waitFor();
+  await shot(ga, "RS-17a waiting for Senate by faculty and department");
   await ga.getByLabel("Senate minute reference").fill("SEN/2027/04/12");
   await shot(ga, "RS-17 record Senate approval");
   await ga.getByRole("button", { name: "Record Senate approval" }).click();
   await ga.getByText(/Senate approval recorded/).waitFor();
 
-  // 5. RS-15 holds and publishing: scheduled, cancelled, then now
+  // 5. RS-15g the Registry finds a student to hold (no "cannot search"), then RS-15 holds and publishing: scheduled, cancelled, then now
+  await ga.goto(url("/staff/results/publish"));
+  await ga.getByRole("button", { name: "Hold a student's results…" }).click();
+  await ga.getByRole("textbox", { name: "Student", exact: true }).fill("Kemi");
+  await ga.getByRole("button", { name: /Kemi Ade/ }).waitFor();
+  if (await ga.getByText(/cannot search/).count()) throw new Error("the Registry still cannot search students");
+  await shot(ga, "RS-15g Registry finds the student to hold", false);
+  await ga.keyboard.press("Escape");
   await ra.goto(url("/staff/results/publish"));
   await ra.getByRole("button", { name: "Hold a student's results…" }).click();
   await ra.getByRole("textbox", { name: "Student", exact: true }).fill("Kemi");
