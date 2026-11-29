@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type Hls from "hls.js";
-import { api } from "@/lib/api/client";
+import { api, xsrfNow } from "@/lib/api/client";
 import { PROGRESS_DIRTY, clock } from "@/lib/b3";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/cn";
@@ -14,10 +14,6 @@ import { Icon } from "@/components/ui/icon";
 type Mode = "video" | "audio";
 const BEAT_MS = 20_000;
 
-function xsrf(): string | null {
-  const m = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
-  return m ? decodeURIComponent(m[1]) : null;
-}
 
 /**
  * L-06 / L-07 / L-08 player. Nothing loads until she presses play (the data cost is shown first); 360p by default, a
@@ -75,7 +71,7 @@ export function VideoPlayer({ itemId, title, playback, onDone }: { itemId: strin
         } catch {
           /* storage off: the page shows it on the next visit */
         }
-        const t = xsrf();
+        const t = xsrfNow();
         void fetch(`/api/v1/content/me/items/${itemId}/progress`, { method: "POST", keepalive: true, credentials: "same-origin", headers: { "content-type": "application/json", ...(t ? { "x-xsrf-token": t } : {}) }, body: JSON.stringify(body) }).catch(() => undefined);
         return;
       }

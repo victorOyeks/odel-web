@@ -10,6 +10,16 @@ function readCookie(name: string): string | null {
   return m ? decodeURIComponent(m[1]) : null;
 }
 
+let lastXsrf: string | null = null;
+
+/**
+ * The CSRF token for a request that cannot wait (a keepalive save while the page is leaving): the cookie, else the last
+ * token this page used.
+ */
+export function xsrfNow(): string | null {
+  return readCookie("XSRF-TOKEN") ?? lastXsrf;
+}
+
 async function ensureXsrf(): Promise<string | null> {
   let token = readCookie("XSRF-TOKEN");
   if (!token) {
@@ -17,6 +27,7 @@ async function ensureXsrf(): Promise<string | null> {
     await fetch("/api/v1/public/context", { credentials: "same-origin" }).catch(() => undefined);
     token = readCookie("XSRF-TOKEN");
   }
+  if (token) lastXsrf = token;
   return token;
 }
 
