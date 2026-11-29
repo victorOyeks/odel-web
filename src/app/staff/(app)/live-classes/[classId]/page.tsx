@@ -163,8 +163,8 @@ export default async function LiveClassPage({ params, searchParams }: PageProps<
             <Row title="Told about the class" sub={c.told?.label ?? (c.linkStatus === "FAILED" ? "Not yet: students are told once there is a link" : "Not told (you chose not to)")} badge={c.told ? <Badge tone="success">Sent</Badge> : <Badge>Not sent</Badge>} />
             {c.reminders ? (
               <>
-                <Row title="1 day before" sub={c.reminders.dayBefore === "SKIPPED" ? "Not needed: the class was scheduled or moved less than a day ahead" : c.reminders.dayBeforeAt ? lagosAt(c.reminders.dayBeforeAt) : "—"} badge={<ReminderBadge s={c.reminders.dayBefore} />} />
-                <Row title="30 minutes before" sub={c.reminders.soonAt ? lagosAt(c.reminders.soonAt) : "—"} badge={<ReminderBadge s={c.reminders.soon} />} />
+                <Row title="1 day before" sub={c.reminders.dayBefore === "SKIPPED" ? "Not needed: the class was scheduled or moved less than a day ahead" : lagosAt(c.reminders.dayBeforeAt ?? new Date(Date.parse(c.startsAt) - 86_400_000).toISOString())} badge={<ReminderBadge s={c.reminders.dayBefore} />} />
+                <Row title="30 minutes before" sub={lagosAt(c.reminders.soonAt ?? new Date(Date.parse(c.startsAt) - 30 * 60_000).toISOString())} badge={<ReminderBadge s={c.reminders.soon} />} />
                 <p className="text-body-sm text-ink-2">{c.reminders.label}</p>
               </>
             ) : null}
