@@ -549,10 +549,13 @@ export async function b4Route(ctx: B1Ctx, opts: { demo: boolean }): Promise<Resp
 
   if (path === "/live/classes/preview" && method === "POST") {
     const x = await body<ScheduleIn>(ctx.req);
+    // Half filled: 200 with the problems and no dates (the real API does the same; only Schedule shows them).
+    const problems = check(x);
+    if (Object.keys(problems).length) return json(200, { dates: [], count: 0, untilLabel: null, buttonLabel: null, clashes: [], suggestion: null, problems });
     const dates = datesOf(x);
     const clashes = x.courseId && x.startTime ? clashesOf(x.courseId, dates, x.startTime, x.durationMinutes ?? 60) : [];
     const last = dates[dates.length - 1];
-    return json(200, { dates, count: dates.length, untilLabel: x.repeatWeekly && last ? `${day(lagosAt(last, "12:00"))} · ${dates.length} classes` : null, buttonLabel: dates.length > 1 ? `Schedule ${dates.length} classes` : "Schedule class", clashes, suggestion: clashes.length ? suggest(x.courseId!, dates, x.startTime!, x.durationMinutes ?? 60) : null });
+    return json(200, { dates, count: dates.length, untilLabel: x.repeatWeekly && last ? `${day(lagosAt(last, "12:00"))} · ${dates.length} classes` : null, buttonLabel: dates.length > 1 ? `Schedule ${dates.length} classes` : "Schedule class", clashes, suggestion: clashes.length ? suggest(x.courseId!, dates, x.startTime!, x.durationMinutes ?? 60) : null, problems: {} });
   }
   if (path === "/live/classes" && method === "POST") {
     const x = await body<ScheduleIn>(ctx.req);

@@ -70,9 +70,11 @@ export interface SchedulePreview {
   dates: string[];
   count: number;
   untilLabel: string | null;
-  buttonLabel: string;
+  buttonLabel: string | null;
   clashes: Clash[];
   suggestion: Suggestion | null;
+  /** Field → message while the sheet is half filled (no dates, no clashes then). Not shown: only Schedule shows the errors. */
+  problems?: Record<string, string>;
 }
 
 export type ClassState = "UPCOMING" | "STARTING_SOON" | "LIVE" | "ENDED" | "CANCELLED";

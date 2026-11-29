@@ -444,6 +444,7 @@ const CLIP = `${MEDIA}/CSC 201 office hour recording.mp4`;
 const CLIP_TITLE = "CSC 201 office hour recording";
 
 const KEEP = "Weekly Q&A"; // the one real-looking weekly class left in the owner's calendar
+let keepMadeAt = 0; // when this run scheduled the Weekly Q&A (0: it was there from an earlier run)
 const KEEP_NOTE = "Bring one question from this week's videos or exercises. We go through the hardest exercise together, then open questions.";
 const JOIN_T = "Test – Join window check";
 const ZOOM_T = "Test – Zoom office hour";
@@ -602,6 +603,7 @@ await group("A", "Dr Funmi Bello: Live classes and her Google card; the weekly C
       await dlg.getByRole("button", { name: `Schedule ${weeks} classes` }).waitFor({ timeout: 10_000 });
     });
     await step(p, `Schedule ${weeks} classes → the class page opens: "${weeks} classes scheduled · n students told"`, async () => {
+      keepMadeAt = Date.now() - 60_000;
       const r = await submitSchedule(sheet(), `Schedule ${weeks} classes`); keepId = r.id; console.log(`      ${r.banner}`);
       if (!new RegExp(`^${weeks} classes scheduled · \\d+ students told$`).test(r.banner)) throw new Error(`the banner says "${r.banner}"`);
       await p.getByText(r.banner).first().waitFor();
@@ -716,11 +718,18 @@ await group("B", "Adeola before class: this week (C-01), all classes (C-01b), Ho
     const item = await bellHas(/New live class · CSC 201.*Weekly Q&A/); await shot(s, "Bell - new live class");
     await item.click(); await s.waitForURL(/\/live-classes\/[0-9a-f-]{36}/); await s.getByRole("heading", { name: KEEP }).waitFor();
   });
-  await step(s, "The dev email log: \"New live class: CSC 201 · Weekly Q&A, Thu …\" with the dates and how to join", async () => {
-    const m = await waitEmail(STU.email, t0, (e) => /^New live class: CSC 201 · Weekly Q&A/.test(e.subject ?? ""));
+  // The email goes once, when the series is scheduled: look for it since this run made it, else anywhere in the log (an earlier run made it).
+  await step(s, `The dev email log: "New live class: CSC 201 · Weekly Q&A, Thu …" with the dates and how to join${keepMadeAt ? "" : " (sent when an earlier run scheduled it)"}`, async () => {
+    const m = await waitEmail(STU.email, keepMadeAt || 0, (e) => /^New live class: CSC 201 · Weekly Q&A/.test(e.subject ?? ""), { timeout: keepMadeAt ? 60_000 : 5_000 })
+      .catch(async (e) => {
+        if (keepMadeAt) throw e;
+        // The log keeps an address's newest 20 emails only: then check this run's own "New live class" email the same way.
+        console.log("      the Weekly Q&A email has left the log (newest 20 only); checking this run's newest \"New live class\" email instead");
+        return waitEmail(STU.email, t0, (x) => /^New live class: CSC 201 · /.test(x.subject ?? ""), { timeout: 5_000 });
+      });
     console.log(`      email: ${m.status} · ${m.subject}\n      ${m.body.replace(/\s+/g, " ").slice(0, 400)}`);
     if (m.status === "FAILED") throw new Error("the email failed");
-    if (!/Weekly until/.test(m.body) || !/24\/0153/.test(m.body) || !/\/live-classes\/[0-9a-f-]{36}/.test(m.body)) throw new Error("the email misses the series, the join name or the link");
+    if ((/Weekly Q&A/.test(m.subject) && !/Weekly until/.test(m.body)) || !/24\/0153/.test(m.body) || !/\/live-classes\/[0-9a-f-]{36}/.test(m.body)) throw new Error("the email misses the series, the join name or the link");
   });
 });
 
@@ -741,7 +750,8 @@ await group("O", "Mrs Ngozi Adebayo (ODeL admin) schedules a CSC 201 test series
     await dlg.getByText("Uses Dr Funmi Bello's connected Google account.").waitFor(); await dialogOk(p, "Admin schedule sheet - Meet by default");
     await dlg.getByRole("button", { name: "Cancel", exact: true }).click();
   });
-  if (!(await titled(SERIES_T)).some((c) => c.state !== "ENDED")) {
+  // The last run's clean-up cancelled its series: only a series still on counts.
+  if (!(await titled(SERIES_T)).some((c) => c.status === "SCHEDULED" && c.state !== "ENDED")) {
     await step(p, `Ngozi schedules "${SERIES_T}" for CSC 201: Tuesday ${seriesDay} 4:00 pm, 30 min, weekly for 2 weeks; Google Meet "Uses Dr Funmi Bello's connected Google account."`, async () => {
       const dlg = await openSchedule();
       await fillSchedule(dlg, { course: /^CSC 201 /, title: SERIES_T, date: seriesDay, start: "16:00", length: 30, until: addDays(seriesDay, 7), note: TEST_NOTE });
@@ -777,13 +787,14 @@ await group("O", "Mrs Ngozi Adebayo (ODeL admin) schedules a CSC 201 test series
 await group("X", "Dr Bello moves the test class to another day (Adeola is told at once, C-01 and E-18 follow), edits the note, cancels the next with a message (E-17) and puts it back on (LC-03d)", async () => {
   const t0 = Date.now();
   await asStaff(BELLO);
-  let ser = (await titled(SERIES_T)).filter((c) => c.state !== "ENDED");
+  const onNow = async () => { const on = (await titled(SERIES_T)).filter((c) => c.status === "SCHEDULED" && c.state !== "ENDED"); return on.length ? (await titled(SERIES_T)).filter((c) => c.seriesId === on[on.length - 1].seriesId && c.state !== "ENDED") : []; };
+  let ser = await onNow();
   if (ser.length < 2) {
     await step(p, `No test series yet: Dr Bello schedules "${SERIES_T}" (Tuesday ${seriesDay} 4:00 pm, 2 weeks)`, async () => {
       const dlg = await openSchedule(); await fillSchedule(dlg, { title: SERIES_T, date: seriesDay, start: "16:00", length: 30, until: addDays(seriesDay, 7), note: TEST_NOTE });
       await submitSchedule(dlg, "Schedule 2 classes");
     });
-    ser = (await titled(SERIES_T)).filter((c) => c.state !== "ENDED");
+    ser = await onNow();
   }
   const [c1, c2] = ser;
   const toFri = new Date(`${c1.date}T12:00:00Z`).getUTCDay() !== 5;
@@ -1073,8 +1084,11 @@ await group("Z", "The pasted-link Zoom class after it ends: the Zoom participant
     const t = (await card.innerText()).replace(/\s+/g, " "); console.log(`      C-05: ${t}`); if (!/Week 5/.test(t) || !/at 360p/.test(t)) throw new Error("the card misses the week or the size");
     await card.click(); await s.waitForURL(/\/courses\/[0-9a-f-]{36}\/items\/[0-9a-f-]{36}/);
     await s.getByRole("group", { name: "Video or audio" }).waitFor({ timeout: 30_000 });
-    const play = s.getByRole("button", { name: /^Play/ }).first(); if (await play.count()) await play.click();
-    const end = Date.now() + 60_000; let st; for (;;) { st = await s.evaluate(() => { const m = document.querySelector("main video, main audio"); return m ? { t: m.currentTime, paused: m.paused } : null; }); if (st && st.t > 2) break; if (Date.now() > end) throw new Error(`the recording did not play (${JSON.stringify(st)})`); await s.waitForTimeout(700); }
+    // "Play at 360p" the first time; "Resume at 0:0x" or "Watch again" when she played the clip in an earlier run.
+    const play = s.getByRole("button", { name: /^(Play at|Resume at|Watch again)/ }).first(); await play.waitFor({ timeout: 15_000 });
+    const from = Number((await play.innerText()).match(/Resume at (\d+):(\d\d)/)?.slice(1).reduce((a, b) => a * 60 + Number(b), 0) ?? 0);
+    await play.click();
+    const end = Date.now() + 60_000; let st; for (;;) { st = await s.evaluate(() => { const m = document.querySelector("main video, main audio"); return m ? { t: m.currentTime, paused: m.paused } : null; }); if (st && st.t > Math.min(from + 2, 18)) break; if (Date.now() > end) throw new Error(`the recording did not play (${JSON.stringify(st)})`); await s.waitForTimeout(700); }
     console.log(`      playing at ${st.t.toFixed(1)} s`); await shot(s, "The recording playing in the course player");
     const pause = s.getByRole("button", { name: /^Pause/ }).first(); if (await pause.count()) await pause.click();
   });
