@@ -99,7 +99,7 @@ export default async function BroadsheetPage({ searchParams }: PageProps<"/staff
         <section className="flex flex-col gap-3 rounded-lg border-2 border-brand bg-surface p-4 sm:flex-row sm:items-center">
           <p className="flex-1 text-body text-ink">{`${group.sheets.length} course sheet${group.sheets.length === 1 ? " is" : "s are"} waiting for you here · ${group.summary}`}</p>
           <ReturnSheets sheets={group.sheets.map((s) => ({ id: s.id, code: s.course.code, lecturer: s.lecturer }))} buttonLabel="Return…" />
-          <BulkApprove semesterId={sheets.ok ? sheets.data.semester?.id ?? "" : ""} departmentId={departmentId} label={d.department?.name ?? "the department"} count={group.sheets.length} students={group.students} next={nextAfter(settings.ok ? settings.data : null, inbox?.ok ? inbox.data.step : undefined)} />
+          <BulkApprove semesterId={d.semester?.id ?? (inbox?.ok ? inbox.data.semester?.id : undefined) ?? ""} departmentId={departmentId} label={d.department?.name ?? "the department"} count={group.sheets.length} students={group.students} next={nextAfter(settings.ok ? settings.data : null, inbox?.ok ? inbox.data.step : undefined)} />
         </section>
       ) : null}
       <div className="flex flex-wrap gap-2">

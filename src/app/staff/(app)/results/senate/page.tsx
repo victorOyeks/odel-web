@@ -4,7 +4,7 @@ import { apiGet } from "@/lib/api/server";
 import { expectSession } from "@/lib/guard";
 import { formatDate, formatShort } from "@/lib/format";
 import { plusDays } from "@/lib/b5";
-import type { Inbox, SenateView, SheetList } from "@/lib/types-b6";
+import type { SenateView, SenateWaiting } from "@/lib/types-b6";
 import { activeRole } from "@/components/staff-b2/reg-tabs";
 import { PageHeader } from "@/components/shell/page-header";
 import { EmptyCard, LoadFailed } from "@/components/staff/load-state";
@@ -20,21 +20,25 @@ export const metadata: Metadata = { title: "Senate" };
 export default async function SenatePage({ searchParams }: PageProps<"/staff/results/senate">) {
   const sp = await searchParams;
   const role = await activeRole();
-  const [r, inbox, list] = await Promise.all([apiGet<SenateView>("/results/senate").then(expectSession), role === "REGISTRY" || role === "ODEL_ADMIN" ? apiGet<Inbox>("/results/approvals") : null, apiGet<SheetList>("/results/sheets")]);
+  const [r, waiting] = await Promise.all([apiGet<SenateView>("/results/senate").then(expectSession), apiGet<SenateWaiting>("/results/senate/waiting")]);
   if (!r.ok) return <LoadFailed result={r} what="Senate's list" />;
+  if (!waiting.ok) return <LoadFailed result={waiting} what="the sheets waiting for Senate" />;
   const d = r.data;
-  const sheets = inbox?.ok ? inbox.data.groups.flatMap((g) => g.sheets) : [];
+  const w = waiting.data;
+  // RS-17a: the sheets waiting, by faculty and department (GET /results/senate/waiting).
+  const groups = w.faculties.flatMap((f) => f.departments.map((dep) => ({ key: `${f.id ?? f.name}:${dep.id ?? dep.name}`, faculty: f.name, ...dep })));
+  const sheets = groups.flatMap((g) => g.sheets);
   const recorder = role === "REGISTRY" || role === "ODEL_ADMIN";
   const today = plusDays(0);
   return (
     <>
-      <PageHeader title="Senate approvals" subtitle={`${list.ok ? list.data.semester?.label ?? "" : ""} · Senate's decision is recorded here with the minute reference. Approved sheets go to the ODeL director to publish; "not approved" returns them to their lecturers.`} />
+      <PageHeader title="Senate approvals" subtitle={`${w.semester?.label ?? ""} · Senate's decision is recorded here with the minute reference. Approved sheets go to the ODeL director to publish; "not approved" returns them to their lecturers.`} />
       <ResultsTabs active="senate" />
       <Flash sp={sp} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          ["Course sheets waiting", String(d.waiting.sheets), d.waiting.faculties.map((f) => `${f.name} ${f.sheets}`).join(" · ") || "none waiting"],
-          ["Students", d.waiting.students.toLocaleString("en-NG"), "on the waiting sheets"],
+          ["Course sheets waiting", String(w.sheets), w.faculties.map((f) => `${f.name} ${f.count}`).join(" · ") || "none waiting"],
+          ["Students", w.students.toLocaleString("en-NG"), "on the waiting sheets"],
           ["Decisions recorded", String(d.decisions.length), d.decisions[0] ? `last ${formatShort(d.decisions[0].at)}` : "none yet"],
           ["Changes to note", String(d.changesToNote.length), d.changesToNote.length ? "made after publishing" : "nothing to note"],
         ].map(([k, v, sub]) => (
@@ -45,11 +49,18 @@ export default async function SenatePage({ searchParams }: PageProps<"/staff/res
           </div>
         ))}
       </div>
-      {d.waiting.sheets ? (
+      {w.sheets ? (
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] xl:items-start">
-          <DataTable
-            caption="Waiting for Senate"
-            rows={sheets}
+          <div className="flex flex-col gap-4">
+            <p className="text-body text-ink-2">{`Waiting for Senate · ${w.summary}`}</p>
+            {groups.map((g) => (
+              <section key={g.key} aria-label={`${g.faculty} · ${g.name}`} className="flex flex-col gap-2">
+                <h2 className="text-h4 text-ink">
+                  {`${g.faculty} · ${g.name}`} <span className="text-body text-ink-2">{`· ${g.count} sheet${g.count === 1 ? "" : "s"} · ${g.students.toLocaleString("en-NG")} student${g.students === 1 ? "" : "s"}`}</span>
+                </h2>
+                <DataTable
+            caption={`Waiting for Senate · ${g.name}`}
+            rows={g.sheets}
             rowKey={(s) => s.id}
             columns={[
               {
@@ -63,12 +74,16 @@ export default async function SenatePage({ searchParams }: PageProps<"/staff/res
               { header: "Lecturer", cell: (s) => s.lecturer ?? "—" },
               { header: "Students", cell: (s) => String(s.students), numeric: true },
               { header: "Pass rate", cell: (s) => (s.passRate != null ? `${s.passRate}%` : "—"), numeric: true },
+              { header: "Waiting", cell: (s) => s.waitingLabel ?? "—" },
             ]}
-          />
+                />
+              </section>
+            ))}
+          </div>
           {recorder ? (
             <section aria-labelledby="dec-h" className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4 sm:p-5">
               <h2 id="dec-h" className="text-h4 text-ink">Record Senate&apos;s decision</h2>
-              <SenateDecision semesterId={list.ok ? list.data.semester?.id ?? "" : ""} sheets={sheets.map((s) => ({ id: s.id, code: s.course.code, title: s.course.title, lecturer: s.lecturer }))} today={today} />
+              <SenateDecision semesterId={w.semester?.id ?? ""} sheets={sheets.map((s) => ({ id: s.id, code: s.course.code, title: s.course.title, lecturer: s.lecturer }))} today={today} />
             </section>
           ) : null}
         </div>

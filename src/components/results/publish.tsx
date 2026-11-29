@@ -6,7 +6,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api/client";
 import { useAction } from "@/lib/use-action";
-import type { Hold, Publication, PublishView } from "@/lib/types-b6";
+import type { Hold, Publication, PublishView, StudentHit } from "@/lib/types-b6";
+import { Badge } from "@/components/ui/badge";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Checkbox, TextArea } from "@/components/ui/fields";
@@ -169,36 +170,30 @@ export function ReleaseHold({ h }: { h: Hold }) {
   );
 }
 
-interface Found {
-  id: string;
-  matricNumber: string;
-  fullName: string;
-  centre?: { name: string };
-}
-
 /** RS-15g / RS-15h: find the student (live search), choose why, add a note. */
 export function HoldStudent({ semesterId }: { semesterId: string }) {
   const router = useRouter();
   const act = useAction();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
-  const [found, setFound] = useState<Found[]>([]);
+  const [found, setFound] = useState<StudentHit[]>([]);
   const [searchMsg, setSearchMsg] = useState<string | null>(null);
-  const [who, setWho] = useState<Found | null>(null);
+  const [who, setWho] = useState<StudentHit | null>(null);
   const [reason, setReason] = useState<"UNIVERSITY" | "CONDUCT">("UNIVERSITY");
   const [note, setNote] = useState("");
   const [done, setDone] = useState<string | null>(null);
   useEffect(() => {
     if (q.trim().length < 2 || who) return;
     const t = setTimeout(async () => {
-      const r = await api<{ items: Found[] }>("GET", `/students?q=${encodeURIComponent(q.trim())}&size=8`);
+      // The people who place holds search here (results-service, read only); they need no access to Students.
+      const r = await api<{ items: StudentHit[] }>("GET", `/results/holds/students?${new URLSearchParams({ q: q.trim(), size: "8", ...(semesterId ? { semesterId } : {}) })}`);
       if (r.ok) {
         setFound(r.data.items);
         setSearchMsg(r.data.items.length ? null : "No student matches. Check the name or matric number.");
-      } else setSearchMsg(r.status === 403 ? "Your role cannot search students. Ask the ODeL office to place the hold." : r.error.message ?? "We could not search. Try again.");
+      } else setSearchMsg(r.error.message ?? "We could not search. Try again.");
     }, 300);
     return () => clearTimeout(t);
-  }, [q, who]);
+  }, [q, who, semesterId]);
   return (
     <>
       <Button size="sm" variant="secondary" leadingIcon="lock" onClick={() => { act.reset(); setOpen(true); }}>
@@ -255,8 +250,12 @@ export function HoldStudent({ semesterId }: { semesterId: string }) {
               <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
                 {found.map((f) => (
                   <li key={f.id}>
-                    <button type="button" className="flex min-h-12 w-full items-center gap-2 px-3 text-left hover:bg-subtle" onClick={() => setWho(f)}>
-                      <span className="flex-1 text-body text-ink">{f.fullName}</span>
+                    <button type="button" disabled={f.held} className="flex min-h-12 w-full items-center gap-2 px-3 text-left hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-60" onClick={() => setWho(f)}>
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="text-body text-ink">{f.fullName}</span>
+                        {f.centre ? <span className="text-body-sm text-ink-2">{f.centre}</span> : null}
+                      </span>
+                      {f.held ? <Badge tone="neutral">Already held</Badge> : null}
                       <span className="font-mono text-body-sm text-ink-2">{f.matricNumber}</span>
                     </button>
                   </li>

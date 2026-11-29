@@ -184,7 +184,14 @@ test("the whole journey: sheet → return → resubmit → four approvals → pu
   await shot(page, "09-returned");
   await page.getByLabel("Exam for Chidinma Okeke").filter({ visible: true }).fill("51");
   await page.getByLabel("Exam for Chidinma Okeke").filter({ visible: true }).press("Enter");
-  await expect(page.getByText("Changed").first()).toBeVisible();
+  // RS-06b: the server marks the fix (changed since the return, old → new); it survives a reload
+  await expect(page.getByText("Changed since the return").first()).toBeVisible();
+  await expect(page.getByText(/^was CA 26 · exam — · 26 F \(absent\) → 77 A$/).first()).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Changed since the return").first()).toBeVisible();
+  const fixedRow = (await call(page, "GET", "/results/sheets/sh-csc201")).body.rows.find((r: { fullName: string }) => r.fullName === "Chidinma Okeke");
+  expect(fixedRow.changed).toBe(true);
+  expect(fixedRow.was.decision).toBe("ABSENT");
   await page.getByRole("button", { name: "Preview and resubmit" }).click();
   await page.getByLabel(/Your answer to/).fill("Okeke's make-up exam is now in (51).");
   await page.getByLabel(/The scores are final/).check();
@@ -193,9 +200,15 @@ test("the whole journey: sheet → return → resubmit → four approvals → pu
   await expect(page.getByText("Answer: Okeke's make-up exam is now in (51).").first()).toBeVisible();
   await shot(page, "10-resubmitted");
 
-  // ---- RS-08b the HOD approves the course
+  // ---- RS-08b the HOD sees what changed since her return (inbox flag, the sheet) and approves the course
   await staff(page, /Prof\. Kehinde Adeyemi, HOD/);
+  await page.goto(wesley("/staff/results"));
+  await expect(page.getByText("Changed since the return: 1 student").first()).toBeVisible();
+  const inbox = (await call(page, "GET", "/results/approvals")).body;
+  expect(inbox.semester).toEqual({ id: "sem-2627-1", label: inbox.groups[0].semesterLabel });
+  expect(inbox.groups[0].semesterId).toBe("sem-2627-1");
   await page.goto(wesley("/staff/results/sheets/sh-csc201"));
+  await expect(page.getByText("Changed since the return").first()).toBeVisible();
   await page.getByRole("button", { name: "Approve CSC 201" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
   await expect(page.getByText(/With the faculty board · the sheet is locked/).first()).toBeVisible();
@@ -226,6 +239,11 @@ test("the whole journey: sheet → return → resubmit → four approvals → pu
   await staff(page, /Mr Gbenga Adewale, Registry/);
   await page.goto(wesley("/staff/results"));
   await expect(page.getByRole("heading", { name: "Senate approvals", level: 1 })).toBeVisible();
+  // RS-17a: the waiting sheets by faculty and department (GET /results/senate/waiting)
+  await expect(page.getByRole("heading", { name: /^Faculty of Science · Computer Science/ })).toBeVisible();
+  const waiting = (await call(page, "GET", "/results/senate/waiting")).body;
+  expect(waiting.sheets).toBe(10);
+  expect(waiting.faculties[0].departments[0].name).toBe("Computer Science");
   await page.getByRole("button", { name: "Record Senate approval" }).click();
   await expect(page.getByText("Enter Senate's minute reference, for example SEN/2027/04/12.").first()).toBeVisible();
   await page.getByLabel("Senate minute reference").fill("SEN/2027/04/12");
@@ -445,6 +463,17 @@ test("edge cases: returns by the dean, the director and Senate; holds; probation
   await shot(page, "32-hold-student", false);
   await page.getByRole("button", { name: "Hold results" }).click();
   await expect(page.getByText(/Held · Adeola Okafor is told/).first()).toBeVisible();
+  // RS-15g: the Registry finds the student too (results-service lookup, read only; no access to Students needed)
+  await staff(page, /Mr Gbenga Adewale, Registry/);
+  await page.goto(wesley("/staff/results/publish"));
+  await page.getByRole("button", { name: "Hold a student's results…" }).click();
+  await page.getByRole("textbox", { name: "Student", exact: true }).fill("Adeola");
+  await expect(page.getByRole("button", { name: /Adeola Okafor/ })).toBeDisabled();
+  await expect(page.getByText("Already held").first()).toBeVisible();
+  await expect(page.getByText(/cannot search/)).toHaveCount(0);
+  await shot(page, "32b-registry-finds-student", false);
+  expect((await call(page, "GET", "/results/holds/students?q=a")).body.fields.q).toBe("Type at least 2 letters of the name or matric number.");
+  expect((await call(page, "GET", "/results/holds/students?q=okafor")).body.items[0]).toMatchObject({ fullName: "Adeola Okafor", held: true });
   // G-01b held by the university
   await student(page);
   await page.goto(wesley("/results"));
