@@ -349,7 +349,7 @@ export function FilterSelect({ label, name, defaultValue, children }: { label: s
             </span>
           ))}
         </span>
-        <Icon name="expand_more" className={cn("pointer-events-none absolute right-2.5 text-icon-2 transition-transform", open && "rotate-180")} />
+        <Icon name="expand_more" className="pointer-events-none absolute right-2.5 text-icon-2" />
       </button>
       <select ref={select} name={name} defaultValue={initial} hidden aria-hidden="true" tabIndex={-1}>
         {children}
