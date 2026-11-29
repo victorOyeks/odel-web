@@ -437,7 +437,7 @@ export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hall
           </span>
         </span>
       ) : null}
-      <ConnectionPill online={online} pending={pending} />
+      <ConnectionPill online={online} pending={a && phase !== "signin" ? pending : null} />
       <FullScreenButton />
     </header>
   );
@@ -535,7 +535,14 @@ function Shell({ header, children }: { header: React.ReactNode; children: React.
   );
 }
 
-function ConnectionPill({ online, pending }: { online: boolean; pending: number }) {
+function ConnectionPill({ online, pending }: { online: boolean; pending: number | null }) {
+  if (pending === null)
+    return (
+      <span role="status" className={cn("flex h-9 items-center gap-1.5 rounded-full px-3 text-label-sm", online ? "bg-success-subtle text-success-ink" : "bg-inverse text-white")}>
+        <Icon name={online ? "wifi" : "wifi_off"} size={20} />
+        {online ? "Online" : "Offline"}
+      </span>
+    );
   return (
     <span
       role="status"
@@ -605,6 +612,12 @@ function SignIn({ room, roomError, online, resume, problem, onSignIn, hallKey }:
                 {room.centre} · {room.room}
               </p>
               {room.message ? <p className="text-body text-ink-2">{room.message}</p> : null}
+            </>
+          ) : !room && resume ? (
+            <>
+              <h1 className="text-display text-ink">{resume.exam.course}</h1>
+              <p className="text-h4 text-ink-2">{resume.exam.label}</p>
+              <p className="text-body-lg text-ink-2">{`Seat ${resume.candidate.seat}`}</p>
             </>
           ) : roomError ? (
             <>
@@ -733,7 +746,7 @@ function ExamBody(p: {
     else if (k === "ARROWLEFT" || k === "P") p.onGo(i - 1);
     else if (k === "F") p.onFlag(q.questionId);
     else if (q.type !== "THEORY" && k.length === 1 && k >= "A" && k <= "F") {
-      const o = q.options.find((x) => x.label === k);
+      const o = (q.options ?? []).find((x) => x.label === k);
       if (o) pick(o.id);
     } else return;
     e.preventDefault();
@@ -828,7 +841,7 @@ function ExamBody(p: {
             ) : (
               <fieldset className="mt-5 flex max-w-[880px] flex-col gap-2.5">
                 <legend className="sr-only">Options for question {q.number}</legend>
-                {q.options.map((o) => {
+                {(q.options ?? []).map((o) => {
                   const on = picked.indexOf(o.id) >= 0;
                   return (
                     <label key={o.id} className={cn("flex min-h-14 cursor-pointer items-center gap-4 rounded-lg border px-4 py-3 text-body-lg", on ? "border-2 border-brand bg-brand-subtle" : "border-line bg-surface hover:bg-subtle")}>

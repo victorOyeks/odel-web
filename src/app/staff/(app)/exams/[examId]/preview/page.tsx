@@ -49,9 +49,9 @@ export default async function PreviewPage({ params, searchParams }: PageProps<"/
                     <p className="text-body-sm text-ink-3">
                       {[q.topic, q.difficulty?.toLowerCase(), `${q.marks} mark${q.marks === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}
                     </p>
-                    {q.options.length ? (
+                    {q.options?.length ? (
                       <ul className="grid gap-1 sm:grid-cols-2">
-                        {q.options.map((o) => (
+                        {(q.options ?? []).map((o) => (
                           <li key={o.id} className={`rounded px-2 py-1 text-body-sm ${o.correct ? "bg-success-subtle text-success-ink" : "text-ink-2"}`}>
                             {o.label}. {o.text}
                             {o.bankLabel && o.bankLabel !== o.label ? <span className="text-ink-3"> ({o.bankLabel} in the bank)</span> : null}

@@ -117,7 +117,7 @@ export function Console({ initial }: { initial: ConsoleView }) {
             ) : null}
           </div>
         ) : (
-          <span className="text-body-sm text-ink-2">You are watching this room. Its invigilators and coordinator run it.</span>
+          <span className="text-body-sm text-ink-2">{v.status === "ENDED" ? "This room has ended. The session report is below." : "You are watching this room. Its invigilators and coordinator run it."}</span>
         )}
       </section>
       {msg ? <Banner tone="success" title={msg} /> : null}

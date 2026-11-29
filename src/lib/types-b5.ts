@@ -573,7 +573,7 @@ export interface MyTimetable {
 export interface MySlip {
   student: { fullName: string; matricNumber: string } | string;
   semesterLabel: string;
-  rows: { course: string; label: string; centre: string | null; room: string | null; seat: string | null; slipCode: string | null }[];
+  rows: { course: { code: string; title: string } | string; mode?: string; label: string; centre: string | null; room: string | null; seat: string | null; slipCode: string | null }[];
   notes: string[];
 }
 

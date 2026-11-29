@@ -46,7 +46,7 @@ export default async function StudentExams() {
     );
   const d = r.data;
   const next = d.items.find((i) => i.next);
-  const codes = slip.ok ? new Map(slip.data.rows.map((x) => [x.course.split(" · ")[0], x.slipCode])) : new Map<string, string | null>();
+  const codes = slip.ok ? new Map(slip.data.rows.map((x) => [typeof x.course === "string" ? x.course.split(" · ")[0] : x.course.code, x.slipCode])) : new Map<string, string | null>();
   return frame(
     <>
       {d.notice ? (
@@ -79,9 +79,12 @@ export default async function StudentExams() {
                     {x.room ? ` · ${x.room}` : ""} · {x.seatLabel}
                   </p>
                   {code ? (
-                    <p className="flex items-center gap-2 text-body text-ink">
-                      <Icon name="key" size={20} className="text-icon-2" /> Slip code <span className="font-mono text-label-lg tracking-wider">{code}</span> · sign in at your seat with your matric number and this code
-                    </p>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-subtle px-3 py-2">
+                      <Icon name="key" size={20} className="text-icon-2" />
+                      <span className="text-body text-ink-2">Slip code</span>
+                      <span className="font-mono text-h4 tracking-wider whitespace-nowrap text-ink">{code}</span>
+                      <span className="basis-full text-body-sm text-ink-2">Sign in at your seat with your matric number and this code. Keep it private.</span>
+                    </div>
                   ) : null}
                   {x.state === "SUBMITTED" ? <p className="text-body-sm text-ink-2">{`${x.submittedLabel ?? "Submitted"} · receipt ${x.receiptCode ?? ""}`}</p> : null}
                   {x.state === "ABSENT" ? <p className="text-body-sm text-danger">{x.makeup ? `You missed it · make-up ${x.makeup.label}` : "You missed this exam. The exams unit may book you into a make-up; we will email you."}</p> : null}

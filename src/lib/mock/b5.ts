@@ -2015,11 +2015,11 @@ async function me(ctx: B1Ctx, b: B5): Promise<Response | null> {
         const e = examOfSlot(b, r.s);
         const confirmed = r.s.confirmed.has(r.c.centreId);
         const st = b.sittings.find((x) => x.id === r.c.sittingId);
-        return { course: `${courseRef(ctx.uni, e.courseId).code} · ${courseRef(ctx.uni, e.courseId).title}`, label: when(r.s.startsAt, endsAtOf(b, r.s)), centre: centreRef(ctx.uni, r.c.centreId).name, room: confirmed && st ? (ctx.uni.rooms.find((x) => x.id === st.roomId)?.name ?? null) : null, seat: confirmed ? r.c.seat : null, slipCode: confirmed && e.mode === "CBT" && r.c.slipCode && r.c.eligibility === "ELIGIBLE" ? showCode(r.c.slipCode) : null };
+        return { course: { code: courseRef(ctx.uni, e.courseId).code, title: courseRef(ctx.uni, e.courseId).title }, mode: e.mode, label: when(r.s.startsAt, endsAtOf(b, r.s)), centre: centreRef(ctx.uni, r.c.centreId).name, room: confirmed && st ? (ctx.uni.rooms.find((x) => x.id === st.roomId)?.name ?? null) : null, seat: confirmed ? r.c.seat : null, slipCode: confirmed && e.mode === "CBT" && r.c.slipCode && r.c.eligibility === "ELIGIBLE" ? showCode(r.c.slipCode) : null };
       });
     const name = stu ? `${stu.firstName} ${stu.surname}` : "Student";
     const notes = ["Bring this slip and your ID card. Arrive 30 minutes early.", "Sign in at your seat with your matric number and the slip code. Keep the code private.", "Seat to follow? Your coordinator gives seats a few days before the exam; we email you."];
-    if (ctx.path === "/cbt/me/slip.pdf") return pdf("exam-slip.pdf", [`Exam slip · ${name} · ${stu?.matricNumber ?? ""}`, SEM_LABEL, ...slipRows.map((r) => `${r.course} · ${r.label} · ${r.centre} ${r.room ?? ""} ${r.seat ?? "Seat to follow"} ${r.slipCode ?? ""}`), ...notes]);
+    if (ctx.path === "/cbt/me/slip.pdf") return pdf("exam-slip.pdf", [`Exam slip · ${name} · ${stu?.matricNumber ?? ""}`, SEM_LABEL, ...slipRows.map((r) => `${r.course.code} · ${r.label} · ${r.centre} ${r.room ?? ""} ${r.seat ?? "Seat to follow"} ${r.slipCode ?? ""}`), ...notes]);
     return json(200, { student: { fullName: name, matricNumber: stu?.matricNumber ?? "" }, semesterLabel: SEM_LABEL, rows: slipRows, notes });
   }
   return null;

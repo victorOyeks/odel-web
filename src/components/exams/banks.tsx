@@ -486,7 +486,7 @@ export function QuestionPanel({ bank, questionId, onClose }: { bank: Bank; quest
           <p className="text-body-lg whitespace-pre-wrap text-ink">{q.text}</p>
           {q.type !== "THEORY" ? (
             <ul className="flex flex-col gap-2">
-              {q.options.map((o, i) => (
+              {(q.options ?? []).map((o, i) => (
                 <li key={o.id} className={`flex items-center gap-3 rounded-md border p-3 ${o.correct ? "border-success bg-success-subtle" : "border-line"}`}>
                   <span className="font-mono text-label text-ink-2">{"ABCDEF"[i]}</span>
                   <span className="flex-1 text-body text-ink">{o.text}</span>
