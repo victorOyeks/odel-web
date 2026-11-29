@@ -44,6 +44,7 @@ const ADMIN_NAV: NavItem[] = [
   { label: "Question banks", href: "/staff/question-banks", icon: "quiz" },
   { label: "Exams", href: "/staff/exams", icon: "assignment", also: ["/staff/exam-timetable", "/staff/exam-day"] },
   { label: "Marking", href: "/staff/marking", icon: "grading" },
+  { label: "Results", href: "/staff/results", icon: "task_alt" },
   { label: "Centres", href: "/staff/centres", icon: "location_on" },
   { label: "People & roles", href: "/staff/people", icon: "groups" },
   { label: "Academic setup", href: "/staff/academic-setup", icon: "account_tree" },
@@ -61,6 +62,7 @@ const LECTURER_NAV: NavItem[] = [
   { label: "Question banks", href: "/staff/question-banks", icon: "quiz" },
   { label: "My exams", href: "/staff/exams", icon: "assignment" },
   { label: "Marking", href: "/staff/marking", icon: "grading" },
+  { label: "Results", href: "/staff/results", icon: "task_alt" },
 ];
 
 /** B5: the exam officer builds banks and exams, timetables them and follows exam day and marking. */
@@ -99,6 +101,7 @@ const DIRECTOR_NAV: NavItem[] = [
   { label: "Live classes", href: "/staff/live-classes", icon: "videocam" },
   { label: "Exam day", href: "/staff/exam-day", icon: "monitor_heart" },
   { label: "Marking", href: "/staff/marking", icon: "grading" },
+  { label: "Results", href: "/staff/results", icon: "task_alt" },
   { label: "Profile requests", href: "/staff/students/profile-requests", icon: "badge" },
 ];
 const MANAGEMENT_NAV: NavItem[] = [
@@ -106,6 +109,13 @@ const MANAGEMENT_NAV: NavItem[] = [
   { label: "Payments", href: "/staff/payments", icon: "payments" },
   { label: "Course content", href: "/staff/teaching", icon: "play_circle" },
   { label: "Live classes", href: "/staff/live-classes", icon: "videocam" },
+  { label: "Results", href: "/staff/results", icon: "task_alt" },
+];
+
+/** B6: the HOD, the dean (faculty board) and the Registry (Senate's decisions) work in Results. */
+const RESULTS_NAV: NavItem[] = [
+  { label: "Home", href: "/staff", icon: "home" },
+  { label: "Results", href: "/staff/results", icon: "task_alt" },
 ];
 
 /** B4: facilitators see their courses' live classes (read only). */
@@ -128,6 +138,7 @@ export function staffNav(role: RoleCode | undefined): NavItem[] {
   if (role === "FACILITATOR") return FACILITATOR_NAV;
   if (role === "EXAM_OFFICER") return EXAM_OFFICER_NAV;
   if (role === "INVIGILATOR") return INVIGILATOR_NAV;
+  if (role === "HOD" || role === "DEAN" || role === "REGISTRY") return RESULTS_NAV;
   return HOME_NAV;
 }
 

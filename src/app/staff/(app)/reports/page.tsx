@@ -25,6 +25,8 @@ export default function ReportsPage() {
         {[
           { href: "/staff/payments", icon: "payments" as const, label: "Platform fee payments", body: "Who has paid this semester, confirming, refunds and reversals. Export as CSV." },
           { href: "/staff/registration", icon: "how_to_reg" as const, label: "Registrations", body: "Registered, paid but not registered, late requests and course changes. Export as CSV." },
+          { href: "/staff/results/audit", icon: "task_alt" as const, label: "Results audit trail", body: "Every score, approval, return, publication, hold and change: who, when, old and new values." },
+          { href: "/staff/results/sync", icon: "sync" as const, label: "University portal sync", body: "Results sent to the university portal, rejected records and retries. Download the portal file." },
         ].map((l) => (
           <li key={l.href}>
             <Link href={l.href} className="flex h-full items-start gap-4 rounded-lg border border-line bg-surface p-5 hover:border-brand">
@@ -38,15 +40,6 @@ export default function ReportsPage() {
             </Link>
           </li>
         ))}
-        <li className="flex items-start gap-4 rounded-lg border border-dashed border-line-strong p-5">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-subtle text-icon-2">
-            <Icon name="bar_chart" size={24} />
-          </span>
-          <span className="flex flex-col gap-1">
-            <span className="text-label-lg text-ink">Results</span>
-            <span className="text-body text-ink-2">Results reports arrive with results in a later phase.</span>
-          </span>
-        </li>
       </ul>
     </>
   );

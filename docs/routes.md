@@ -1,4 +1,4 @@
-# Routes (B0 Platform base, B1 Set up a session and let students in, B2 Pay and register, B3 Teach and learn, B4 Live classes, B5 Exams and CBT)
+# Routes (B0 Platform base, B1 Set up a session and let students in, B2 Pay and register, B3 Teach and learn, B4 Live classes, B5 Exams and CBT, B6 Results)
 
 Figma files: **03 Staff Web** `JTrDKm6sW4Zc3xLtiF5Abn`, **02 Student Web** `oYPXI3kMCgPu5ZKDhehy7J`, **01 Student Mobile** `BdgcGOz6MmsQAdQ3JcOiwK`, **00 Design System** `JS7iHUa012ezAnsVeuQKjd`.
 
@@ -147,3 +147,28 @@ Figma: page **D5 Exams and CBT** in 03 Staff Web, 02 Student Web, 01 Student Mob
 | `/staff/centres?centre=` | B5: the centre profile's **Runs CBT** switch | — | Built |
 | `/staff/people` | B5: the **Invigilator** role (scope: a study centre) | — | Built |
 
+## B6 Results (university host)
+
+Figma: page **D6 Results** in 03 Staff Web and 02 Student Web. Contract: odel-backend `docs/api-b6-results.md`. The menu item **Results**
+is on the lecturer's, HOD's, dean's, director's, Registry's, ODeL admin's and management's menus; tabs under each page show that role's
+Results pages.
+
+| Route | Screen | Figma | Status |
+|---|---|---|---|
+| `/staff/results` (`?q=&status=&page=`) | Lecturer: RS-01 My result sheets (live search, status filter, 25 a page). HOD / dean / director: RS-08 / RS-12a / RS-13a the inbox at their step, a group per department (faculty for the director) with its summary line, approve the group with a confirm (RS-09e), return some sheets with a comment, change requests waiting. Registry and ODeL admin start on Senate; management on Result sheets | 03 · D6 V RS-01, W RS-08, RS-12a, RS-13a | Built |
+| `/staff/results/sheets` | Every sheet in my scope with where it is | 03 · D6 RS-01 | Built |
+| `/staff/results/sheets/{sheetId}` | RS-02 score sheet: exam from B5 read-only (lock icon), coursework typed (saves on leave / Enter) or uploaded (template, check, row report, confirm), live totals and grades, search, missing only, 25 a page; RS-02b missing scores; RS-02c enter the score, Absent (0) or Incomplete (I); RS-03 preview and RS-04 submit with a confirm, then locked (RS-05); RS-06 … RS-06c returned: comment, fix (Changed), answer, resubmit; timeline with comments and answers; RS-07 request a change on a row (coursework or exam, reason, evidence, optional file); RS-08b approve or return at my step | 03 · D6 V, W RS-02 … RS-08b | Built |
+| `/staff/results/changes` (`?status=`) | RS-07b my change requests; RS-11 HOD approves, RS-11b director signs off (applied at once, GPA/CGPA before and after), RS-11c / RS-11d declined with a reason | 03 · D6 X RS-07b, RS-11 … RS-11d | Built |
+| `/staff/results/broadsheet` (`?departmentId=&level=&q=&page=`) | RS-09 department broadsheet (courses, totals and grades, units, GPA, CGPA provisional, flags), approve / return the department at my step, export CSV; RS-09c final level with "Eligible to graduate n of m" and the graduation list; RS-09d read-only for the dean | 03 · D6 W RS-09, RS-09c, RS-09d | Built |
+| `/staff/results/summary` (`?facultyId=`) | RS-12 departments of the dean's faculty, RS-13 faculties for the director (sheets, past my step, students, pass rate, probation, least advanced status); approve or return a row | 03 · D6 W RS-12, RS-13 | Built |
+| `/staff/results/senate` | RS-17a waiting for Senate (per faculty), RS-17 approved (all or some sheets) with the minute reference and meeting date, RS-17b not approved with what Senate asked for (back to the lecturers), decisions recorded, RS-17c changes for Senate to note | 03 · D6 Y RS-17 … RS-17c | Built |
+| `/staff/results/publish` | RS-15 released vs held counts, what is still in approval, publish now (RS-15e confirm) or at a set time (RS-15c), scheduled with cancel (RS-15d), publications so far; RS-15b held results with release; RS-15g / RS-15h hold a student (university's request or conduct case, never fees) | 03 · D6 Y RS-15 … RS-15h | Adapted: holds are per student and semester (the API has no single-course hold) |
+| `/staff/results/sync` · `/staff/results/sync/{batchId}` (`?status=&page=`) | RS-16 batches (publication, change, release) with accepted / rejected / held back; RS-16b records with reasons, sync again ("Nothing to send …"), portal file (CSV); RS-16c / RS-16d record detail: what was sent, attempts, the fix, retry | 03 · D6 Y RS-16 … RS-16d | Built |
+| `/staff/results/audit` (`?courseId=&actorId=&action=&from=&to=&page=`) | RS-14 audit trail with filters and old → new values | 03 · D6 RS-14 | Built |
+| `/staff/results/settings` | The approval order (ODeL admin edits; others read) | — | Built |
+| `/results` | G-01 not out yet (timeline, CGPA so far); G-01b / G-01c held; G-02 the semester (GPA, CGPA, units, standing, carry-overs, courses, statement PDF and code); E-33 probation and E-34 corrected notices; tabs This semester · CGPA history · Progress | 02 · D6 Z G-01 … G-02d, E-33, E-34 | Built |
+| `/results/semesters/{semesterId}` | G-02 / G-02c one semester, E-34b why a result was changed | 02 · D6 Z G-02, E-34b | Built |
+| `/results/history` | G-03 CGPA history (earlier semesters from the university's records; platform semesters open) | 02 · D6 Z G-03 | Built |
+| `/results/progress` | G-04 units passed, carry-overs; G-04b requirements met (or what is outstanding) | 02 · D6 Z G-04, G-04b | Built |
+| `/verify-results?code=` | Public statement check (no sign-in): genuine, replaced by an amended one, or not found | — | Built |
+| `/` (student Home) | Results card: out (GPA, CGPA), held, corrected, probation | 02 · D6 E-32 | Built |

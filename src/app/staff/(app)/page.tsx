@@ -23,6 +23,13 @@ export default async function StaffHome() {
         ]
       : []),
     ...(role === "ODEL_DIRECTOR" || role === "MANAGEMENT" ? [{ href: "/staff/payments", label: "Payments", body: "Platform fee payments this semester.", icon: "payments" as const }] : []),
+    ...(role === "LECTURER" ? [{ href: "/staff/results", label: "Results", body: "Your score sheets: coursework, exam scores from the CBT, missing scores, submit and changes.", icon: "task_alt" as const }] : []),
+    ...(role === "HOD" || role === "DEAN" || role === "ODEL_DIRECTOR"
+      ? [{ href: "/staff/results", label: "Results approvals", body: "Course sheets waiting at your step: approve a course or a whole group, or return one with a comment.", icon: "task_alt" as const }]
+      : []),
+    ...(role === "REGISTRY" ? [{ href: "/staff/results/senate", label: "Senate approvals", body: "Record Senate's decision with the minute reference, and the changes Senate noted.", icon: "task_alt" as const }] : []),
+    ...(role === "ODEL_DIRECTOR" ? [{ href: "/staff/results/publish", label: "Publish results", body: "Publish now or at a set time, held results and the portal sync.", icon: "campaign" as const }] : []),
+    ...(role === "MANAGEMENT" ? [{ href: "/staff/results/sheets", label: "Results", body: "Where every course sheet is, the summaries and the publication (read only).", icon: "task_alt" as const }] : []),
     ...(role === "ODEL_DIRECTOR" ? [{ href: "/staff/registration", label: "Registration", body: "Registrations, approvals and the rules.", icon: "how_to_reg" as const }] : []),
   ];
   const first = session?.user.fullName.split(" ").find((w) => !/^(Dr|Prof|Mr|Mrs|Ms)\.?$/.test(w)) ?? "";
