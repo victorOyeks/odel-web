@@ -831,8 +831,9 @@ await group("X", "Dr Bello moves the test class to another day (Adeola is told a
   await step(s, `C-01 that week: the class sits on ${dayName.toUpperCase().slice(0, 3)} with "Moved"; the class page (E-18) says Moved from … to … with the message`, async () => {
     await s.goto(`${UNI}/live-classes?from=${mondayOf(target)}`);
     const day = s.getByRole("listitem", { name: new RegExp(`^${dayName.toUpperCase().slice(0, 3)} ${Number(target.slice(8))}`) });
-    await day.getByText(SERIES_T).waitFor(); await day.getByText("Moved").waitFor();
-    await day.getByRole("link", { name: new RegExp(SERIES_T.replace(/[–]/g, ".")) }).click(); await s.waitForURL(/\/live-classes\/[0-9a-f-]{36}$/);
+    // An earlier run's cancelled class may sit on the same day: take the one marked Moved.
+    const moved = day.getByRole("link", { name: new RegExp(SERIES_T.replace(/[–]/g, ".")) }).filter({ hasText: "Moved" }).first();
+    await moved.waitFor(); await moved.click(); await s.waitForURL(/\/live-classes\/[0-9a-f-]{36}$/);
     await expectText(/Moved from \w{3} \d+ \w{3} · 4:00 pm to \w{3} \d+ \w{3} · 4:00–4:30 pm/); await expectText(/Your reminders follow the new time/); await s.getByText(MOVE_MSG).first().waitFor();
   });
   await asStaff(BELLO);
