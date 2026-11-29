@@ -347,6 +347,14 @@ async function google(page, who) {
   if (who.includes("@")) { await page.fill("#email", who); await page.getByRole("button", { name: "Continue", exact: true }).click(); }
   else await page.getByRole("button", { name: new RegExp(who) }).click();
 }
+/** A list filter ("Status: All ▾", our own listbox over a hidden select): open it and click the option with this value, or whose text matches. */
+async function filterTo(page, name, want) {
+  const sel = page.locator(`select[name="${name}"]`);
+  const text = await sel.evaluate((el, w) => [...el.options].find((o) => (w.re ? new RegExp(w.re).test(o.textContent) : o.value === w.v))?.textContent ?? null, want instanceof RegExp ? { re: want.source } : { v: want });
+  if (text == null) throw new Error(`no ${name} option ${want}`);
+  await sel.locator("xpath=preceding-sibling::button[1]").click();
+  await page.getByRole("listbox").getByRole("option", { name: text, exact: true }).click();
+}
 /** Choose the option whose text matches. */
 async function pick(select, re) {
   await select.locator("option").nth(1).waitFor({ state: "attached" });
@@ -762,7 +770,7 @@ await group("H", "People & roles (W-15, W-15b, W-15c); staff email is held by th
     await a.goto(`${UNI}/staff/people`); await a.waitForLoadState("networkidle");
     if (await a.getByRole("button", { name: /^(Find|Show)$/ }).count()) throw new Error("a Find/Show button is still there");
     await a.getByLabel("Search staff").fill("Bello"); await a.waitForURL(/search=Bello/); await a.getByRole("button", { name: BELLO.name }).first().waitFor();
-    await a.getByLabel("Search staff").fill(""); await a.locator('select[name="role"]').selectOption("CENTRE_COORDINATOR"); await a.waitForURL(/role=CENTRE_COORDINATOR/);
+    await a.getByLabel("Search staff").fill(""); await filterTo(a, "role", "CENTRE_COORDINATOR"); await a.waitForURL(/role=CENTRE_COORDINATOR/);
     await a.getByRole("button", { name: ADE.name }).first().waitFor();
     if (await a.getByRole("button", { name: BELLO.name }).count()) throw new Error("the role filter did not apply");
   });
@@ -1171,7 +1179,7 @@ await group("R", "The office side: students list and record (W-22, W-22b)", asyn
   });
   await step(a, "Filters: Akure, 200L, Active include this run's student and Adeola", async () => {
     await a.goto(`${UNI}/staff/students`);
-    await a.locator('select[name="centre"]').selectOption("AKR"); await a.locator('select[name="level"]').selectOption("200"); await a.locator('select[name="status"]').selectOption("ACTIVE");
+    await filterTo(a, "centre", "AKR"); await filterTo(a, "level", "200"); await filterTo(a, "status", "ACTIVE");
     await a.waitForURL(/centre=AKR.*level=200.*status=ACTIVE|status=ACTIVE/); // filters apply at once
     const r = (await W("/students?centre=AKR&level=200&status=ACTIVE&size=200")).body;
     for (const m of [P.matric, ADEOLA.matric]) if (!r.items.some((x) => x.matricNumber === m)) throw new Error(`${m} is not in the filtered list`);

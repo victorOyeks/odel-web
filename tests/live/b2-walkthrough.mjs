@@ -357,6 +357,14 @@ async function google(page, who) {
   if (who.includes("@")) { await page.fill("#email", who); await page.getByRole("button", { name: "Continue", exact: true }).click(); }
   else await page.getByRole("button", { name: new RegExp(who) }).click();
 }
+/** A list filter ("Status: All ▾", our own listbox over a hidden select): open it and click the option with this value, or whose text matches. */
+async function filterTo(page, name, want) {
+  const sel = page.locator(`select[name="${name}"]`);
+  const text = await sel.evaluate((el, w) => [...el.options].find((o) => (w.re ? new RegExp(w.re).test(o.textContent) : o.value === w.v))?.textContent ?? null, want instanceof RegExp ? { re: want.source } : { v: want });
+  if (text == null) throw new Error(`no ${name} option ${want}`);
+  await sel.locator("xpath=preceding-sibling::button[1]").click();
+  await page.getByRole("listbox").getByRole("option", { name: text, exact: true }).click();
+}
 /** Choose the option whose text matches. */
 async function pick(select, re) {
   await select.locator("option").nth(1).waitFor({ state: "attached" });
@@ -1087,8 +1095,8 @@ await group("V", `Mrs Adebayo's payments and registrations, the rules, moving ${
   });
   await step(a, `Search by the reference ${ref}, then filters Status Paid and Method Card apply at once`, async () => {
     await a.getByLabel("Search payments").fill(ref); await a.waitForURL(new RegExp(`q=${ref}`)); await a.getByRole("row").filter({ hasText: STU.matric }).waitFor();
-    await a.getByLabel("Status").selectOption("PAID"); await a.waitForURL(/status=PAID/);
-    await a.getByLabel("Method").selectOption("CARD"); await a.waitForURL(/method=CARD/); await a.getByRole("row").filter({ hasText: STU.matric }).waitFor();
+    await filterTo(a, "status", "PAID"); await a.waitForURL(/status=PAID/);
+    await filterTo(a, "method", "CARD"); await a.waitForURL(/method=CARD/); await a.getByRole("row").filter({ hasText: STU.matric }).waitFor();
   });
   await step(a, "Export downloads a CSV of the filtered rows", async () => {
     const d = await download(a, a.getByRole("link", { name: "Export" }));
@@ -1177,7 +1185,7 @@ await group("V", `Mrs Adebayo's payments and registrations, the rules, moving ${
     if (/\d{4}-\d{2}-\d{2}/.test(cards.slice(0, 120))) throw new Error("the period is shown as ISO dates");
   });
   await step(c, "Settlement: choosing the university updates the report at once", async () => {
-    await pick(c.getByLabel("University"), /Wesley University/); await c.waitForURL(/tenantId=/); await c.getByRole("row").filter({ hasText: ref }).first().waitFor();
+    await filterTo(c, "tenantId", /Wesley University/); await c.waitForURL(/tenantId=/); await c.getByRole("row").filter({ hasText: ref }).first().waitFor();
   });
 });
 
