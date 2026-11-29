@@ -13,6 +13,12 @@ function when(iso: string) {
   return d.toLocaleString("en-NG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 }
 
+/** True when a page after `pagesLoaded` pages exists (falls back to "the last page was full" when the total is missing). */
+function hasMoreAfter(page: Page<Notification>, pagesLoaded: number) {
+  if (typeof page.total === "number") return page.total > pagesLoaded * 20;
+  return page.items.length === 20;
+}
+
 /**
  * Notification bell (contract: /notifications). The count loads once per page
  * load, not on a timer, so an idle screen does not keep the session alive.
@@ -22,6 +28,8 @@ export function NotificationsBell() {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<Notification[] | null>(null);
   const [failed, setFailed] = useState(false);
+  // Older notices load 20 at a time below the newest ones.
+  const [more, setMore] = useState<{ next: number; hasMore: boolean; loading: boolean }>({ next: 1, hasMore: false, loading: false });
   const wrap = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -31,8 +39,10 @@ export function NotificationsBell() {
   useEffect(() => {
     if (!open) return;
     api<Page<Notification>>("GET", "/notifications?page=0&size=20").then((r) => {
-      if (r.ok) setItems(r.data.items);
-      else setFailed(true);
+      if (r.ok) {
+        setItems(r.data.items);
+        setMore({ next: 1, hasMore: hasMoreAfter(r.data, 1), loading: false });
+      } else setFailed(true);
     });
     const onDoc = (e: MouseEvent) => !wrap.current?.contains(e.target as Node) && setOpen(false);
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
@@ -43,6 +53,20 @@ export function NotificationsBell() {
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
+
+  async function showOlder() {
+    setMore((m) => ({ ...m, loading: true }));
+    const r = await api<Page<Notification>>("GET", `/notifications?page=${more.next}&size=20`);
+    if (!r.ok) {
+      setMore((m) => ({ ...m, loading: false }));
+      return;
+    }
+    setItems((xs) => {
+      const seen = new Set((xs ?? []).map((n) => n.id));
+      return [...(xs ?? []), ...r.data.items.filter((n) => !seen.has(n.id))];
+    });
+    setMore({ next: more.next + 1, hasMore: hasMoreAfter(r.data, more.next + 1), loading: false });
+  }
 
   async function readAll() {
     const r = await api("POST", "/notifications/read-all");
@@ -118,6 +142,18 @@ export function NotificationsBell() {
                     </li>
                   );
                 })}
+                {more.hasMore ? (
+                  <li>
+                    <button
+                      type="button"
+                      onClick={showOlder}
+                      disabled={more.loading}
+                      className="flex min-h-12 w-full items-center justify-center gap-2 px-4 py-3 text-label-sm text-brand hover:bg-subtle disabled:text-ink-3"
+                    >
+                      {more.loading ? "Loading older notifications…" : "Show older notifications"}
+                    </button>
+                  </li>
+                ) : null}
               </ul>
             )}
           </div>

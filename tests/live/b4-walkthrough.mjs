@@ -500,7 +500,14 @@ async function bellHas(re) {
   await s.goto(`${UNI}/`); const bell = s.getByRole("button", { name: /^Notifications/ }).filter({ visible: true }).first();
   for (let i = 0; i < 10 && !/unread/.test((await bell.getAttribute("aria-label")) ?? ""); i++) await s.waitForTimeout(500);
   console.log(`      bell: ${await bell.getAttribute("aria-label")}`);
-  await bell.click(); const item = s.getByRole("link", { name: re }).first(); await item.waitFor({ timeout: 15_000 });
+  await bell.click(); const item = s.getByRole("link", { name: re }).first();
+  // The bell lists the newest 20; older notices come with "Show older notifications" (a long test day leaves many).
+  for (let i = 0; i < 10 && !(await item.isVisible().catch(() => false)); i++) {
+    const older = s.getByRole("button", { name: "Show older notifications" });
+    if (!(await older.isVisible().catch(() => false))) { await s.waitForTimeout(800); continue; }
+    await older.click(); await s.waitForTimeout(900);
+  }
+  await item.scrollIntoViewIfNeeded().catch(() => {}); await item.waitFor({ timeout: 15_000 });
   return item;
 }
 
