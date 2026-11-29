@@ -3,6 +3,8 @@ import { FreshProgress } from "@/components/learn/fresh";
 import type { StudentProfile } from "@/lib/types-b1";
 import type { Fee, RegMe } from "@/lib/types-b2";
 import type { ContinueItem } from "@/lib/types-b3";
+import type { LiveSummary } from "@/lib/types-b4";
+import { LiveHomeCard } from "@/components/live/home-card";
 import Link from "next/link";
 import { formatDate } from "@/lib/format";
 import { FeeCard } from "@/components/payments/fee-card";
@@ -40,7 +42,7 @@ export function StudentFrame({ tenant, profile, idleSeconds, active, title, chil
 }
 
 /** Home (P-01 … E-08): greeting, the semester's fee card and what the fee unlocks, then the student's details. */
-export function StudentHome({ tenant, profile, idleSeconds, justActivated, fee, reg, cont }: { tenant: PublicTenant; profile: StudentProfile; idleSeconds: number; justActivated: boolean; fee: Fee | null; reg: RegMe | null; cont?: ContinueItem | null }) {
+export function StudentHome({ tenant, profile, idleSeconds, justActivated, fee, reg, cont, live }: { tenant: PublicTenant; profile: StudentProfile; idleSeconds: number; justActivated: boolean; fee: Fee | null; reg: RegMe | null; cont?: ContinueItem | null; live?: LiveSummary | null }) {
   const registered = !!reg?.registration;
   const registerHref = fee?.status === "PAID" && !registered && reg?.canRegister ? "/registration" : null;
   return (
@@ -55,6 +57,7 @@ export function StudentHome({ tenant, profile, idleSeconds, justActivated, fee, 
       </div>
       {justActivated ? <Banner tone="success" title="Your account is active">Next time, sign in with your matric number and password.</Banner> : null}
       <FreshProgress />
+      {live ? <LiveHomeCard s={live} /> : null}
       {cont ? <ContinueCard c={cont} /> : null}
       {fee ? (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:items-start">

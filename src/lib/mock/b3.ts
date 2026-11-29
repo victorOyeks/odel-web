@@ -1338,3 +1338,32 @@ function seedRequests(u: Uni, b: B3) {
   b.requests.push({ id: uid(), studentId: "st-6", kind: "PHOTO", field: null, fieldLabel: "Photo", currentValue: null, requestedValue: null, note: null, proof: null, status: "PENDING", statusLabel: "Waiting for the ODeL office", submittedAt: new Date(Date.now() - 4 * 3600_000).toISOString(), decision: null, proofKey: null, photoKey: "photos/mock-grace.jpg" });
   void u;
 }
+
+// ---------------------------------------------------------------- for the B4 live mock (recordings land in a course week)
+
+/** Adds a ready video to week N of the course's offering this semester (the recording of a live class). */
+export function b3AddRecording(u: Uni, demo: boolean, courseId: string, title: string, weekNumber: number) {
+  const b = b3For(u, demo);
+  const o = offeringFor(b, courseId, SEM);
+  const weeks = b.weeks.filter((w) => w.offeringId === o.id).sort((a, c) => a.number - c.number);
+  const w = weeks.find((x) => x.number === weekNumber) ?? weeks[weeks.length - 1];
+  if (!w) return null;
+  const it = add(b, w, { kind: "VIDEO", title: `${title} · recording`, status: "READY", durationSeconds: 3720, sizeBytes: 75 * MB, uploader: "Dr Funmi Bello" });
+  return { itemId: it.id, offeringId: o.id, weekNumber: w.number };
+}
+
+/** A course video's place (for attaching a hand-uploaded recording). */
+export function b3ItemInfo(u: Uni, demo: boolean, itemId: string) {
+  const b = b3For(u, demo);
+  const i = b.items.find((x) => x.id === itemId);
+  const w = i && b.weeks.find((x) => x.id === i.weekId);
+  const o = w && b.offerings.find((x) => x.id === w.offeringId);
+  if (!i || !w || !o) return null;
+  return { itemId: i.id, offeringId: o.id, courseId: o.courseId, weekNumber: w.number, kind: i.kind, status: i.status, hidden: i.hidden, durationSeconds: i.durationSeconds, sizeBytes: i.sizeBytes };
+}
+
+/** Hide or show a course item (the recording's Hide from students). */
+export function b3SetHidden(u: Uni, demo: boolean, itemId: string, hidden: boolean) {
+  const i = b3For(u, demo).items.find((x) => x.id === itemId);
+  if (i) i.hidden = hidden;
+}
