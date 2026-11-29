@@ -927,7 +927,7 @@ await group("S", "Adeola learns: My courses → CSC 201 → week 5; data cost fi
     pb = (await studentApi(`/content/me/items/${v.id}/playback`)).body;
     console.log(`      playback: default ${pb.defaultQuality}, ${pb.qualities.map((q) => `${q.quality} ${q.sizeLabel}`).join(", ")}, audio ${pb.audio?.kind} ${pb.audio?.sizeLabel}, resumeAt ${pb.resumeAt}`);
     await s.getByText(/Plays at 360p: about [\d.]+ (MB|KB) for the whole lecture/).waitFor();
-    if (!pb.resumeAt) await s.getByRole("button", { name: "Play at 360p" }).waitFor();
+    await s.getByRole("button", { name: pb.finished ? "Watch again" : pb.resumeAt ? /^Resume at / : "Play at 360p" }).waitFor();
     await s.getByRole("button", { name: /^Audio only · / }).first().waitFor();
     await s.getByRole("group", { name: "Video or audio" }).waitFor(); await expectText(/Uses about [\d.]+ MB a minute\. Audio only would use [\d.]+ (KB|MB) \(saves about \d+%\)\./);
     await s.getByRole("button", { name: /^Quality: 360p · / }).click(); const menu = s.getByRole("menu", { name: "Quality" }); await menu.waitFor();
@@ -940,7 +940,7 @@ await group("S", "Adeola learns: My courses → CSC 201 → week 5; data cost fi
     if (mediaCalls.length) throw new Error(`media loaded before play: ${mediaCalls.slice(0, 3).join(", ")}`);
   });
   await step(s, "Play at 360p in Chrome (hls.js): the lecture plays", async () => {
-    await s.getByRole("button", { name: /^(Play at 360p|Resume at )/ }).click();
+    await s.getByRole("button", { name: /^(Play at 360p|Resume at |Watch again)/ }).click();
     let start = pb.resumeAt ?? 0; await playUntil(start + 2);
     if (start > 30) { // an earlier run watched this far: she goes back to revise from the start (no new watched time, so the lecture stays unfinished)
       await s.getByLabel("Position").fill("5"); await s.waitForTimeout(1500); start = (await mediaState()).t; console.log(`      back to ${start.toFixed(1)} s`);
@@ -970,6 +970,8 @@ await group("S", "Adeola learns: My courses → CSC 201 → week 5; data cost fi
     await s.getByLabel("Speed").selectOption("1.5"); await s.waitForTimeout(2000);
     const m = await mediaState(); if (m.rate !== 1.5) throw new Error(`rate ${m.rate}`);
   });
+  // (her place, Continue and Resume on a lecture she has not finished; group V covers them with fresh clips once both lectures are done)
+  if (!v.progress?.done) {
   let stoppedAt = 0;
   await step(s, "She watches on to about 0:45 and pauses (the place is saved)", async () => {
     await playUntil(45); await s.getByLabel("Speed").selectOption("1"); await s.getByRole("button", { name: "Pause" }).click(); await s.waitForTimeout(2500);
@@ -988,6 +990,7 @@ await group("S", "Adeola learns: My courses → CSC 201 → week 5; data cost fi
     // back over what she has seen: no new watched time, and her place stays before the end
     await s.getByRole("button", { name: "Pause" }).click(); await s.waitForTimeout(1500);
   });
+  }
   const docs = wk.items.filter((x) => ["SLIDES", "PDF", "NOTES"].includes(x.kind));
   for (const d of docs) await step(s, `${d.title} (L-09): name, PDF · size${d.kind === "SLIDES" ? " · turned into a PDF" : ""} first; Show it on this page → shown, counts as done`, async () => {
     await s.goto(`${base}/items/${d.id}`); await s.getByRole("heading", { name: d.title }).waitFor();
@@ -1021,9 +1024,9 @@ await group("S", "Adeola learns: My courses → CSC 201 → week 5; data cost fi
   await step(s, "Week 5 now: the slides, notes, link and page Done, the lecture part-watched; This week shows the new count", async () => {
     await s.goto(`${base}/weeks/${w5.id}`); await s.getByRole("heading", { name: "Week 5 · Hashing" }).waitFor();
     const w = (await studentApi(`/content/me/weeks/${w5.id}`)).body; console.log(`      ${w.progressLabel}: ${w.items.map((x) => `${x.title}=${x.progress?.done ? "done" : (x.progress?.percentWatched ?? 0) + "%"}`).join(", ")}`);
-    if (w.itemsDone < w.itemsTotal - 1) throw new Error(`only ${w.progressLabel}`);
+    if (w.itemsDone < w.itemsTotal - 1 - w.items.filter((x) => x.kind === "VIDEO" && !x.progress?.done).length + 1) throw new Error(`only ${w.progressLabel}`);
     await s.getByText(w.progressLabel).first().waitFor();
-    const lec = w.items.find((x) => x.id === v.id); if (!lec.progress?.positionSeconds) throw new Error("the lecture has no saved place");
+    const lec = w.items.find((x) => x.id === v.id); if (!lec.progress?.done && !lec.progress?.positionSeconds) throw new Error("the lecture has no saved place");
   });
   await step(s, "Closed week 6 (E-16): \"Opens Mon …\" page, \"Come back then.\" and Go to Week 5", async () => {
     await s.goto(`${base}/weeks/${w6.id}`); await s.getByRole("heading", { name: /^Opens Mon \d+ \w{3}/ }).waitFor();
@@ -1032,6 +1035,84 @@ await group("S", "Adeola learns: My courses → CSC 201 → week 5; data cost fi
   const empty = mine.items.find((x) => x.empty);
   if (empty) await step(s, `An empty course (E-11): ${empty.course.code} says "Nothing here yet" and who will add it`, async () => {
     await s.goto(`${UNI}/courses/${empty.offeringId}`); await s.getByRole("heading", { name: "Nothing here yet" }).waitFor(); const t = await mainText(); console.log(`      E-11: ${t.slice(0, 200)}`);
+  });
+});
+
+// ================================================================== V · the end of a video: Done at once, Watch again, one measure
+// Dr Bello adds three 20-second clips to week 5 (Bunny); Adeola plays one to the end at 1x, one at 2x, and on the third she
+// plays a few seconds and leaves (resume), then jumps to the end (not Done, Watch again). Dr Bello deletes the clips after.
+const CLIPS = ["Quick check A (1x)", "Quick check B (2x)", "Quick check C (resume)"];
+await group("V", "End of a video (owner's report): Done in the player and on the week at once, Watch again from 0:00, resume, seeking is not watching", async () => {
+  await asLecturer(BELLO);
+  const w5 = await weekNamed("Hashing");
+  await step(p, "Dr Bello uploads three 20-second clips to week 5 (straight to Bunny) → all Ready", async () => {
+    await p.goto(await contentUrl(w5.id)); const pan = p.getByRole("dialog", { name: `Upload to Week ${w5.number}` });
+    for (const x of await weekItems(w5.id)) if (/^Quick check|^Odel bunny check/i.test(x.title)) { await itemMenu(x.title, "Delete"); await p.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click(); await p.getByText(/Deleted “/).first().waitFor(); await p.waitForTimeout(800); }
+    await p.getByRole("button", { name: "Upload files" }).click(); await pan.waitFor();
+    await pan.locator('input[type="file"]').setInputFiles(CLIPS.map((t, i) => ({ name: `quick-check-${"abc"[i]}.mp4`, mimeType: "video/mp4", buffer: readFileSync(F.clip) })));
+    await p.waitForFunction(() => (document.body.innerText.match(/Uploaded · preparing for low data/g) ?? []).length >= 3, null, { timeout: 180_000 });
+    await pan.getByRole("button", { name: "Done" }).click();
+    const its = (await weekItems(w5.id)).filter((x) => /^Quick Check/i.test(x.title));
+    for (const [i, it] of its.entries()) {
+      await waitStatus(w5.id, it.title, /^READY/, 300_000);
+      await p.reload(); await itemMenu(it.title, "Rename"); const dlg = p.getByRole("dialog", { name: "Rename" });
+      await dlg.getByLabel("Title students see").fill(CLIPS[i]); await dlg.getByRole("button", { name: "Save" }).click(); await p.getByText("Renamed").first().waitFor();
+    }
+  });
+  await asStudent();
+  const c0 = (await studentApi("/content/me/courses")).body.items.find((x) => x.course.code === "CSC 201");
+  const base = `${UNI}/courses/${c0.offeringId}`;
+  const wk = () => studentApi(`/content/me/weeks/${w5.id}`).then((r) => r.body);
+  const clip = async (t) => (await wk()).items.find((x) => x.title === t);
+  async function playToEnd(title, speed) {
+    const it = await clip(title);
+    await s.goto(`${base}/weeks/${w5.id}`); await s.getByRole("link", { name: new RegExp(title.replace(/[()]/g, ".")) }).click(); await s.getByRole("heading", { name: title }).waitFor();
+    await s.getByRole("button", { name: /^Play at 360p/ }).click(); await playUntil(1);
+    if (speed !== 1) await s.getByLabel("Speed").selectOption(String(speed));
+    await s.waitForFunction(() => { const m = document.querySelector("main video"); return m && m.ended; }, null, { timeout: 60_000 });
+    await s.getByText("Done ✓").first().waitFor({ timeout: 10_000 }); await shot(s, `${title} - Done in the player`);
+    await s.getByRole("link", { name: `Week ${(await wk()).number}` }).first().click(); await s.getByRole("heading", { name: /^Week \d+ · Hashing/ }).waitFor();
+    const row = s.getByRole("list", { name: /materials/ }).locator("li").filter({ hasText: title });
+    await row.getByText("Done", { exact: true }).waitFor({ timeout: 10_000 });
+    const api = await clip(title); console.log(`      ${title}: ${api.progress.percentWatched}% · done ${api.progress.done} · finished ${api.progress.finished}`);
+    if (!api.progress.done || api.progress.percentWatched < 90) throw new Error(`not done: ${api.progress.percentWatched}%`);
+    return it;
+  }
+  await step(s, `"${CLIPS[0]}" played to the end at 1x: "Done ✓" in the player at once; back on the week (no reload) it says Done`, () => playToEnd(CLIPS[0], 1));
+  await step(s, `Open it again: "Watch again" from 0:00, no "We saved your place" banner`, async () => {
+    await s.getByRole("link", { name: new RegExp(CLIPS[0].replace(/[()]/g, ".")) }).click();
+    await s.getByRole("button", { name: "Watch again" }).waitFor(); await noText(/We saved your place/);
+    const pb = (await studentApi(`/content/me/items/${(await clip(CLIPS[0])).id}/playback`)).body; if (pb.resumeAt !== 0 || !pb.finished) throw new Error(`resumeAt ${pb.resumeAt}, finished ${pb.finished}`);
+  });
+  await step(s, `"${CLIPS[1]}" played to the end at 2x: Done too, bar full`, () => playToEnd(CLIPS[1], 2));
+  const third = await clip(CLIPS[2]);
+  await step(s, `"${CLIPS[2]}": she plays about 6 seconds, pauses and goes back to the week; the row says how much she watched (one measure)`, async () => {
+    await s.goto(`${base}/items/${third.id}`); await s.getByRole("button", { name: /^Play at 360p/ }).click(); await playUntil(6);
+    await s.getByRole("button", { name: "Pause" }).click(); await s.waitForTimeout(1500);
+    await s.getByRole("link", { name: `Week ${(await wk()).number}` }).first().click(); await s.getByRole("heading", { name: /^Week \d+ · Hashing/ }).waitFor();
+    const row = (await s.getByRole("list", { name: /materials/ }).locator("li").filter({ hasText: CLIPS[2] }).innerText()).replace(/\s+/g, " "); console.log(`      row: ${row}`);
+    if (!/\d+ s of 20 s watched/.test(row)) throw new Error(`the row: ${row}`);
+  });
+  await step(s, `Home: "Continue where you stopped" offers "${CLIPS[2]}"`, async () => {
+    await s.goto(`${UNI}/`); const card = s.getByRole("link", { name: /Continue where you stopped/ }); await card.waitFor();
+    const t = (await card.innerText()).replace(/\s+/g, " "); console.log(`      continue: ${t}`); if (!t.includes(CLIPS[2])) throw new Error("not the half-watched clip");
+  });
+  await step(s, "Continue → \"Resume at 0:0x\" with \"We saved your place\"", async () => {
+    await s.getByRole("link", { name: /Continue where you stopped/ }).click(); await s.getByRole("button", { name: /^Resume at 0:0\d/ }).waitFor(); await s.getByText(/We saved your place at 0:0\d/).waitFor();
+  });
+  await step(s, "Negative - she drags to the end and lets it finish: not Done (seeking is not watching); next time it offers Watch again, and Continue does not", async () => {
+    await s.getByRole("button", { name: /^Resume at/ }).click(); await playUntil(7);
+    await s.getByLabel("Position").fill("18"); await s.waitForFunction(() => { const m = document.querySelector("main video"); return m && m.ended; }, null, { timeout: 30_000 }); await s.waitForTimeout(2500);
+    const api = await clip(CLIPS[2]); console.log(`      after seeking: ${api.progress.percentWatched}% · done ${api.progress.done}`);
+    if (api.progress.done) throw new Error("seeking to the end counted as watched");
+    await s.reload(); await s.getByRole("button", { name: "Watch again" }).waitFor();
+    await s.goto(`${UNI}/`); await s.getByRole("heading", { name: /Your semester/ }).first().waitFor(); await s.waitForTimeout(1000);
+    const cont = await s.getByRole("link", { name: /Continue where you stopped/ }).innerText().catch(() => ""); if (cont.includes(CLIPS[2])) throw new Error("Continue still offers the clip she reached the end of");
+  });
+  await asLecturer(BELLO);
+  await step(p, "Dr Bello removes the three test clips from week 5", async () => {
+    await p.goto(await contentUrl(w5.id));
+    for (const t of CLIPS) { await itemMenu(t, "Delete"); await p.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click(); await p.getByText(/Deleted “/).first().waitFor(); await p.waitForTimeout(800); }
   });
 });
 

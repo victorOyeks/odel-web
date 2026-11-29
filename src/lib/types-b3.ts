@@ -173,7 +173,7 @@ export interface ProgressList {
 
 export interface ProgressDetail extends ProgressRow {
   weeks: { number: number; title: string; itemsDone: number; itemsTotal: number; done: boolean }[];
-  videos: { itemId: string; title: string; minutesWatched: number; percentWatched: number; done: boolean }[];
+  videos: { itemId: string; title: string; minutesWatched: number; percentWatched: number; done: boolean; watchedLabel?: string }[];
 }
 
 export interface Announcement {
@@ -252,6 +252,10 @@ export interface ItemProgress {
   done: boolean;
   positionSeconds?: number | null;
   percentWatched?: number | null;
+  /** Seconds of the video covered: the same measure as percentWatched and Done (90 %). */
+  watchedSeconds?: number | null;
+  /** Her place was at the end: start again from 0:00. */
+  finished?: boolean;
   openedAt?: string | null;
 }
 
@@ -313,6 +317,10 @@ export interface Playback {
   audio: { kind: "AUDIO_FILE" | "VIDEO_LOW"; url: string; sizeBytes?: number | null; sizeLabel: string; perMinuteLabel: string; saving: string } | null;
   speeds: number[];
   embedUrl?: string | null;
+  /** Watched to the end (done, or her place in the last 10 s): "Watch again" from 0:00, no resume banner. */
+  finished?: boolean;
+  done?: boolean;
+  percentWatched?: number;
 }
 
 export interface MyItemDetail {

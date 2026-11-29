@@ -3,6 +3,7 @@ import { apiGet } from "@/lib/api/server";
 import { requireStudent } from "@/lib/student";
 import type { MyOffering, MyWeekDetail } from "@/lib/types-b3";
 import { StudentFrame } from "@/components/student/home";
+import { FreshProgress } from "@/components/learn/fresh";
 import { Crumbs, MiniProgress, StudentItemRow, learnErrorText } from "@/components/learn/bits";
 import { ButtonLink } from "@/components/ui/button";
 import { PageState } from "@/components/ui/page-state";
@@ -56,6 +57,7 @@ export default async function WeekPage({ params }: PageProps<"/courses/[offering
   const lecturerFirst = w.lecturer?.fullName ?? "your lecturer";
   return frame(
     <>
+      <FreshProgress />
       <Crumbs items={[{ label: "My courses", href: "/courses" }, { label: code, href: base }, { label: `Week ${w.number}` }]} />
       <h1 className="text-h2 text-ink">
         Week {w.number} · {w.title}

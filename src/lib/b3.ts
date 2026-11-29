@@ -49,6 +49,15 @@ export const REQUEST_TONE_B3: Record<RequestStatus, BadgeTone> = {
 export const isBusy = (s: ItemStatus) => s === "PROCESSING" || s === "CONVERTING";
 
 /** 422 → "7:02", 3725 → "1:02:05". */
+/** "1 min 20 s of 2 min watched" (the backend's Coverage.watchedLabel). */
+export function watchedLabel(covered: number, duration?: number | null): string {
+  const span = (s: number) => (s < 60 ? `${s} s` : s % 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s / 60} min`);
+  return `${span(Math.max(0, Math.round(covered)))}${duration ? ` of ${span(Math.round(duration))}` : ""} watched`;
+}
+
+/** Set when the player saved progress the open week or course page has not seen: those pages refresh themselves. */
+export const PROGRESS_DIRTY = "odel:progress-dirty";
+
 export function clock(seconds: number | null | undefined): string {
   const s = Math.max(0, Math.floor(seconds ?? 0));
   const h = Math.floor(s / 3600);

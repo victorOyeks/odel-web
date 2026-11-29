@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type Hls from "hls.js";
 import { api } from "@/lib/api/client";
-import { clock } from "@/lib/b3";
+import { PROGRESS_DIRTY, clock } from "@/lib/b3";
+import { useRouter } from "next/navigation";
 import { cn } from "@/lib/cn";
 import type { Playback } from "@/lib/types-b3";
 import { Banner } from "@/components/ui/banner";
@@ -26,27 +27,31 @@ function xsrf(): string | null {
  */
 export function VideoPlayer({ itemId, title, playback, onDone }: { itemId: string; title: string; playback: Playback; onDone?: () => void }) {
   const p = playback;
+  // Watched to the end: start again from 0:00 ("Watch again"), never "Resume at 2:00" of a 2:00 video.
+  const resumeAt = p.finished ? 0 : (p.resumeAt ?? 0);
   const def = p.qualities.find((q) => q.quality === p.defaultQuality) ?? p.qualities.find((q) => q.default) ?? p.qualities[0];
   const [started, setStarted] = useState(false);
   const [mode, setMode] = useState<Mode>("video");
   const [quality, setQuality] = useState<string>(def?.quality ?? "auto");
   const [playing, setPlaying] = useState(false);
-  const [time, setTime] = useState(p.resumeAt ?? 0);
+  const [time, setTime] = useState(resumeAt);
   const [duration, setDuration] = useState(p.durationSeconds || 0);
   const [speed, setSpeed] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [embed, setEmbed] = useState(false);
   const [reload, setReload] = useState(0);
-  const [note, setNote] = useState<string | null>(p.resumeAt ? `We saved your place at ${clock(p.resumeAt)}. Playing starts there.` : null);
-  const [done, setDone] = useState(false);
+  const router = useRouter();
+  const [note, setNote] = useState<string | null>(resumeAt ? `We saved your place at ${clock(resumeAt)}. Playing starts there.` : null);
+  const [done, setDone] = useState(!!p.done);
+  const [justDone, setJustDone] = useState(false);
 
   const wrap = useRef<HTMLDivElement>(null);
   const media = useRef<HTMLMediaElement | null>(null);
   const hls = useRef<Hls | null>(null);
-  const from = useRef<number>(p.resumeAt ?? 0);
-  const last = useRef<number>(p.resumeAt ?? 0);
+  const from = useRef<number>(resumeAt);
+  const last = useRef<number>(resumeAt);
   const seeking = useRef(false);
-  const startAt = useRef<number>(p.resumeAt ?? 0);
+  const startAt = useRef<number>(resumeAt);
   const wantPlay = useRef(false);
   const modeRef = useRef<Mode>("video");
   useEffect(() => {
@@ -64,6 +69,12 @@ export function VideoPlayer({ itemId, title, playback, onDone }: { itemId: strin
       from.current = to;
       const body = { positionSeconds: to, fromSeconds: Math.min(f, to), toSeconds: to, mode: modeRef.current === "audio" ? "AUDIO" : "VIDEO", speed: media.current?.playbackRate ?? 1 };
       if (keepalive) {
+        // the week or course page she goes back to refreshes itself once this lands
+        try {
+          sessionStorage.setItem(PROGRESS_DIRTY, String(Date.now()));
+        } catch {
+          /* storage off: the page shows it on the next visit */
+        }
         const t = xsrf();
         void fetch(`/api/v1/content/me/items/${itemId}/progress`, { method: "POST", keepalive: true, credentials: "same-origin", headers: { "content-type": "application/json", ...(t ? { "x-xsrf-token": t } : {}) }, body: JSON.stringify(body) }).catch(() => undefined);
         return;
@@ -71,11 +82,13 @@ export function VideoPlayer({ itemId, title, playback, onDone }: { itemId: strin
       void api<{ done: boolean; percentWatched: number }>("POST", `/content/me/items/${itemId}/progress`, body).then((r) => {
         if (r.ok && r.data.done && !done) {
           setDone(true);
+          setJustDone(true);
           onDone?.();
+          router.refresh(); // the week list beside the player, and the router's cached pages, show Done at once
         }
       });
     },
-    [itemId, done, onDone],
+    [itemId, done, onDone, router],
   );
 
   // Heartbeat while playing; a last one when she leaves the page.
@@ -84,13 +97,25 @@ export function VideoPlayer({ itemId, title, playback, onDone }: { itemId: strin
     const t = window.setInterval(() => beat(), BEAT_MS);
     return () => window.clearInterval(t);
   }, [playing, beat]);
+  const startedRef = useRef(false);
+  const beatRef = useRef(beat);
+  useEffect(() => {
+    startedRef.current = started;
+    beatRef.current = beat;
+  }, [started, beat]);
   useEffect(() => {
     const leave = () => {
-      if (started) beat(true);
+      if (startedRef.current) beatRef.current(true);
     };
+    const hidden = () => document.visibilityState === "hidden" && leave();
     window.addEventListener("pagehide", leave);
-    return () => window.removeEventListener("pagehide", leave);
-  }, [started, beat]);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      window.removeEventListener("pagehide", leave);
+      document.removeEventListener("visibilitychange", hidden);
+      leave(); // she moved to another page of the portal: save her place on the way out
+    };
+  }, []);
 
   // Load the source for the current mode and quality.
   useEffect(() => {
@@ -205,6 +230,8 @@ export function VideoPlayer({ itemId, title, playback, onDone }: { itemId: strin
     },
     onEnded: () => {
       setPlaying(false);
+      const el = media.current;
+      if (el && Number.isFinite(el.duration)) last.current = el.duration; // count the last stretch up to the very end
       beat();
     },
     onTimeUpdate: () => {
@@ -251,7 +278,7 @@ export function VideoPlayer({ itemId, title, playback, onDone }: { itemId: strin
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2">
               <Button size="lg" variant="accent" leadingIcon="play_arrow" onClick={() => start("video")}>
-                {p.resumeAt ? `Resume at ${clock(p.resumeAt)}` : `Play at ${quality === "auto" ? "auto quality" : quality}`}
+                {resumeAt ? `Resume at ${clock(resumeAt)}` : p.finished ? "Watch again" : `Play at ${quality === "auto" ? "auto quality" : quality}`}
               </Button>
               {p.audio ? (
                 <button type="button" onClick={() => start("audio")} className="inline-flex h-12 items-center gap-2 rounded-md border border-white/60 px-4 text-label hover:bg-white/10">
@@ -368,12 +395,13 @@ export function VideoPlayer({ itemId, title, playback, onDone }: { itemId: strin
           {mode === "video" ? <QualityMenu playback={p} quality={quality} def={def?.quality} onPick={(x) => switchTo({ mode: "video", quality: x })} /> : null}
         </div>
         <p className="text-body-sm text-ink-2">
+          {done ? <span className="mr-2 font-semibold text-success">Done ✓</span> : null}
           {mode === "audio" && p.audio
             ? `Listening · ${p.audio.sizeLabel} · ${p.audio.perMinuteLabel}`
             : `${quality === "auto" || !q ? "Auto quality changes with your connection." : `Uses ${q.perMinuteLabel}.`}${p.audio ? ` Audio only would use ${p.audio.sizeLabel} (${p.audio.saving.replace(/ of the data$/, "")}).` : ""}`}
         </p>
       </div>
-      {done ? <Banner tone="success" title="Marked done">You have watched 90% of this lecture.</Banner> : note ? <Banner tone="info" icon="history" title={note} /> : null}
+      {justDone ? <Banner tone="success" title="Done ✓">You have watched 90% of this lecture.</Banner> : note && !done ? <Banner tone="info" icon="history" title={note} /> : null}
     </div>
   );
 }

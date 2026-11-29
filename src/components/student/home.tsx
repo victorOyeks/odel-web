@@ -1,4 +1,5 @@
 import type { PublicTenant } from "@/lib/types";
+import { FreshProgress } from "@/components/learn/fresh";
 import type { StudentProfile } from "@/lib/types-b1";
 import type { Fee, RegMe } from "@/lib/types-b2";
 import type { ContinueItem } from "@/lib/types-b3";
@@ -53,6 +54,7 @@ export function StudentHome({ tenant, profile, idleSeconds, justActivated, fee, 
         </p>
       </div>
       {justActivated ? <Banner tone="success" title="Your account is active">Next time, sign in with your matric number and password.</Banner> : null}
+      <FreshProgress />
       {cont ? <ContinueCard c={cont} /> : null}
       {fee ? (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:items-start">

@@ -5,6 +5,7 @@ import { requireStudent } from "@/lib/student";
 import { clock } from "@/lib/b3";
 import type { Announcement, MyOffering } from "@/lib/types-b3";
 import { StudentFrame } from "@/components/student/home";
+import { FreshProgress } from "@/components/learn/fresh";
 import { Crumbs, MiniProgress, learnErrorText } from "@/components/learn/bits";
 import { AnnouncementCard } from "@/components/learn/announcement";
 import { Badge } from "@/components/ui/badge";
@@ -49,6 +50,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
   return frame(
     o.course.code,
     <>
+      <FreshProgress />
       <Crumbs items={[{ label: "My courses", href: "/courses" }, { label: o.course.code }]} />
       <div className="flex flex-col gap-4 md:flex-row md:items-end">
         <div className="flex min-w-0 flex-1 flex-col gap-1">

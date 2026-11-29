@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FreshProgress } from "@/components/learn/fresh";
 import Link from "next/link";
 import { apiGet } from "@/lib/api/server";
 import { requireStudent } from "@/lib/student";
@@ -47,6 +48,7 @@ export default async function MyCoursesPage() {
           {d.subtitle ? ` · ${d.subtitle}` : ""}
         </p>
       </div>
+      <FreshProgress />
       {d.items.length ? (
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {d.items.map((c) => (

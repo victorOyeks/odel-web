@@ -102,7 +102,7 @@ function Detail({ offeringId, row, onClose }: { offeringId: string; row: Progres
                   <li key={v.itemId} className="flex items-center gap-3 px-3 py-2.5">
                     <span className="min-w-0 flex-1 text-body text-ink">{v.title}</span>
                     <span className="text-body-sm text-ink-2">
-                      {v.minutesWatched} min · {v.percentWatched}%
+                      {v.watchedLabel ?? `${v.minutesWatched} min`} · {v.percentWatched}%
                     </span>
                     {v.done ? <Badge tone="success">Watched</Badge> : null}
                   </li>

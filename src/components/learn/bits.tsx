@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { KIND_ICON } from "@/lib/b3";
+import { KIND_ICON, watchedLabel } from "@/lib/b3";
 import type { ItemKind, StudentItem } from "@/lib/types-b3";
 import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/ui/icon";
@@ -64,7 +64,7 @@ export function StudentItemRow({ item, href }: { item: StudentItem; href: string
           <span className={cn("text-label-lg", item.ready ? "text-ink" : "text-ink-2")}>{item.title}</span>
           <span className="text-body-sm text-ink-2">
             {item.meta}
-            {item.kind === "VIDEO" && p?.positionSeconds && !p.done ? ` · ${Math.max(1, Math.round(p.positionSeconds / 60))} min watched` : ""}
+            {item.kind === "VIDEO" && watched > 0 && !p?.done ? ` · ${watchedLabel(p?.watchedSeconds ?? ((item.durationSeconds ?? 0) * watched) / 100, item.durationSeconds)}` : ""}
           </span>
           {item.dataCost ? <span className="text-body-sm text-ink-3 sm:hidden">Data: {item.dataCost}</span> : null}
           {watched > 0 && !p?.done ? (
