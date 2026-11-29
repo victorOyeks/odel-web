@@ -3,7 +3,7 @@ import Link from "next/link";
 import { apiGet } from "@/lib/api/server";
 import { requireStudent } from "@/lib/student";
 import { addDays, mondayOf, todayLagos } from "@/lib/b4";
-import type { RecordingRow, StudentWeek } from "@/lib/types-b4";
+import type { LiveSummary, RecordingRow, StudentWeek } from "@/lib/types-b4";
 import { StudentFrame } from "@/components/student/home";
 import { ClassRow, WeekGrid } from "@/components/live/student-bits";
 import { Badge } from "@/components/ui/badge";
@@ -162,6 +162,9 @@ export default async function StudentLiveClasses({ searchParams }: PageProps<"/l
   const w = r.data;
   const from = w.from;
   const thisWeek = !asked || asked === mondayOf(today);
+  // An empty week points at the next class rather than leaving a blank page.
+  const sum = w.items.length ? null : await apiGet<LiveSummary>("/live/me/summary");
+  const next = sum?.ok ? (sum.data.liveNow ?? sum.data.next) : null;
   return frame(
     <>
       <div className="flex flex-wrap items-center gap-2">
@@ -184,6 +187,13 @@ export default async function StudentLiveClasses({ searchParams }: PageProps<"/l
       </div>
       {w.items.length ? (
         <WeekGrid from={from} items={w.items} />
+      ) : next ? (
+        <div className="flex flex-col gap-3">
+          <p className="text-body text-ink-2">{thisWeek ? "No live classes this week. Your next one:" : "No live classes that week. Your next one:"}</p>
+          <ul>
+            <ClassRow c={next} />
+          </ul>
+        </div>
       ) : (
         <section className="rounded-lg border border-line bg-surface">
           <PageState kind="empty" icon="videocam" title={thisWeek ? "No live classes this week" : "No live classes that week"} action={<ButtonLink href="/live-classes?tab=all" variant="secondary">See all classes</ButtonLink>}>

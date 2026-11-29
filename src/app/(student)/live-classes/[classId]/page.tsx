@@ -98,7 +98,7 @@ export default async function StudentLiveClass({ params }: PageProps<"/live-clas
                 ) : c.recording?.status === "NOT_RECORDED" || c.recording?.status === "NOT_FOUND" ? (
                   <p className="text-body text-ink-2">This class was not recorded. Ask {lecturerShort} or a classmate for notes; the course week has the slides and readings.</p>
                 ) : (
-                  <p className="text-body text-ink-2">{c.recording?.label ?? "The recording will be on the course page within a day."} We tell you when it is ready.</p>
+                  <p className="text-body text-ink-2">{(c.recording?.label ?? "The recording will be on the course page within a day").replace(/\.?$/, ".")} We tell you when it is ready.</p>
                 )}
               </div>
             ) : null}

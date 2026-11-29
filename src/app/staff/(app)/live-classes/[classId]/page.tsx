@@ -149,7 +149,7 @@ export default async function LiveClassPage({ params, searchParams }: PageProps<
               )}
               <div className="flex flex-wrap gap-2">
                 <ButtonLink href={`/staff/live-classes/${c.id}/attendance`} size="sm" variant={att.status === "READY" ? "primary" : "secondary"} leadingIcon="fact_check">
-                  {att.status === "READY" ? (att.namesToCheck ? `Open attendance · ${att.namesToCheck} names to check` : "Open attendance") : c.mode === "LINK" || att.status === "NOT_AVAILABLE" ? "Upload the participant list" : "Open attendance"}
+                  {att.status === "READY" ? (att.namesToCheck ? `Open attendance · ${att.namesToCheck} name${att.namesToCheck === 1 ? "" : "s"} to check` : "Open attendance") : c.mode === "LINK" || att.status === "NOT_AVAILABLE" ? "Upload the participant list" : "Open attendance"}
                 </ButtonLink>
               </div>
             </section>
@@ -163,7 +163,7 @@ export default async function LiveClassPage({ params, searchParams }: PageProps<
             <Row title="Told about the class" sub={c.told?.label ?? (c.linkStatus === "FAILED" ? "Not yet: students are told once there is a link" : "Not told (you chose not to)")} badge={c.told ? <Badge tone="success">Sent</Badge> : <Badge>Not sent</Badge>} />
             {c.reminders ? (
               <>
-                <Row title="1 day before" sub={c.reminders.dayBeforeAt ? lagosAt(c.reminders.dayBeforeAt) : "—"} badge={<ReminderBadge s={c.reminders.dayBefore} />} />
+                <Row title="1 day before" sub={c.reminders.dayBefore === "SKIPPED" ? "Not needed: the class was scheduled or moved less than a day ahead" : c.reminders.dayBeforeAt ? lagosAt(c.reminders.dayBeforeAt) : "—"} badge={<ReminderBadge s={c.reminders.dayBefore} />} />
                 <Row title="30 minutes before" sub={c.reminders.soonAt ? lagosAt(c.reminders.soonAt) : "—"} badge={<ReminderBadge s={c.reminders.soon} />} />
                 <p className="text-body-sm text-ink-2">{c.reminders.label}</p>
               </>

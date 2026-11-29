@@ -232,6 +232,7 @@ function MovePanel({ c, onClose }: { c: LiveClass; onClose: () => void }) {
           ))}
         </SelectField>
       </div>
+      <ClashBox clashes={clash?.clashes ?? []} suggestion={clash?.suggestion} onUse={(t) => { setStart(t); setClash(null); }} onAnyway={() => void submit(true)} anywayLabel="Move anyway" busy={act.busy === "anyway"} />
       <TextArea
         label="Message to students"
         value={message}
@@ -242,7 +243,6 @@ function MovePanel({ c, onClose }: { c: LiveClass; onClose: () => void }) {
         hint="Sent at once by push, bell and email with the new time. Reminders are re-timed."
         error={act.fields.message}
       />
-      <ClashBox clashes={clash?.clashes ?? []} suggestion={clash?.suggestion} onUse={(t) => { setStart(t); setClash(null); }} onAnyway={() => void submit(true)} anywayLabel="Move anyway" busy={act.busy === "anyway"} />
       <p className="text-body-sm text-ink-2">
         {c.mode === "GOOGLE_MEET" ? "The Google Calendar event moves too; the Meet link stays the same." : "The meeting link stays the same. Change the time in Teams or Zoom as well."} New time: {clock12(start)}.
       </p>

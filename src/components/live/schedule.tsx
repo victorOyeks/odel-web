@@ -165,6 +165,7 @@ function SchedulePanel({ courses, google, initialCourse, onClose }: { courses: L
         <Switch label="Repeat every week" checked={weekly} onChange={setWeekly} />
         {weekly ? <TextField label="Until" type="date" value={until} min={date} max={sem?.endsOn} onChange={(e) => setUntil(e.target.value)} error={act.fields.until} hint={preview?.untilLabel ?? undefined} /> : null}
       </div>
+      <ClashBox clashes={shownClashes} suggestion={suggestion} onUse={(t) => { setStart(t); setClash(null); }} onAnyway={clash ? () => void submit(true) : undefined} busy={act.busy === "anyway"} />
       <TextArea label="Note to students (optional)" value={note} maxLength={500} rows={3} onChange={(e) => setNote(e.target.value)} placeholder="Watch Lecture 5 first. Bring your questions on insertion and deletion." hint={`${note.length} / 500`} error={act.fields.note} />
       <RadioCards
         legend="Meeting"
@@ -208,7 +209,6 @@ function SchedulePanel({ courses, google, initialCourse, onClose }: { courses: L
           hint={pasted ? `${pasted} link · students get it only inside the join window` : "Starts with https://. Students get it only from 10 minutes before the class."}
         />
       ) : null}
-      <ClashBox clashes={shownClashes} suggestion={suggestion} onUse={(t) => { setStart(t); setClash(null); }} onAnyway={clash ? () => void submit(true) : undefined} busy={act.busy === "anyway"} />
       {mode === "GOOGLE_MEET" ? (
         <div className="flex gap-3 rounded-md bg-info-subtle p-3 text-body-sm text-ink-2">
           <Icon name="videocam" className="text-info" />
