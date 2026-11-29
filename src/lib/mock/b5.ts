@@ -200,7 +200,7 @@ interface MAttempt {
   receipt: string;
   paper: ReturnType<typeof drawPaper> | null;
   events: Map<number, { questionId: string; answer: unknown; at: string; rejected: string | null }>;
-  answers: Map<string, { seq: number; answer: unknown }>;
+  answers: Map<string, { seq: number; answer: unknown; at: string }>;
   received: number[];
   clientLastSeq: number;
   finalSeq: number | null;
@@ -2033,6 +2033,22 @@ const ackedThrough = (a: MAttempt) => {
   return n;
 };
 
+/** Sign-in's copy of her answers (docs/api-b5-cbt.md §5): highest stored seq, the run, gaps as ranges, the next seq, answers. */
+function resumeOf(a: MAttempt) {
+  const through = ackedThrough(a);
+  const lastSeq = Math.max(0, ...a.events.keys());
+  const missing: string[] = [];
+  for (let s = through + 1; s <= lastSeq && missing.length < 50; s++) {
+    if (a.events.has(s)) continue;
+    let e = s;
+    while (e + 1 <= lastSeq && !a.events.has(e + 1)) e++;
+    missing.push(s === e ? String(s) : `${s}-${e}`);
+    s = e;
+  }
+  const answers = [...a.answers].map(([questionId, v]) => ({ questionId, answer: v.answer, seq: v.seq, answeredAt: v.at })).sort((x, y) => x.seq - y.seq);
+  return { lastSeq, ackedThrough: through, nextSeq: lastSeq + 1, missing, answers };
+}
+
 async function hall(ctx: B1Ctx, b: B5): Promise<Response> {
   const { path, method, url } = ctx;
   const u = ctx.uni;
@@ -2108,6 +2124,7 @@ async function hall(ctx: B1Ctx, b: B5): Promise<Response> {
       seatNote: x.seat && x.seat.toUpperCase() !== c.seat ? `Your seat is ${c.seat}. Please move to it.` : null,
       clock: clockOf(b, c),
       serverTime: iso(t),
+      ...resumeOf(a),
     });
   }
   const tok = ctx.req.headers.get("x-cbt-token") ?? "";
@@ -2166,7 +2183,7 @@ async function hall(ctx: B1Ctx, b: B5): Promise<Response> {
       const cur = a.answers.get(ev.questionId);
       if (!cur || cur.seq < ev.seq) {
         if (ev.answer === null) a.answers.delete(ev.questionId);
-        else a.answers.set(ev.questionId, { seq: ev.seq, answer: ev.answer });
+        else a.answers.set(ev.questionId, { seq: ev.seq, answer: ev.answer, at: ev.at });
       }
       acked.push(ev.seq);
     }

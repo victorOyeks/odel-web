@@ -598,6 +598,13 @@ export interface HallSignIn {
   seatNote: string | null;
   clock: Clock;
   serverTime: string;
+  /** The server's copy of her answers (§5 "Her answers come back at sign-in"): the highest stored seq, the unbroken run, the gaps, the next seq. */
+  lastSeq?: number;
+  ackedThrough?: number;
+  nextSeq?: number;
+  missing?: (string | number)[];
+  /** Her latest stored answer per question, as the sync posted it (never a correct answer). */
+  answers?: { questionId: string; answer: unknown; seq: number; answeredAt: string | null }[];
 }
 export interface HallPaper {
   attemptId: string;

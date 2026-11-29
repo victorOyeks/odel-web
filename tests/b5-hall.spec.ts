@@ -83,6 +83,8 @@ test("exam hall: offline answers, a reload while offline, sync exactly once, tim
   await expect(page.getByText(/No internet\./)).toBeVisible();
   await expect(pill(page)).toHaveText(/Offline · 10 saved here/);
   await shot(page, "03-hall-offline");
+  // let the last move (Question 31) reach IndexedDB: the position is saved a moment after the click (answers are saved first)
+  await page.waitForTimeout(1500);
 
   // a reload (or a power cut) while offline: the page and the answers come back from this computer (E-30)
   await page.reload();
@@ -136,4 +138,54 @@ test("exam hall: offline answers, a reload while offline, sync exactly once, tim
   expect(seen.stored).toEqual(Array.from({ length: 38 }, (_, i) => i + 1));
   expect(seen.duplicates).toBe(0);
   await call(page, "DELETE", "/dev/cbt/clock");
+});
+
+// Another computer (a move, or her computer died): the new browser has nothing saved. The sign-in brings back her answers and
+// where the numbering stands, so the navigator shows them and the next answer carries on from the server's last seq.
+test("exam hall: another computer carries on with her answers and the numbering", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  await page.goto(wesley(`/exam-hall?room=${ROOM}`));
+  await call(page, "POST", "/dev/cbt/mock/hall-ready");
+  await page.reload();
+  await page.getByLabel("Matric number").fill("WU/ODL/24/0153");
+  await page.getByLabel("Slip code").fill("K7Q-2MX");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Question 1" })).toBeVisible();
+  for (let i = 0; i < 10; i++) {
+    await answerCurrent(page, i % 3);
+    await next(page);
+  }
+  await expect(page.getByText("All answers saved")).toBeVisible({ timeout: 15_000 });
+  let seen: Seen = await call(page, "GET", "/dev/cbt/mock/attempt?matric=WU/ODL/24/0153");
+  expect(seen.stored).toEqual(Array.from({ length: 10 }, (_, i) => i + 1));
+
+  // the computer dies; the invigilator gives her another one (a fresh browser: no IndexedDB, no outbox)
+  const other = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const pc2 = await other.newPage();
+  await pc2.goto(wesley(`/exam-hall?room=${ROOM}`));
+  await expect(pc2.getByRole("heading", { name: "Sign in to your exam" })).toBeVisible();
+  await pc2.getByLabel("Matric number").fill("WU/ODL/24/0153");
+  await pc2.getByLabel("Slip code").fill("K7Q-2MX");
+  await pc2.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(pc2.getByRole("heading", { name: "Question 1" })).toBeVisible();
+  await expect(pc2.getByText(/Your 10 answers are on this computer now/)).toBeVisible();
+  for (let n = 1; n <= 10; n++) await expect(pc2.getByRole("button", { name: `Question ${n}, answered` })).toBeVisible();
+  await expect(pc2.getByRole("button", { name: "Question 11, not answered" })).toBeVisible();
+  await expect(pc2.getByText(/10 of \d+ answered/).first()).toBeVisible();
+  await shot(pc2, "09-hall-another-computer");
+
+  // five more answers on the new computer
+  await pc2.getByRole("button", { name: /^Question 11,/ }).click();
+  for (let i = 0; i < 5; i++) {
+    await answerCurrent(pc2, 1);
+    await next(pc2);
+  }
+  await expect(pc2.getByText("All answers saved")).toBeVisible({ timeout: 15_000 });
+  seen = await call(pc2, "GET", "/dev/cbt/mock/attempt?matric=WU/ODL/24/0153");
+  expect(seen.stored).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
+  expect([...seen.received].sort((x, y) => x - y)).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
+  expect(seen.duplicates).toBe(0);
+  expect(seen.ackedThrough).toBe(15);
+  expect(Object.keys(seen.answers).length).toBe(15);
+  await other.close();
 });
