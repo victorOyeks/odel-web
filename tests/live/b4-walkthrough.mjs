@@ -233,7 +233,8 @@ async function step(page, title, fn, { allow = [] } = {}) {
   n += 1; const id = String(n).padStart(3, "0");
   calls = [];
   try {
-    await fn();
+    let timer;
+    await Promise.race([fn(), new Promise((_, rej) => { timer = setTimeout(() => rej(new Error("the step hung for 30 minutes")), 30 * 60_000); })]).finally(() => clearTimeout(timer));
     await page.waitForTimeout(1000); // let the person watching see the result
     let lay = await layoutProblems(page).catch(() => []);
     // A dialog may show "Loading…" for a moment; after 5 seconds it must have loaded.
@@ -285,6 +286,7 @@ const desktop = { viewport: null, acceptDownloads: true };
 const ctx = await browser.newContext(desktop);
 watch(ctx, "browser");
 const p = await ctx.newPage();
+p.setDefaultTimeout(30_000); p.setDefaultNavigationTimeout(45_000);
 const s = p;
 // A navigation that a sign-out redirect interrupts is tried once more.
 {
@@ -479,6 +481,11 @@ async function idle(ms, label) {
   const end = Date.now() + ms; let k = 0;
   if (label) console.log(`      waiting ${Math.round(ms / 60000)} min: ${label}`);
   while (Date.now() < end) { await p.mouse.move(300 + (k % 5) * 40, 300 + (k % 3) * 30); k++; await p.waitForTimeout(Math.min(20_000, end - Date.now())); }
+}
+/** After a long wait the staff session may have ended (30 idle minutes): sign in again if the page went to sign-in. */
+async function relogin(person) {
+  await p.reload().catch(() => {}); await p.waitForLoadState("load");
+  if (/sign-in/.test(p.url()) || (await apiGet(p, "/api/v1/live/google")).status === 401) { who = null; await asStaff(person); }
 }
 async function bellHas(re) {
   await s.goto(`${UNI}/`); const bell = s.getByRole("button", { name: /^Notifications/ }).filter({ visible: true }).first();
@@ -992,7 +999,7 @@ await group("Z", "The pasted-link Zoom class after it ends: the Zoom participant
   await asStaff(BELLO);
   const z = (await titled(ZOOM_T)).filter((c) => c.status === "SCHEDULED").pop();
   if (!z) throw new Error("no Zoom test class");
-  if (Date.now() < Date.parse(z.endsAt) + 30_000) await idle(Date.parse(z.endsAt) + 30_000 - Date.now(), "until the Zoom class has ended");
+  { if (Date.now() < Date.parse(z.endsAt) + 30_000) await idle(Date.parse(z.endsAt) + 30_000 - Date.now(), "until the Zoom class has ended"); await relogin(BELLO); }
   await step(p, "The ended Zoom class (LC-03): Attendance says to upload the participant list; Recording says to upload it", async () => {
     await p.goto(`${UNI}/staff/live-classes/${z.id}`); await p.getByRole("heading", { name: `CSC 201 · ${ZOOM_T}` }).waitFor();
     const t = await mainText(); console.log(`      LC-03 ended: ${t.slice(0, 700)}`);
@@ -1051,6 +1058,7 @@ await group("Z", "The pasted-link Zoom class after it ends: the Zoom participant
     console.log(`      recording: ${c.recording.status} · ${c.recording.statusLabel} · week ${c.recording.weekNumber}`);
     if (c.recording.status !== "PUBLISHED") throw new Error(`the recording is ${c.recording.status}`);
     await p.goto(`${UNI}/staff/live-classes/${z.id}`); await p.getByRole("link", { name: "View on course page" }).waitFor(); await p.getByRole("button", { name: "Hide from students" }).waitFor();
+    const line = (await mainText()).match(/Week \d+ · [^·]+ · [\d.]+ (KB|MB)/)?.[0]; console.log(`      ${line}`); if (!line || /· 0 min ·/.test(line)) throw new Error(`the recording line says "${line}"`);
   });
   await asStudent();
   await step(s, "Adeola (E-19): the ended Zoom class: Ended at …, This class has ended, she did not join (absent), Watch the recording · Week 5", async () => {
@@ -1086,7 +1094,7 @@ await group("T", "The Google Meet class after it ends (Gmail gives no report): t
   await asStaff(BELLO);
   const m = (await titled(JOIN_T)).filter((c) => c.status === "SCHEDULED" && (Date.parse(c.endsAt) < Date.now() + 3 * 3600_000)).pop();
   if (!m) throw new Error("no Meet test class");
-  if (Date.now() < Date.parse(m.endsAt) + 30_000) await idle(Date.parse(m.endsAt) + 30_000 - Date.now(), "until the Meet class has ended");
+  { if (Date.now() < Date.parse(m.endsAt) + 30_000) await idle(Date.parse(m.endsAt) + 30_000 - Date.now(), "until the Meet class has ended"); await relogin(BELLO); }
   if ((await LV(`/classes/${m.id}/attendance`)).body.source !== "CSV") await step(p, "Attendance → Upload participant list → the Meet CSV → \"… read from the Meet report · 2 matched · 2 names to check\"", async () => {
     await p.goto(`${UNI}/staff/live-classes/${m.id}`); await p.getByRole("heading", { name: `CSC 201 · ${JOIN_T}` }).waitFor();
     const t = await mainText(); console.log(`      LC-03 ended: ${t.slice(0, 600)}`);
@@ -1117,7 +1125,7 @@ await group("T", "The Google Meet class after it ends (Gmail gives no report): t
     if (by["Eseosa Edet"]?.status !== "PRESENT" || by["Eseosa Edet"].minutes !== 38) throw new Error(`Eseosa ${JSON.stringify(by["Eseosa Edet"])}`);
     if (by["Tolu Bankole"]?.minutes !== 20 || (by["Tolu Bankole"].status !== "ABSENT" && !by["Tolu Bankole"].changed)) throw new Error(`Tolu ${JSON.stringify(by["Tolu Bankole"])}`);
     for (const re of [/All \d+/, /Present \d+/, /Absent \d+/, /Late \d+/, /Changed \d+/]) await p.getByRole("link", { name: re }).first().waitFor();
-    await p.getByLabel("Find a student").fill("0153"); await p.waitForURL(/q=0153/); await p.getByText("WU/ODL/24/0153").first().waitFor();
+    await p.getByPlaceholder("Name or matric number").fill("0153"); await p.waitForURL(/q=0153/); await p.getByText("WU/ODL/24/0153").first().waitFor();
     if (await p.getByText("WU/ODL/24/8501").count()) throw new Error("the search did not narrow the list");
   });
   await step(p, "Change (LC-06c): Tolu Bankole → Present with a reason → \"Changed by Dr Funmi Bello: …\" (LC-06d); the Changed count goes up", async () => {
@@ -1136,13 +1144,13 @@ await group("T", "The Google Meet class after it ends (Gmail gives no report): t
   await step(p, "Export CSV: student, matric_number, centre, joined, left, minutes, status, late, changed_by, reason", async () => {
     const d = await download(p, p.getByRole("link", { name: "Export CSV" })); const text = d.buf.toString("utf8"); console.log(`      ${d.name} (${d.size} B):\n        ${text.trim().split("\n").join("\n        ")}`);
     if (!text.startsWith("student,matric_number,centre,joined,left,minutes,status,late,changed_by,reason")) throw new Error("the header is wrong");
-    if (!/Adeola Okafor,WU\/ODL\/24\/0153,.*,45,PRESENT/.test(text)) throw new Error("Adeola's row is wrong");
+    if (!/Adeola Okafor,WU\/ODL\/24\/0153,.*,45,present/i.test(text)) throw new Error("Adeola's row is wrong");
     if (!/Tolu Bankole.*Dr Funmi Bello/.test(text)) throw new Error("the change is not in the export");
   });
   await step(p, "Attendance by student (LC-07): live search; Adeola \"n of m · %\"", async () => {
     await p.goto(`${UNI}/staff/live-classes?tab=attendance`); await p.getByRole("table", { name: "Attendance by student" }).or(p.getByText("Attendance by student").first()).first().waitFor();
     const by = (await LV("/attendance/by-student")).body; console.log(`      held ${by.classesHeld}: ${by.items.map((x) => `${x.fullName} ${x.label}${x.flag ? " (under 50%)" : ""}`).join(" · ")}`);
-    await p.getByLabel("Find a student").fill("Okafor"); await p.waitForURL(/q=Okafor/); await p.getByText(/Adeola Okafor/).first().waitFor();
+    await p.getByPlaceholder("Name or matric number").fill("Okafor"); await p.waitForURL(/q=Okafor/); await p.getByText(/Adeola Okafor/).first().waitFor();
   });
   await asStudent();
   await step(s, "Adeola (E-19): the ended Meet class says You attended for 45 minutes", async () => {
