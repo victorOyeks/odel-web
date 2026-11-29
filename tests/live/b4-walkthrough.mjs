@@ -867,7 +867,7 @@ await group("X", "Dr Bello moves the test class to another day (Adeola is told a
     await expectText(/Cancelled by Dr Funmi Bello on \w{3} \d+ \w{3}/); await s.getByText(CANCEL_MSG).first().waitFor();
     if (await s.getByRole("button", { name: "Join class" }).count()) throw new Error("Join on a cancelled class");
     await s.goto(`${UNI}/live-classes?from=${mondayOf(c2.date)}`);
-    const day = s.getByRole("listitem", { name: new RegExp(`^TUE ${Number(c2.date.slice(8))}`) }); await day.getByRole("link", { name: new RegExp(SERIES_T.replace(/[–]/g, ".")) }).getByText("Cancelled").waitFor();
+    const day = s.getByRole("listitem", { name: new RegExp(`^TUE ${Number(c2.date.slice(8))}`) }); await day.locator(`a[href$="/live-classes/${c2.id}"]`).getByText("Cancelled").waitFor(); // this class (earlier runs leave cancelled ones on the same day)
   });
   await asStaff(BELLO);
   await step(p, "Put the class back on → \"Put the class back on?\" → \"The class is back on · students told\"", async () => {
