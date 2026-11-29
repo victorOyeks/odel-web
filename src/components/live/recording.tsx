@@ -60,7 +60,7 @@ export function RecordingCard({ c, offeringId }: { c: LiveClass; offeringId: str
       {s === "PUBLISHED" || s === "HIDDEN" ? (
         <p className="text-body-sm text-ink-2">
           Week {r.weekNumber ?? "?"}
-          {r.durationSeconds ? ` · ${Math.round(r.durationSeconds / 60)} min` : ""}
+          {r.durationSeconds ? ` · ${r.durationSeconds < 60 ? `${Math.round(r.durationSeconds)} s` : `${Math.round(r.durationSeconds / 60)} min`}` : ""}
           {r.sizeBytes ? ` · ${bytesLabel(r.sizeBytes)}` : ""}
         </p>
       ) : null}
