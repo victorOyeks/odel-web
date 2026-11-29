@@ -32,7 +32,7 @@ export default async function ExamMarkingPage({ params }: PageProps<"/staff/mark
           actions={e.status === "MARKED" ? <Badge tone="success">Marking complete</Badge> : <CompleteMarking examId={examId} can={m.canComplete || paper} label="Submit scores" />}
         />
       </div>
-      {e.status === "MARKED" ? <Banner tone="success" title="Marking complete">Scores are final for this exam; the exam officer was told. Results go to the HOD in the next phase.</Banner> : null}
+      {e.status === "MARKED" ? <Banner tone="success" title="Marking complete">Scores are final for this exam; the exam officer was told. They now show on the lecturer&apos;s result sheet under Results.</Banner> : null}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           ["Scripts", String(m.scripts), `${m.registered} registered · ${m.absent} absent`],

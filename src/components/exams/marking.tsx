@@ -73,7 +73,7 @@ export function CompleteMarking({ examId, can, label }: { examId: string; can: b
           </>
         }
       >
-        Marks can no longer change. The exam officer is told, names show from now on, and the results wait for the HOD (results come in a later phase).
+        Marks can no longer change. The exam officer is told, names show from now on, and the scores go to the lecturer&apos;s result sheet under Results.
       </Dialog>
     </>
   );
