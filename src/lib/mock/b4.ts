@@ -551,7 +551,7 @@ export async function b4Route(ctx: B1Ctx, opts: { demo: boolean }): Promise<Resp
     const x = await body<ScheduleIn>(ctx.req);
     // Half filled: 200 with the problems and no dates (the real API does the same; only Schedule shows them).
     const problems = check(x);
-    if (Object.keys(problems).length) return json(200, { dates: [], count: 0, untilLabel: null, buttonLabel: null, clashes: [], suggestion: null, problems });
+    if (Object.keys(problems).length) return json(200, { dates: [], count: 0, untilLabel: null, buttonLabel: "Schedule class", clashes: [], suggestion: null, problems });
     const dates = datesOf(x);
     const clashes = x.courseId && x.startTime ? clashesOf(x.courseId, dates, x.startTime, x.durationMinutes ?? 60) : [];
     const last = dates[dates.length - 1];

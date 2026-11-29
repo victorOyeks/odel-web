@@ -70,7 +70,7 @@ export interface SchedulePreview {
   dates: string[];
   count: number;
   untilLabel: string | null;
-  buttonLabel: string | null;
+  buttonLabel: string;
   clashes: Clash[];
   suggestion: Suggestion | null;
   /** Field → message while the sheet is half filled (no dates, no clashes then). Not shown: only Schedule shows the errors. */
