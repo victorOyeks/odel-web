@@ -32,6 +32,7 @@ import type { B1Ctx } from "./b1-util";
 import { b2PlatformRoute, b2Route, withCentreMoves } from "./b2";
 import { b3Route } from "./b3";
 import { b4Route } from "./b4";
+import { b5Route } from "./b5";
 
 interface MockSession {
   id: string;
@@ -295,7 +296,8 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
     return res;
   };
   const isBrowserNav = path.startsWith("/auth/google") || path.startsWith("/auth/microsoft") || path.startsWith("/dev/");
-  if (method !== "GET" && method !== "HEAD" && !path.startsWith("/dev/storage/")) {
+  // The exam hall (no session, the attempt token in X-Cbt-Token) and the mock's CBT dev calls need no CSRF header.
+  if (method !== "GET" && method !== "HEAD" && !path.startsWith("/dev/storage/") && !path.startsWith("/cbt/hall/") && !path.startsWith("/dev/cbt/")) {
     if (!jar["XSRF-TOKEN"] || req.headers.get("x-xsrf-token") !== jar["XSRF-TOKEN"]) {
       return withCookies(err(403, "csrf", "Your page is out of date. Refresh and try again."));
     }
@@ -562,6 +564,8 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
           for (const [k, v] of st.sessions) if (v.studentId === studentId && !(exceptCurrent && v === session)) st.sessions.delete(k);
         },
       };
+      const b5 = await b5Route(ctx, { demo: hostLabel(host) === "wesley" && process.env.ODEL_MOCK_SEED !== "empty" });
+      if (b5) return b5;
       const b4 = await b4Route(ctx, { demo: hostLabel(host) === "wesley" && process.env.ODEL_MOCK_SEED !== "empty" });
       if (b4) return b4;
       const b3 = await b3Route(ctx, { demo: hostLabel(host) === "wesley" && process.env.ODEL_MOCK_SEED !== "empty" });

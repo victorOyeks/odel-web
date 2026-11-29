@@ -1,4 +1,4 @@
-# Routes (B0 Platform base, B1 Set up a session and let students in, B2 Pay and register, B3 Teach and learn, B4 Live classes)
+# Routes (B0 Platform base, B1 Set up a session and let students in, B2 Pay and register, B3 Teach and learn, B4 Live classes, B5 Exams and CBT)
 
 Figma files: **03 Staff Web** `JTrDKm6sW4Zc3xLtiF5Abn`, **02 Student Web** `oYPXI3kMCgPu5ZKDhehy7J`, **01 Student Mobile** `BdgcGOz6MmsQAdQ3JcOiwK`, **00 Design System** `JS7iHUa012ezAnsVeuQKjd`.
 
@@ -119,3 +119,31 @@ SA-02 fields: the design has Full name, Email sender name, Web address, First ad
 - Staff and console screens were designed for desktop. Below 1024 px the side menu becomes a drawer (menu button in the top bar); below 768 px tables become stacked cards, two-column forms become one column, and button rows stack full width. Every button and link is at least 48 px tall below 768 px.
 - Sign-in screens drop the brand panel below 1024 px; the crest and name sit in a brand-coloured bar above the form.
 - Student shell: top app bar + bottom tab bar on phones and tablets (01 Student Mobile), side menu + top bar from 1024 px (02 Student Web).
+
+## B5 Exams and CBT (university host)
+
+Figma: page **D5 Exams and CBT** in 03 Staff Web, 02 Student Web, 01 Student Mobile. Contracts: odel-backend `docs/api-b5-exam.md`, `docs/api-b5-cbt.md`.
+
+| Route | Screen | Figma | Status |
+|---|---|---|---|
+| `/staff/question-banks` | XO-01 banks by course (counts by difficulty, review, status), XO-01b create a bank; the lecturer's own courses (XO-02d) | 03 · D5 XO-01 | Built |
+| `/staff/question-banks/{bankId}` (`?status=&topicId=&type=&difficulty=&q=&open=`) | XO-02 questions with status chips, filters, live search, pages; XO-02b settings; XO-02c lock / unlock with a reason; approve all; XO-03 / XO-03b / XO-03d editor (four types, marking guide that must add up); XO-03c review panel (approve, return with a comment, next awaiting review) | 03 · D5 XO-02, XO-02b, XO-02c, XO-03, XO-03b | Adapted: the editor is a side sheet; no per-question tags or "81% got it right" stats (not in the API) |
+| `/staff/question-banks/{bankId}/import` | XO-04 template, check, row report; XO-04c fix a row (re-checked), skip, add | 03 · D5 XO-04, XO-04c | Adapted: CSV or .xlsx only (no Word file: the API takes CSV/XLSX) |
+| `/staff/exams` | XO-05c exams this semester (the lecturer's LX-05 My exams), XO-05d set an exam (course, CBT or paper) | 03 · D5 XO-05c, LX-05 | Adapted: no "Online from home" mode (B10) |
+| `/staff/exams/{examId}` | XO-05 draw rules topic × difficulty (× type) with the bank's counts and the live too-few check (XO-05b), autosave; Section B answer n of m; paper exams: question paper PDF, print time, marks, scores due (XO-05e … XO-05h); publish / unpublish / delete draft | 03 · D5 XO-05, XO-05b | Built |
+| `/staff/exams/{examId}/preview?a=&b=` | XO-06 two sample papers side by side, correct options, bank letters, "Draw another" | 03 · D5 XO-06 | Built |
+| `/staff/exam-timetable` (`?tab=absentees`) | XO-07 sittings; XO-08 schedule sheet with the live plan (seats per centre, XO-08c second sitting, XO-08b special sitting for clashes, centres that do not run CBT); XO-09c absentees with make-up booking | 03 · D5 Q XO-07 … XO-08c | Adapted: a list of sittings instead of a calendar grid |
+| `/staff/exam-timetable/{slotId}` | One sitting: centres, seats given, publish, move and cancel with a message (B24), each room's console | 03 · D5 Q | Built |
+| `/staff/exam-seats` | CO-01 the coordinator's sittings (needs seats, seats given, on now, ended) | 03 · D5 R CO-01 | Built |
+| `/staff/exam-seats/{slotId}/{centreId}` | CO-02 allocate by matric order, CO-02b waiting for a seat, not eligible, confirm and send slips; CO-02c seat list and seat changes; out-of-order seats; invigilators (B9); CO-03 attendance sheet PDF | 03 · D5 R CO-02 … CO-03 | Built |
+| `/staff/exam-day` | XO-10 exam day at all centres (exam officer, admin, director; refreshes every 30 s); coordinators and invigilators: their rooms today | 03 · D5 XO-10 | Built |
+| `/staff/exam-day/{sittingId}` | CO-04 … CO-06b console: seats live every 5 s with filters by tile, start / end with confirms, pause / resume, extra time (room, one candidate E-31), move a candidate (E-30), end one exam, mark absent, incidents, hall link, session report (PDF, CSV); XO-10b read-only for the exam officer | 03 · D5 T CO-04 … CO-06b | Built |
+| `/staff/marking` | XO-09 marking progress with Remind the lecturer | 03 · D5 XO-09 | Built |
+| `/staff/marking/{examId}` | LX-01 scripts to mark per theory question, Submit scores (complete marking), results (CSV) | 03 · D5 LX-01 | Built |
+| `/staff/marking/{examId}/questions/{questionId}` (`?script=`) | LX-02 anonymous theory marking: answer, guide points, total, private comment, save and next script | 03 · D5 LX-02 | Built |
+| `/staff/marking/{examId}/scores` | LX-03 … LX-04e paper scores: download the sheet, upload, rows with errors (fix, skip), registered but missing (absent, incomplete, a score), typed scores, add | 03 · D5 LX-03 … LX-04c | Built |
+| `/exams` | X-01 exam timetable (seat, room, slip code, submitted with receipt, missed with make-up), X-03 slip PDF, E-22 not eligible | 02 · D5 S X-01, X-03, E-22 | Built |
+| `/exam-hall?room=<key>&seat=` | X-10 … X-16b, E-25 … E-31: the exam hall (no session) at 1366×768: sign-in by matric and slip code (wrong details, wrong centre, room or time, closed, not eligible), paper downloaded first, waiting for the start, navigator and flags, keyboard, server clock, five minutes left, pause overlay, offline banner while answers keep saving (IndexedDB outbox with sequence numbers), reload / power cut resume (also offline, on the same computer), time up online or offline, submit confirm and receipt, submitted while offline; the service worker keeps the page | 02 · D5 T2 X-10 … X-16b | Adapted: after a move to another computer the earlier answers are not shown there (the API does not return them; see the B5 report) |
+| `/staff/centres?centre=` | B5: the centre profile's **Runs CBT** switch | — | Built |
+| `/staff/people` | B5: the **Invigilator** role (scope: a study centre) | — | Built |
+

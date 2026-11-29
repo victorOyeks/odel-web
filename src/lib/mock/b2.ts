@@ -439,7 +439,7 @@ function feeView(b: B2, u: Uni, studentId: string): Fee | null {
 }
 
 /** A small, valid one-page PDF with lines of text (receipts and slips). */
-function pdf(name: string, lines: string[]) {
+export function pdf(name: string, lines: string[]) {
   const esc = (s: string) => s.replace(/[\\()]/g, (c) => `\\${c}`).replace(/₦/g, "NGN ").replace(/[^\x20-\x7e]/g, "-");
   const text = lines.map((l, i) => `BT /F1 ${i === 0 ? 16 : 11} Tf 56 ${780 - i * 22} Td (${esc(l)}) Tj ET`).join("\n");
   const objs = [

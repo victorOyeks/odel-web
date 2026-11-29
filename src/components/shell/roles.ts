@@ -21,6 +21,7 @@ const ROLE_ICON: Record<RoleCode, IconName> = {
   LECTURER: "menu_book",
   FACILITATOR: "groups",
   EXAM_OFFICER: "assignment",
+  INVIGILATOR: "visibility",
   HOD: "account_balance",
   DEAN: "school",
   REGISTRY: "how_to_reg",
@@ -40,6 +41,9 @@ const ADMIN_NAV: NavItem[] = [
   { label: "Courses", href: "/staff/courses", icon: "menu_book" },
   { label: "Course content", href: "/staff/teaching", icon: "play_circle" },
   { label: "Live classes", href: "/staff/live-classes", icon: "videocam" },
+  { label: "Question banks", href: "/staff/question-banks", icon: "quiz" },
+  { label: "Exams", href: "/staff/exams", icon: "assignment", also: ["/staff/exam-timetable", "/staff/exam-day"] },
+  { label: "Marking", href: "/staff/marking", icon: "grading" },
   { label: "Centres", href: "/staff/centres", icon: "location_on" },
   { label: "People & roles", href: "/staff/people", icon: "groups" },
   { label: "Academic setup", href: "/staff/academic-setup", icon: "account_tree" },
@@ -54,6 +58,25 @@ const LECTURER_NAV: NavItem[] = [
   { label: "Home", href: "/staff", icon: "home" },
   { label: "My courses", href: "/staff/teaching", icon: "menu_book" },
   { label: "Live classes", href: "/staff/live-classes", icon: "videocam" },
+  { label: "Question banks", href: "/staff/question-banks", icon: "quiz" },
+  { label: "My exams", href: "/staff/exams", icon: "assignment" },
+  { label: "Marking", href: "/staff/marking", icon: "grading" },
+];
+
+/** B5: the exam officer builds banks and exams, timetables them and follows exam day and marking. */
+const EXAM_OFFICER_NAV: NavItem[] = [
+  { label: "Home", href: "/staff", icon: "home" },
+  { label: "Question banks", href: "/staff/question-banks", icon: "quiz" },
+  { label: "Exams", href: "/staff/exams", icon: "assignment" },
+  { label: "Exam timetable", href: "/staff/exam-timetable", icon: "calendar_today" },
+  { label: "Exam day", href: "/staff/exam-day", icon: "monitor_heart" },
+  { label: "Marking", href: "/staff/marking", icon: "grading" },
+];
+
+/** B5: the invigilator runs the exam-day console at her centre. */
+const INVIGILATOR_NAV: NavItem[] = [
+  { label: "Home", href: "/staff", icon: "home" },
+  { label: "Exam day", href: "/staff/exam-day", icon: "monitor_heart" },
 ];
 
 /** B2: the coordinator decides requests and sees registrations at their centres (A-03, A-07). */
@@ -63,6 +86,8 @@ const COORDINATOR_NAV: NavItem[] = [
   { label: "Registrations", href: "/staff/registration", icon: "how_to_reg", also: ["/staff/registration/students"] },
   { label: "Course progress", href: "/staff/teaching", icon: "play_circle" },
   { label: "Live classes", href: "/staff/live-classes", icon: "videocam" },
+  { label: "Exam seats", href: "/staff/exam-seats", icon: "event_seat" },
+  { label: "Exam day", href: "/staff/exam-day", icon: "monitor_heart" },
 ];
 
 /** B2: the director reads payments and registrations; management reads payments. */
@@ -72,6 +97,8 @@ const DIRECTOR_NAV: NavItem[] = [
   { label: "Registration", href: "/staff/registration", icon: "how_to_reg" },
   { label: "Course content", href: "/staff/teaching", icon: "play_circle" },
   { label: "Live classes", href: "/staff/live-classes", icon: "videocam" },
+  { label: "Exam day", href: "/staff/exam-day", icon: "monitor_heart" },
+  { label: "Marking", href: "/staff/marking", icon: "grading" },
   { label: "Profile requests", href: "/staff/students/profile-requests", icon: "badge" },
 ];
 const MANAGEMENT_NAV: NavItem[] = [
@@ -99,6 +126,8 @@ export function staffNav(role: RoleCode | undefined): NavItem[] {
   if (role === "MANAGEMENT") return MANAGEMENT_NAV;
   if (role === "LECTURER") return LECTURER_NAV;
   if (role === "FACILITATOR") return FACILITATOR_NAV;
+  if (role === "EXAM_OFFICER") return EXAM_OFFICER_NAV;
+  if (role === "INVIGILATOR") return INVIGILATOR_NAV;
   return HOME_NAV;
 }
 

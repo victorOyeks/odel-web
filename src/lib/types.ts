@@ -40,6 +40,7 @@ export type RoleCode =
   | "LECTURER"
   | "FACILITATOR"
   | "EXAM_OFFICER"
+  | "INVIGILATOR"
   | "HOD"
   | "DEAN"
   | "REGISTRY"

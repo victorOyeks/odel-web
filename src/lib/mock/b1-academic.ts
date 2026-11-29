@@ -141,6 +141,7 @@ function centreView(u: Uni, id: string) {
     seats: rooms.reduce((a, r) => a + r.seats, 0),
     computers: rooms.reduce((a, r) => a + r.computers, 0),
     students: u.students.filter((s) => s.centreCode === c.code).length,
+    runsCbt: c.runsCbt ?? rooms.some((r) => r.computers > 0),
   };
 }
 
@@ -919,7 +920,14 @@ export async function academicRoute(ctx: B1Ctx): Promise<Response | null> {
     if (id && !c) return notFound("that centre");
     if (method === "GET" && c) return json(200, { ...centreView(u, c.id), roomsList: u.rooms.filter((r) => r.centreId === c.id).map(({ centreId: _x, ...r }) => (void _x, r)) });
     if (method === "POST" || method === "PUT") {
-      const b = await body<{ name?: string; code?: string; address?: string; state?: string; phone?: string }>(ctx.req);
+      const b = await body<{ name?: string; code?: string; address?: string; state?: string; phone?: string; runsCbt?: boolean }>(ctx.req);
+      if (c && method === "PUT" && typeof b.runsCbt === "boolean") {
+        c.runsCbt = b.runsCbt;
+        if (b.name === undefined) {
+          record(ctx, "CENTRE_UPDATED", `Changed ${c.name} · Runs CBT: ${b.runsCbt ? "on" : "off"}`);
+          return json(200, centreView(u, c.id));
+        }
+      }
       const fields: Record<string, string> = {};
       if (!b.name?.trim()) fields.name = "Enter the centre's name.";
       if (!/^[A-Za-z0-9]{2,6}$/.test(b.code ?? "")) fields.code = "Use 2 to 6 letters or digits, like AKR.";

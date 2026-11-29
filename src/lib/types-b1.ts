@@ -187,6 +187,8 @@ export interface Centre {
   seats: number;
   computers: number;
   students: number;
+  /** B5: the centre takes computer-based exams (academic-service switch). */
+  runsCbt?: boolean;
 }
 
 export interface Room {
@@ -329,6 +331,7 @@ export type StaffRoleCode =
   | "FACILITATOR"
   | "EXAM_OFFICER"
   | "CENTRE_COORDINATOR"
+  | "INVIGILATOR"
   | "HOD"
   | "DEAN"
   | "ODEL_DIRECTOR"

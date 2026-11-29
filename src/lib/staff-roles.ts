@@ -6,6 +6,7 @@ export const STAFF_ROLES: { role: StaffRoleCode; label: string; scopes: StaffSco
   { role: "FACILITATOR", label: "Facilitator", scopes: ["DEPARTMENT", "COURSE", "FACULTY", "UNIVERSITY"] },
   { role: "EXAM_OFFICER", label: "Exam officer", scopes: ["FACULTY", "DEPARTMENT", "COURSE", "UNIVERSITY"] },
   { role: "CENTRE_COORDINATOR", label: "Centre coordinator", scopes: ["CENTRE"] },
+  { role: "INVIGILATOR", label: "Invigilator", scopes: ["CENTRE"] },
   { role: "HOD", label: "Head of Department", scopes: ["DEPARTMENT"] },
   { role: "DEAN", label: "Dean", scopes: ["FACULTY"] },
   { role: "ODEL_DIRECTOR", label: "ODeL director", scopes: ["UNIVERSITY"] },
