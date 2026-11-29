@@ -199,8 +199,10 @@ interface MAttempt {
   revoked: Set<string>;
   receipt: string;
   paper: ReturnType<typeof drawPaper> | null;
-  events: Map<number, { questionId: string; answer: unknown; at: string; rejected: string | null }>;
+  events: Map<number, { questionId: string; answer: unknown; flag?: boolean; at: string; rejected: string | null }>;
   answers: Map<string, { seq: number; answer: unknown; at: string }>;
+  /** "Flag for review" per question, the newest flag event wins (never an answer, never marked). */
+  flags?: Map<string, { seq: number; flagged: boolean }>;
   received: number[];
   clientLastSeq: number;
   finalSeq: number | null;
@@ -2033,20 +2035,27 @@ const ackedThrough = (a: MAttempt) => {
   return n;
 };
 
-/** Sign-in's copy of her answers (docs/api-b5-cbt.md §5): highest stored seq, the run, gaps as ranges, the next seq, answers. */
-function resumeOf(a: MAttempt) {
-  const through = ackedThrough(a);
-  const lastSeq = Math.max(0, ...a.events.keys());
+/** The gaps above the unbroken run up to {@code upTo}, as the real service gives them: ranges "6-7" or "9", at most 50. */
+function gapRanges(a: MAttempt, through: number, upTo: number): string[] {
   const missing: string[] = [];
-  for (let s = through + 1; s <= lastSeq && missing.length < 50; s++) {
+  for (let s = through + 1; s <= upTo && missing.length < 50; s++) {
     if (a.events.has(s)) continue;
     let e = s;
-    while (e + 1 <= lastSeq && !a.events.has(e + 1)) e++;
+    while (e + 1 <= upTo && !a.events.has(e + 1)) e++;
     missing.push(s === e ? String(s) : `${s}-${e}`);
     s = e;
   }
+  return missing;
+}
+
+/** Sign-in's copy of her answers (docs/api-b5-cbt.md §5): highest stored seq, the run, gaps as ranges, the next seq, answers, flags. */
+function resumeOf(a: MAttempt) {
+  const through = ackedThrough(a);
+  const lastSeq = Math.max(0, ...a.events.keys());
+  const missing = gapRanges(a, through, lastSeq);
   const answers = [...a.answers].map(([questionId, v]) => ({ questionId, answer: v.answer, seq: v.seq, answeredAt: v.at })).sort((x, y) => x.seq - y.seq);
-  return { lastSeq, ackedThrough: through, nextSeq: lastSeq + 1, missing, answers };
+  const flagged = [...(a.flags ?? new Map<string, { seq: number; flagged: boolean }>())].filter(([, v]) => v.flagged).map(([questionId, v]) => ({ questionId, seq: v.seq })).sort((x, y) => x.seq - y.seq);
+  return { lastSeq, ackedThrough: through, nextSeq: lastSeq + 1, missing, answers, flagged };
 }
 
 async function hall(ctx: B1Ctx, b: B5): Promise<Response> {
@@ -2098,7 +2107,7 @@ async function hall(ctx: B1Ctx, b: B5): Promise<Response> {
     let credited = 0;
     const resumed = !!a;
     if (!a) {
-      a = { id: uid(), candId: c.id, token: uid(), revoked: new Set(), receipt: `CBT-${slipFor(`r:${c.id}`).slice(0, 4)}-${String(1000 + Math.floor(rng(c.id)() * 9000))}`, paper: null, events: new Map(), answers: new Map(), received: [], clientLastSeq: 0, finalSeq: null, submittedAt: null, lastContact: t, credited: 0, syncedLate: false };
+      a = { id: uid(), candId: c.id, token: uid(), revoked: new Set(), receipt: `CBT-${slipFor(`r:${c.id}`).slice(0, 4)}-${String(1000 + Math.floor(rng(c.id)() * 9000))}`, paper: null, events: new Map(), answers: new Map(), flags: new Map(), received: [], clientLastSeq: 0, finalSeq: null, submittedAt: null, lastContact: t, credited: 0, syncedLate: false };
       b.attempts.push(a);
     } else {
       if (a.token) a.revoked.add(a.token);
@@ -2145,7 +2154,7 @@ async function hall(ctx: B1Ctx, b: B5): Promise<Response> {
     return json(200, { receiptCode: a.receipt, submitted: !!a.submittedAt, submittedAt: a.submittedAt ? iso(a.submittedAt) : null, submittedLabel: a.submittedAt ? `${day(a.submittedAt)} · ${time(a.submittedAt)}` : null, answered: a.answers.size, questions: a.paper?.questions.length ?? 0, emailed: !!a.submittedAt, syncedLate: a.syncedLate, state: liveState(b, c) });
   }
   if (path === "/cbt/hall/sync" && method === "POST") {
-    const x = await body<{ events?: { seq: number; questionId: string; answer: unknown; at: string }[]; lastSeq?: number | null; final?: boolean; finalSeq?: number | null }>(ctx.req);
+    const x = await body<{ events?: { seq: number; questionId: string; answer?: unknown; flag?: boolean | null; at: string }[]; lastSeq?: number | null; final?: boolean; finalSeq?: number | null }>(ctx.req);
     a.lastContact = t;
     if (typeof x.lastSeq === "number" && x.lastSeq > a.clientLastSeq) a.clientLastSeq = x.lastSeq;
     const ck = clockOf(b, c);
@@ -2169,27 +2178,35 @@ async function hall(ctx: B1Ctx, b: B5): Promise<Response> {
         else acked.push(ev.seq);
         continue;
       }
+      const isFlag = typeof ev.flag === "boolean" ? ev.flag : undefined;
       let why: string | null = null;
       if (!onPaper.has(ev.questionId)) why = "not_on_paper";
       else if (ck.status === "WAITING") why = "not_started";
       else if (a.submittedAt || (a.finalSeq !== null && ev.seq > a.finalSeq)) why = "submitted";
       else if (Date.parse(ev.at) > hardEnd) why = "after_time";
-      else if (typeof (ev.answer as { text?: string } | null)?.text === "string" && (ev.answer as { text: string }).text.length > 20_000) why = "answer_too_long";
-      a.events.set(ev.seq, { questionId: ev.questionId, answer: ev.answer, at: ev.at, rejected: why });
+      else if (isFlag === undefined && typeof (ev.answer as { text?: string } | null)?.text === "string" && (ev.answer as { text: string }).text.length > 20_000) why = "answer_too_long";
+      a.events.set(ev.seq, { questionId: ev.questionId, answer: isFlag === undefined ? (ev.answer ?? null) : null, flag: isFlag, at: ev.at, rejected: why });
       if (why) {
         rejected.push({ seq: ev.seq, reason: why });
         continue;
       }
+      if (isFlag !== undefined) {
+        // a flag event: never an answer (docs/api-b5-cbt.md §5)
+        a.flags ??= new Map();
+        const f = a.flags.get(ev.questionId);
+        if (!f || f.seq < ev.seq) a.flags.set(ev.questionId, { seq: ev.seq, flagged: isFlag });
+        acked.push(ev.seq);
+        continue;
+      }
       const cur = a.answers.get(ev.questionId);
       if (!cur || cur.seq < ev.seq) {
-        if (ev.answer === null) a.answers.delete(ev.questionId);
+        if (ev.answer == null) a.answers.delete(ev.questionId);
         else a.answers.set(ev.questionId, { seq: ev.seq, answer: ev.answer, at: ev.at });
       }
       acked.push(ev.seq);
     }
     const through = ackedThrough(a);
-    const missing: number[] = [];
-    for (let s = through + 1; s <= a.clientLastSeq && missing.length < 200; s++) if (!a.events.has(s)) missing.push(s);
+    const missing = gapRanges(a, through, Math.max(a.clientLastSeq, a.finalSeq ?? 0));
     if (a.finalSeq !== null && !a.submittedAt && through >= a.finalSeq) {
       a.submittedAt = t;
       a.syncedLate = ck.status === "ENDED" && t > hardEnd;
@@ -2238,7 +2255,7 @@ async function dev(ctx: B1Ctx, b: B5): Promise<Response | null> {
     if (!a) return notFound("an attempt for that matric number");
     const counts = new Map<number, number>();
     a.received.forEach((s) => counts.set(s, (counts.get(s) ?? 0) + 1));
-    return json(200, { attemptId: a.id, received: a.received, stored: [...a.events.keys()].sort((x, y) => x - y), ackedThrough: ackedThrough(a), duplicates: [...counts.values()].filter((v) => v > 1).length, answers: Object.fromEntries([...a.answers].map(([k, v]) => [k, v.answer])), finalSeq: a.finalSeq, submitted: !!a.submittedAt, syncedLate: a.syncedLate });
+    return json(200, { attemptId: a.id, received: a.received, stored: [...a.events.keys()].sort((x, y) => x - y), ackedThrough: ackedThrough(a), duplicates: [...counts.values()].filter((v) => v > 1).length, answers: Object.fromEntries([...a.answers].map(([k, v]) => [k, v.answer])), flagged: [...(a.flags ?? new Map<string, { seq: number; flagged: boolean }>())].filter(([, v]) => v.flagged).map(([k]) => k), finalSeq: a.finalSeq, submitted: !!a.submittedAt, syncedLate: a.syncedLate });
   }
   return null;
 }

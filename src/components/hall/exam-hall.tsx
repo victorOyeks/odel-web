@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { Clock, HallPaper, HallRoom, HallSignIn, PaperQuestion, SyncResult } from "@/lib/types-b5";
 import type { PublicTenant } from "@/lib/types";
-import { credentialHash, deviceId, dropEvents, getAttempts, getPaper, outbox, outboxCount, planResume, putAttempt, putPaper, replaceOutbox, saveAnswer, type HallAttempt } from "@/lib/hall/store";
+import { credentialHash, deviceId, dropEvents, getAttempts, getPaper, outbox, outboxCount, planResume, putAttempt, putPaper, replaceOutbox, saveAnswer, saveFlag, savePosition, type HallAttempt } from "@/lib/hall/store";
 import { Logo } from "@/components/ui/logo";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
@@ -91,7 +91,10 @@ export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hall
     const p = queue.current.then(async () => {
       const cur = aRef.current;
       if (!cur) return null;
-      const next = await fn(cur);
+      let next = await fn(cur);
+      // the question she is on moves at once (go, below), outside this queue: a change that started before the move keeps it
+      const latest = aRef.current;
+      if (latest && latest.attemptId === next.attemptId && latest.current !== next.current) next = { ...next, current: latest.current };
       aRef.current = next;
       setA(next);
       return next;
@@ -122,7 +125,7 @@ export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hall
         const r = await hallFetch<SyncResult>(
           "POST",
           "/sync",
-          { events: evs.map((e) => ({ seq: e.seq, questionId: e.questionId, answer: e.answer, at: e.at })), lastSeq: cur.nextSeq - 1, final: cur.final, finalSeq: cur.final ? cur.finalSeq : null, offlineSince: offlineSince.current ? new Date(offlineSince.current).toISOString() : null },
+          { events: evs.map((e) => (typeof e.flag === "boolean" ? { seq: e.seq, questionId: e.questionId, flag: e.flag, at: e.at } : { seq: e.seq, questionId: e.questionId, answer: e.answer, at: e.at })), lastSeq: cur.nextSeq - 1, final: cur.final, finalSeq: cur.final ? cur.finalSeq : null, offlineSince: offlineSince.current ? new Date(offlineSince.current).toISOString() : null },
           cur.token,
         );
         if (r.network) {
@@ -333,10 +336,11 @@ export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hall
     let restored = 0;
     if (s.resumed && typeof s.lastSeq === "number") {
       const pend = kept ? await outbox(s.attemptId, 100_000) : [];
-      const plan = planResume(s.attemptId, kept ? kept.nextSeq : 1, pend, { lastSeq: s.lastSeq, nextSeq: s.nextSeq ?? s.lastSeq + 1, missing: s.missing ?? [], answers: s.answers ?? [] }, s.serverTime);
+      const plan = planResume(s.attemptId, kept ? kept.nextSeq : 1, pend, { lastSeq: s.lastSeq, nextSeq: s.nextSeq ?? s.lastSeq + 1, missing: s.missing ?? [], answers: s.answers ?? [], flagged: s.flagged ?? [] }, s.serverTime);
       if (!kept) restored = Object.keys(plan.answers).length;
       next.nextSeq = plan.nextSeq;
       next.answers = plan.answers;
+      next.flags = plan.flags;
       next.movedNote = null;
       await replaceOutbox(next, plan.outbox);
     }
@@ -411,16 +415,24 @@ export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hall
     const cur = questions[a?.current ?? 0];
     if (cur?.type === "THEORY") flushText(cur.questionId);
     const n = Math.max(0, Math.min(questions.length - 1, i));
-    void mutate((x) => {
-      const y = { ...x, current: n };
-      return putAttempt(y).then(() => y);
+    const x = aRef.current;
+    if (!x || x.current === n) return;
+    // saved at once, not behind answers still being saved: a reload right after the move comes back on this question
+    const y = { ...x, current: n };
+    aRef.current = y;
+    setA(y);
+    void savePosition(y.attemptId, n);
+  };
+  // A flag is a numbered change like an answer, so it reaches the server and follows her to another computer (never marked).
+  const toggleFlag = (qid: string) => {
+    const cur = aRef.current;
+    if (!cur || cur.final) return;
+    void mutate((x) => saveFlag(x, qid, x.flags.indexOf(qid) < 0, new Date(Date.now() + x.offsetMs).toISOString())).then(() => {
+      void refreshPending();
+      if (debounce.current) clearTimeout(debounce.current);
+      debounce.current = setTimeout(() => void syncNow(), 300);
     });
   };
-  const toggleFlag = (qid: string) =>
-    void mutate((x) => {
-      const y = { ...x, flags: x.flags.indexOf(qid) >= 0 ? x.flags.filter((f) => f !== qid) : x.flags.concat(qid) };
-      return putAttempt(y).then(() => y);
-    });
 
   // ------------------------------------------------------------ screens
   const header = (

@@ -605,6 +605,8 @@ export interface HallSignIn {
   missing?: (string | number)[];
   /** Her latest stored answer per question, as the sync posted it (never a correct answer). */
   answers?: { questionId: string; answer: unknown; seq: number; answeredAt: string | null }[];
+  /** The questions she flagged for review (answered or not), with the seq of the flag event; never an answer. */
+  flagged?: { questionId: string; seq: number }[];
 }
 export interface HallPaper {
   attemptId: string;
@@ -619,7 +621,8 @@ export interface HallPaper {
 export interface SyncResult {
   acked: number[];
   ackedThrough: number;
-  missing: number[];
+  /** Gaps as ranges "6-7" or "9" (the real service); plain numbers are accepted too. */
+  missing: (string | number)[];
   rejected?: { seq: number; reason: string }[];
   serverTime: string;
   clock: Clock;

@@ -26,6 +26,7 @@ interface Seen {
   ackedThrough: number;
   duplicates: number;
   answers: Record<string, { optionIds?: string[] }>;
+  flagged: string[];
   finalSeq: number | null;
   submitted: boolean;
   syncedLate: boolean;
@@ -83,10 +84,9 @@ test("exam hall: offline answers, a reload while offline, sync exactly once, tim
   await expect(page.getByText(/No internet\./)).toBeVisible();
   await expect(pill(page)).toHaveText(/Offline · 10 saved here/);
   await shot(page, "03-hall-offline");
-  // let the last move (Question 31) reach IndexedDB: the position is saved a moment after the click (answers are saved first)
-  await page.waitForTimeout(1500);
 
-  // a reload (or a power cut) while offline: the page and the answers come back from this computer (E-30)
+  // a reload (or a power cut) right after the last move, while offline: the page, the answers and the question she was on
+  // (Question 31, saved the moment she moved) come back from this computer (E-30)
   await page.reload();
   await expect(page.getByRole("heading", { name: /Welcome back, Adeola/ })).toBeVisible({ timeout: 20_000 });
   await shot(page, "04-hall-resume-offline");
@@ -187,5 +187,71 @@ test("exam hall: another computer carries on with her answers and the numbering"
   expect(seen.duplicates).toBe(0);
   expect(seen.ackedThrough).toBe(15);
   expect(Object.keys(seen.answers).length).toBe(15);
+  await other.close();
+});
+
+// Flags follow her too: "flag for review" is a numbered change sent to the server like an answer, so another computer shows the
+// same flags, a flagged question with no answer included, and a flag never counts as an answer.
+test("exam hall: flags for review follow her to another computer", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  await page.goto(wesley(`/exam-hall?room=${ROOM}`));
+  await call(page, "POST", "/dev/cbt/mock/hall-ready");
+  await page.reload();
+  await page.getByLabel("Matric number").fill("WU/ODL/24/0153");
+  await page.getByLabel("Slip code").fill("K7Q-2MX");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Question 1" })).toBeVisible();
+  const flagButton = page.getByRole("button", { name: /Flag for review|Unflag/ });
+
+  // Q1 answered + flagged; Q2 answered, flagged then unflagged; Q3 flagged, not answered; Q4 answered + flagged
+  await answerCurrent(page, 0);
+  await flagButton.click();
+  await expect(page.getByText("Flagged for review")).toBeVisible();
+  await next(page);
+  await answerCurrent(page, 1);
+  await flagButton.click();
+  await expect(flagButton).toHaveAttribute("aria-pressed", "true");
+  await flagButton.click();
+  await expect(flagButton).toHaveAttribute("aria-pressed", "false");
+  await next(page);
+  await expect(page.getByRole("heading", { name: "Question 3" })).toBeVisible();
+  await flagButton.click();
+  await next(page);
+  await answerCurrent(page, 2);
+  await flagButton.click();
+  await expect(page.getByRole("button", { name: "Question 4, answered, flagged", exact: true })).toBeVisible();
+  await expect(page.getByText("All answers saved")).toBeVisible({ timeout: 15_000 });
+  const seen: Seen = await call(page, "GET", "/dev/cbt/mock/attempt?matric=WU/ODL/24/0153");
+  expect(seen.flagged).toHaveLength(3);
+  expect(Object.keys(seen.answers).length).toBe(3);
+  // 3 answers + 5 flag changes, every seq once
+  expect(seen.stored).toEqual(Array.from({ length: 8 }, (_, i) => i + 1));
+  expect(seen.duplicates).toBe(0);
+
+  // another computer (a fresh browser): the sign-in brings the 3 flags back into the navigator
+  const other = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const pc2 = await other.newPage();
+  await pc2.goto(wesley(`/exam-hall?room=${ROOM}`));
+  await expect(pc2.getByRole("heading", { name: "Sign in to your exam" })).toBeVisible();
+  await pc2.getByLabel("Matric number").fill("WU/ODL/24/0153");
+  await pc2.getByLabel("Slip code").fill("K7Q-2MX");
+  await pc2.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(pc2.getByRole("heading", { name: "Question 1" })).toBeVisible();
+  await expect(pc2.getByRole("button", { name: "Question 1, answered, flagged", exact: true })).toBeVisible();
+  await expect(pc2.getByRole("button", { name: "Question 2, answered", exact: true })).toBeVisible();
+  await expect(pc2.getByRole("button", { name: "Question 3, not answered, flagged", exact: true })).toBeVisible();
+  await expect(pc2.getByRole("button", { name: "Question 4, answered, flagged", exact: true })).toBeVisible();
+  await expect(pc2.getByRole("button", { name: /, flagged$/ })).toHaveCount(3);
+  await expect(pc2.getByText("Flagged for review")).toBeVisible();
+  await shot(pc2, "10-hall-flags-another-computer");
+
+  // unflag Q1 on the new computer: it carries on the numbering and the server agrees
+  await pc2.getByRole("button", { name: "Unflag" }).click();
+  await expect(pc2.getByRole("button", { name: "Question 1, answered", exact: true })).toBeVisible();
+  await expect(pc2.getByText("All answers saved")).toBeVisible({ timeout: 15_000 });
+  const after: Seen = await call(pc2, "GET", "/dev/cbt/mock/attempt?matric=WU/ODL/24/0153");
+  expect(after.flagged).toHaveLength(2);
+  expect(after.stored).toEqual(Array.from({ length: 9 }, (_, i) => i + 1));
+  expect(Object.keys(after.answers).length).toBe(3);
   await other.close();
 });
