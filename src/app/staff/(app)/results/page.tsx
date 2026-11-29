@@ -9,6 +9,7 @@ import { EmptyCard, LoadFailed } from "@/components/staff/load-state";
 import { InboxView } from "@/components/results/inbox";
 import { SheetList } from "@/components/results/sheet-list";
 import { ResultsTabs } from "@/components/results/tabs";
+import { Flash } from "@/components/results/flash";
 
 export const metadata: Metadata = { title: "Results" };
 
@@ -44,6 +45,7 @@ export default async function ResultsHome({ searchParams }: PageProps<"/staff/re
     <>
       <PageHeader title={`Results approvals · ${inbox.data.stepLabel ?? ""}`} subtitle={`${list.ok ? list.data.semester?.label ?? "" : ""} · approve a course or a whole ${inbox.data.step === "DIRECTOR" ? "faculty" : "department"}, or return a sheet to its lecturer with a comment.`} />
       <ResultsTabs active="home" />
+      <Flash sp={sp} />
       <InboxView inbox={inbox.data} semesterId={semesterId} settings={settings.ok ? settings.data : null} />
     </>
   );

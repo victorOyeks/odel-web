@@ -11,6 +11,7 @@ import { TextLink } from "@/components/ui/nav-bits";
 import { BulkApprove, ReturnSheets } from "@/components/results/approvals";
 import { nextAfter } from "@/components/results/inbox";
 import { ResultsTabs } from "@/components/results/tabs";
+import { Flash } from "@/components/results/flash";
 
 export const metadata: Metadata = { title: "Results summary" };
 
@@ -40,6 +41,7 @@ export default async function SummaryPage({ searchParams }: PageProps<"/staff/re
     <>
       <PageHeader title={byDept ? `Departments · ${d.rows.length ? "faculty summary" : ""}` : "Faculties · results summary"} subtitle={`${d.semester?.label ?? ""} · status is the least advanced course sheet of each row; "approved here" counts sheets past your step.`} />
       <ResultsTabs active="summary" />
+      <Flash sp={sp} />
       {asked && role !== "DEAN" ? <TextLink href="/staff/results/summary">← All faculties</TextLink> : null}
       {d.totals ? (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

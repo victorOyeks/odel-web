@@ -318,8 +318,8 @@ function seed(demo: boolean): B6 {
     const rows: Row[] = who.map((sid) => {
       const fx = FIXED[sid]?.[code];
       const h = hash(sid + code);
-      const ca = fx ? fx[0] : 12 + (h % 15);
-      const exam = fx ? fx[1] : 26 + ((h >> 4) % 36);
+      const ca = fx ? fx[0] : level === 400 ? 18 + (h % 10) : 12 + (h % 15);
+      const exam = fx ? fx[1] : level === 400 ? 40 + ((h >> 4) % 25) : 26 + ((h >> 4) % 36);
       return { sid, ca, exam, examSource: "EXAM", examStatus: "SCORED", decision: null, changed: false };
     });
     return { id: `sh-${code.replace(" ", "").toLowerCase()}`, code, title, units, level, lecturer, dept, status: "DRAFT", step: null, caSource: "TYPED", rows, timeline: [], returned: null, submittedAt: null, updatedAt: now };
@@ -1536,11 +1536,11 @@ export async function b6Route(ctx: B1Ctx, opts: { demo: boolean }): Promise<Resp
       if (b.scheduled) return err(409, "already_scheduled", `Publishing is already set for ${at(b.scheduled.at)}. Cancel it first to choose another time.`);
       b.scheduled = { id: uid(), at: t, by: w.name };
       audit(b, w, "RESULTS_PUBLISH_SCHEDULED", null, `${w.name} set publishing for ${at(t)}`, null, { at: iso(t) });
-      return json(201, { id: b.scheduled.id, status: "SCHEDULED", scheduledFor: iso(t), scheduledLabel: at(t), released: 0, held: 0, sheets: b.sheets.filter((s) => s.status === "APPROVED").length, message: `Results will be published on ${at(t)}` });
+      return json(201, { id: b.scheduled.id, status: "SCHEDULED", scheduledFor: iso(t), scheduledLabel: at(t), released: 0, held: 0, sheets: b.sheets.filter((s) => s.status === "APPROVED").length, message: `Results will be published on ${at(t)}.` });
     }
     const p = publishNow(b, w.name)!;
     audit(b, w, "RESULTS_PUBLISHED", null, `${w.name} published ${SEM_LABEL}: ${p.released} released, ${p.held} held`, null, { released: p.released, held: p.held, sheets: p.sheets });
-    return json(201, { id: p.id, status: "PUBLISHED", publishedAt: iso(p.at), released: p.released, held: p.held, sheets: p.sheets, message: `Published · ${p.released} students told${p.held ? ` · ${p.held} held` : ""}` });
+    return json(201, { id: p.id, status: "PUBLISHED", publishedAt: iso(p.at), released: p.released, held: p.held, sheets: p.sheets, message: `${p.released} ${p.released === 1 ? "student's results" : "students' results"} published · ${p.held} held` });
   }
   if ((m = path.match(/^\/results\/publish\/([^/]+)$/)) && method === "DELETE") {
     if (w.role !== "ODEL_DIRECTOR") return publisherOnly();

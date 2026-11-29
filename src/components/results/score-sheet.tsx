@@ -4,7 +4,6 @@
 // absent or incomplete, live totals and grades, RS-03 preview, RS-04 submit with a confirm (then locked), RS-05/05b submitted and
 // its timeline, RS-06/06b/06c returned: fix, answer, resubmit; RS-07 request a change after submitting; RS-08b approve or return.
 import { useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { api } from "@/lib/api/client";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/cn";
@@ -25,7 +24,6 @@ const SIZE = 25;
 const half = (v: string) => /^\d{1,3}(\.5|\.0)?$/.test(v.trim());
 
 export function ScoreSheet({ initial, nextStep }: { initial: Sheet; nextStep: string }) {
-  const router = useRouter();
   const [s, setS] = useState(initial);
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
@@ -41,6 +39,12 @@ export function ScoreSheet({ initial, nextStep }: { initial: Sheet; nextStep: st
   const reload = async () => {
     const r = await api<Sheet>("GET", `/results/sheets/${s.id}`);
     if (r.ok) setS(r.data);
+  };
+  // RS-06b: rows she fixes on a returned sheet are marked Changed (the API marks only rows a change request altered)
+  const [fixed, setFixed] = useState<Set<string>>(() => new Set());
+  const savedRow = async (studentId: string) => {
+    if (s.status === "RETURNED") setFixed((x) => new Set(x).add(studentId));
+    await reload();
   };
 
   const needle = q.trim().toLowerCase();
@@ -148,14 +152,14 @@ export function ScoreSheet({ initial, nextStep }: { initial: Sheet; nextStep: st
             </thead>
             <tbody>
               {shown.map((r) => (
-                <RowLine key={r.studentId} sheet={s} r={r} editable={editable} onSaved={reload} onDecide={() => setDeciding(r)} onChange={() => setChanging(r)} />
+                <RowLine key={r.studentId} sheet={s} r={r} editable={editable} fixed={fixed.has(r.studentId)} onSaved={() => savedRow(r.studentId)} onDecide={() => setDeciding(r)} onChange={() => setChanging(r)} />
               ))}
             </tbody>
           </table>
         </div>
         <ul className="flex flex-col gap-3 md:hidden" aria-label={`${s.course.code} scores`}>
           {shown.map((r) => (
-            <RowCard key={r.studentId} sheet={s} r={r} editable={editable} onSaved={reload} onDecide={() => setDeciding(r)} onChange={() => setChanging(r)} />
+            <RowCard key={r.studentId} sheet={s} r={r} editable={editable} fixed={fixed.has(r.studentId)} onSaved={() => savedRow(r.studentId)} onDecide={() => setDeciding(r)} onChange={() => setChanging(r)} />
           ))}
         </ul>
         {!rows.length ? <p className="rounded-lg border border-line bg-surface p-4 text-body text-ink-2">No student matches. Clear the search to see everyone.</p> : null}
@@ -235,14 +239,15 @@ export function ScoreSheet({ initial, nextStep }: { initial: Sheet; nextStep: st
           r={deciding}
           onClose={() => setDeciding(null)}
           onDone={async (msg) => {
+            const id = deciding.studentId;
             setDeciding(null);
             setNotice(msg);
-            await reload();
+            await savedRow(id);
           }}
         />
       ) : null}
       {changing ? <ChangePanel sheet={s} r={changing} onClose={() => setChanging(null)} onDone={(msg) => { setChanging(null); setNotice(msg); }} /> : null}
-      <SubmitPanel open={submitOpen} sheet={s} onClose={() => setSubmitOpen(false)} onDone={(x, msg) => { setSubmitOpen(false); setS(x); setNotice(msg); router.refresh(); }} />
+      <SubmitPanel open={submitOpen} sheet={s} onClose={() => setSubmitOpen(false)} onDone={(x, msg) => { setSubmitOpen(false); setS(x); setNotice(msg); }} />
       <UploadPanel open={uploadOpen} sheet={s} onClose={() => setUploadOpen(false)} onDone={(x, msg) => { setUploadOpen(false); setS(x); setNotice(msg); }} />
     </div>
   );
@@ -299,10 +304,10 @@ function useRowBits(sheet: Sheet, r: SheetRow, editable: boolean, onSaved: () =>
   return { ca, ex, examLocked, total, grade };
 }
 
-function Notes({ r, editable, sheet, onDecide, onChange }: { r: SheetRow; editable: boolean; sheet: Sheet; onDecide: () => void; onChange: () => void }) {
+function Notes({ r, editable, sheet, onDecide, onChange, fixed }: { r: SheetRow; editable: boolean; sheet: Sheet; onDecide: () => void; onChange: () => void; fixed?: boolean }) {
   return (
     <span className="flex flex-wrap items-center justify-end gap-2">
-      {r.changed ? <Badge tone="info">Changed</Badge> : null}
+      {r.changed || fixed ? <Badge tone="info">Changed</Badge> : null}
       {r.decision === "INCOMPLETE" ? <Badge tone="neutral">Incomplete</Badge> : null}
       {r.decision === "ABSENT" ? <Badge tone="warning">Absent</Badge> : null}
       {r.flag && !r.decision ? <span className="text-body-sm text-danger">{r.flag}</span> : null}
@@ -320,7 +325,7 @@ function Notes({ r, editable, sheet, onDecide, onChange }: { r: SheetRow; editab
   );
 }
 
-function RowLine({ sheet, r, editable, onSaved, onDecide, onChange }: { sheet: Sheet; r: SheetRow; editable: boolean; onSaved: () => Promise<void>; onDecide: () => void; onChange: () => void }) {
+function RowLine({ sheet, r, editable, onSaved, onDecide, onChange, fixed }: { sheet: Sheet; r: SheetRow; editable: boolean; onSaved: () => Promise<void>; onDecide: () => void; onChange: () => void; fixed?: boolean }) {
   const b = useRowBits(sheet, r, editable, onSaved);
   return (
     <tr className={cn("border-t border-line", r.missing.length > 0 && !r.decision && "bg-danger-subtle/40")}>
@@ -344,13 +349,13 @@ function RowLine({ sheet, r, editable, onSaved, onDecide, onChange }: { sheet: S
       <td className="px-3 py-2 text-right font-mono text-body text-ink">{sc(b.total)}</td>
       <td className="px-3 py-2">{b.grade ? <Badge tone={GRADE_TONE(b.grade)}>{b.grade}</Badge> : <Badge tone="warning">Pending</Badge>}</td>
       <td className="px-3 py-2">
-        <Notes r={r} editable={editable} sheet={sheet} onDecide={onDecide} onChange={onChange} />
+        <Notes r={r} editable={editable} sheet={sheet} onDecide={onDecide} onChange={onChange} fixed={fixed} />
       </td>
     </tr>
   );
 }
 
-function RowCard({ sheet, r, editable, onSaved, onDecide, onChange }: { sheet: Sheet; r: SheetRow; editable: boolean; onSaved: () => Promise<void>; onDecide: () => void; onChange: () => void }) {
+function RowCard({ sheet, r, editable, onSaved, onDecide, onChange, fixed }: { sheet: Sheet; r: SheetRow; editable: boolean; onSaved: () => Promise<void>; onDecide: () => void; onChange: () => void; fixed?: boolean }) {
   const b = useRowBits(sheet, r, editable, onSaved);
   return (
     <li className={cn("flex flex-col gap-2 rounded-lg border bg-surface p-4", r.missing.length && !r.decision ? "border-danger-line" : "border-line")}>
@@ -371,7 +376,7 @@ function RowCard({ sheet, r, editable, onSaved, onDecide, onChange }: { sheet: S
           {editable && !b.examLocked ? <ScoreInput compact label={`Exam for ${r.fullName}`} h={b.ex} /> : <span className="font-mono text-body">{`${sc(r.exam)}${b.examLocked ? " · CBT" : r.examSource === "TYPED" ? " · typed" : ""}`}</span>}
         </span>
       </div>
-      <Notes r={r} editable={editable} sheet={sheet} onDecide={onDecide} onChange={onChange} />
+      <Notes r={r} editable={editable} sheet={sheet} onDecide={onDecide} onChange={onChange} fixed={fixed} />
     </li>
   );
 }
@@ -543,7 +548,7 @@ function UploadPanel({ open, sheet, onClose, onDone }: { open: boolean; sheet: S
                 const r = await act.run<Sheet>("c", "POST", `/results/sheets/${sheet.id}/ca/uploads/${report.id}/confirm`);
                 if (r.ok) {
                   setReport(null);
-                  onDone(r.data, `Coursework added for ${report.ready} students${report.needFixing ? `; ${report.needFixing} row${report.needFixing === 1 ? "" : "s"} left out` : ""}`);
+                  onDone(r.data, `Coursework added for ${report.ready} student${report.ready === 1 ? "" : "s"}${report.needFixing ? `; ${report.needFixing} row${report.needFixing === 1 ? "" : "s"} left out` : ""}`);
                 }
               }}
             >

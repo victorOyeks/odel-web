@@ -12,19 +12,27 @@ import { Checkbox, TextArea } from "@/components/ui/fields";
 import { Panel } from "@/components/ui/panel";
 import { TextField } from "@/components/ui/text-field";
 
+/** After an action that removes its own row (an approved or returned group), say what happened at the top of the re-read page. */
+function useFlash() {
+  const router = useRouter();
+  return (msg: string) => {
+    const u = new URL(window.location.href);
+    u.searchParams.set("done", msg);
+    router.replace(`${u.pathname}?${u.searchParams}`, { scroll: false });
+  };
+}
+
 /** Approve every sheet at my step in a department or faculty, after a confirm that says what locks and where it goes. */
 export function BulkApprove({ semesterId, departmentId, facultyId, label, count, next, students }: { semesterId: string; departmentId?: string; facultyId?: string; label: string; count: number; next: string; students: number }) {
-  const router = useRouter();
   const act = useAction();
   const [open, setOpen] = useState(false);
   const [sure, setSure] = useState(false);
-  const [done, setDone] = useState<string | null>(null);
+  const flash = useFlash();
   return (
     <>
       <Button size="sm" leadingIcon="task_alt" onClick={() => { setSure(false); act.reset(); setOpen(true); }}>
         {`Approve ${label}`}
       </Button>
-      {done ? <Banner tone="success" title={done} /> : null}
       <Panel
         open={open}
         onClose={() => setOpen(false)}
@@ -43,8 +51,7 @@ export function BulkApprove({ semesterId, departmentId, facultyId, label, count,
                 const r = await act.run<BulkApproved>("a", "POST", "/results/approvals/approve", { semesterId, departmentId: departmentId ?? null, facultyId: facultyId ?? null, confirm: true });
                 if (r.ok) {
                   setOpen(false);
-                  setDone(r.data.notYetHere ? `${r.data.message} · ${r.data.notYetHere} not here yet` : r.data.message);
-                  router.refresh();
+                  flash(r.data.notYetHere ? `${r.data.message} · ${r.data.notYetHere} not here yet` : r.data.message);
                 }
               }}
             >
@@ -63,19 +70,17 @@ export function BulkApprove({ semesterId, departmentId, facultyId, label, count,
 
 /** Return one or more sheets at my step to their lecturers with a comment. */
 export function ReturnSheets({ sheets, buttonLabel = "Return…", single }: { sheets: { id: string; code: string; lecturer?: string }[]; buttonLabel?: string; single?: boolean }) {
-  const router = useRouter();
   const act = useAction();
   const [open, setOpen] = useState(false);
   const [pick, setPick] = useState<string[]>(sheets.length === 1 ? [sheets[0].id] : []);
   const [comment, setComment] = useState("");
-  const [done, setDone] = useState<string | null>(null);
+  const flash = useFlash();
   const one = sheets.length === 1 ? sheets[0] : null;
   return (
     <>
       <Button size="sm" variant="secondary" leadingIcon="undo" onClick={() => { act.reset(); setOpen(true); }}>
         {buttonLabel}
       </Button>
-      {done ? <Banner tone="success" title={done} /> : null}
       <Panel
         open={open}
         onClose={() => setOpen(false)}
@@ -93,8 +98,7 @@ export function ReturnSheets({ sheets, buttonLabel = "Return…", single }: { sh
           if (r.ok) {
             setOpen(false);
             setComment("");
-            setDone(single ? `Returned to ${one?.lecturer ?? "the lecturer"}` : (r.data as { message: string }).message);
-            router.refresh();
+            flash(single ? `Returned to ${one?.lecturer ?? "the lecturer"}` : (r.data as { message: string }).message);
           }
         }}
         footer={
@@ -168,7 +172,7 @@ export function ApproveSheet({ sheetId, code, next }: { sheetId: string; code: s
 
 /** RS-17 / RS-17b record Senate's decision: approved (all sheets or some) or not approved (what Senate asked for). */
 export function SenateDecision({ semesterId, sheets, today }: { semesterId: string; sheets: { id: string; code: string; title: string; lecturer?: string }[]; today: string }) {
-  const router = useRouter();
+  const flash = useFlash();
   const act = useAction();
   const [decision, setDecision] = useState<"APPROVED" | "NOT_APPROVED">("APPROVED");
   const [scope, setScope] = useState<"ALL" | "SOME">("ALL");
@@ -176,7 +180,6 @@ export function SenateDecision({ semesterId, sheets, today }: { semesterId: stri
   const [ref, setRef] = useState("");
   const [on, setOn] = useState(today);
   const [comment, setComment] = useState("");
-  const [done, setDone] = useState<string | null>(null);
   return (
     <form
       noValidate
@@ -196,15 +199,13 @@ export function SenateDecision({ semesterId, sheets, today }: { semesterId: stri
           sheetIds: scope === "SOME" ? pick : null,
         });
         if (r.ok) {
-          setDone(decision === "APPROVED" ? `Senate approval recorded · ${r.data.sheets} course sheet${r.data.sheets === 1 ? "" : "s"} ready to publish` : `Recorded · ${r.data.sheets} course sheet${r.data.sheets === 1 ? "" : "s"} returned to the lecturers with Senate's comment`);
           setRef("");
           setComment("");
           setPick([]);
-          router.refresh();
+          flash(decision === "APPROVED" ? `Senate approval recorded · ${r.data.sheets} course sheet${r.data.sheets === 1 ? "" : "s"} ready to publish` : `Recorded · ${r.data.sheets} course sheet${r.data.sheets === 1 ? "" : "s"} returned to the lecturers with Senate's comment`);
         }
       }}
     >
-      {done ? <Banner tone="success" title={done} /> : null}
       <fieldset className="flex flex-col gap-1">
         <legend className="text-label text-ink">What did Senate decide?</legend>
         {(
@@ -263,10 +264,9 @@ export function SenateDecision({ semesterId, sheets, today }: { semesterId: stri
 
 /** RS-17c Senate noted the changes made after publishing. */
 export function NoteChanges({ ids }: { ids: string[] }) {
-  const router = useRouter();
+  const flash = useFlash();
   const act = useAction();
   const [ref, setRef] = useState("");
-  const [done, setDone] = useState<string | null>(null);
   return (
     <form
       noValidate
@@ -274,17 +274,13 @@ export function NoteChanges({ ids }: { ids: string[] }) {
       onSubmit={async (e) => {
         e.preventDefault();
         const r = await act.run<{ noted: number }>("n", "POST", "/results/senate/changes/note", { ids, minuteRef: ref.trim() });
-        if (r.ok) {
-          setDone(`${r.data.noted} change${r.data.noted === 1 ? "" : "s"} noted by Senate`);
-          router.refresh();
-        }
+        if (r.ok) flash(`${r.data.noted} change${r.data.noted === 1 ? "" : "s"} noted by Senate`);
       }}
     >
       <TextField label="Senate minute reference" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="e.g. SEN/2027/07/03" error={act.fields.minuteRef} className="sm:max-w-xs" autoComplete="off" />
       <Button type="submit" loading={act.busy === "n"}>
         {`Record that Senate noted ${ids.length === 1 ? "it" : `all ${ids.length}`}`}
       </Button>
-      {done ? <Banner tone="success" title={done} /> : null}
       {act.error && !act.fields.minuteRef ? <Banner tone="danger" title={act.error.message ?? "That did not work. Try again."} /> : null}
     </form>
   );

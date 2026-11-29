@@ -14,6 +14,7 @@ import { Pager, TextLink } from "@/components/ui/nav-bits";
 import { BulkApprove, ReturnSheets } from "@/components/results/approvals";
 import { nextAfter } from "@/components/results/inbox";
 import { ResultsTabs } from "@/components/results/tabs";
+import { Flash } from "@/components/results/flash";
 
 export const metadata: Metadata = { title: "Broadsheet" };
 const SIZE = 25;
@@ -68,6 +69,7 @@ export default async function BroadsheetPage({ searchParams }: PageProps<"/staff
         }
       />
       <ResultsTabs active="broadsheet" />
+      <Flash sp={sp} />
       {role === "DEAN" ? <TextLink href="/staff/results/summary">← Back to the faculty summary</TextLink> : null}
       <LiveSearchForm action="/staff/results/broadsheet" label="Choose a broadsheet" className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <FilterSelect label="Department" name="departmentId" defaultValue={departmentId}>

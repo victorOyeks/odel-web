@@ -12,11 +12,13 @@ import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
 import { NoteChanges, SenateDecision } from "@/components/results/approvals";
 import { ResultsTabs } from "@/components/results/tabs";
+import { Flash } from "@/components/results/flash";
 
 export const metadata: Metadata = { title: "Senate" };
 
 /** RS-17a what waits for Senate · RS-17 / RS-17b record the decision with the minute reference · RS-17c changes for Senate to note. */
-export default async function SenatePage() {
+export default async function SenatePage({ searchParams }: PageProps<"/staff/results/senate">) {
+  const sp = await searchParams;
   const role = await activeRole();
   const [r, inbox, list] = await Promise.all([apiGet<SenateView>("/results/senate").then(expectSession), role === "REGISTRY" || role === "ODEL_ADMIN" ? apiGet<Inbox>("/results/approvals") : null, apiGet<SheetList>("/results/sheets")]);
   if (!r.ok) return <LoadFailed result={r} what="Senate's list" />;
@@ -28,6 +30,7 @@ export default async function SenatePage() {
     <>
       <PageHeader title="Senate approvals" subtitle={`${list.ok ? list.data.semester?.label ?? "" : ""} · Senate's decision is recorded here with the minute reference. Approved sheets go to the ODeL director to publish; "not approved" returns them to their lecturers.`} />
       <ResultsTabs active="senate" />
+      <Flash sp={sp} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           ["Course sheets waiting", String(d.waiting.sheets), d.waiting.faculties.map((f) => `${f.name} ${f.sheets}`).join(" · ") || "none waiting"],
