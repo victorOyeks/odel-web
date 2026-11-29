@@ -45,7 +45,8 @@ function SchedulePanel({ courses, google, initialCourse, onClose }: { courses: L
   const [weekly, setWeekly] = useState(true);
   const [until, setUntil] = useState(sem?.endsOn && sem.endsOn > firstDay ? sem.endsOn : addDays(firstDay, 56));
   const [note, setNote] = useState("");
-  const [mode, setMode] = useState<LiveMode>(google?.defaultMode === "GOOGLE_MEET" || connected ? "GOOGLE_MEET" : "LINK");
+  // The ODeL admin has no Google card (google is null): a Meet class uses the course lecturer's Google, so Meet is the default there too.
+  const [mode, setMode] = useState<LiveMode>(!google || google.defaultMode === "GOOGLE_MEET" || connected ? "GOOGLE_MEET" : "LINK");
   const [url, setUrl] = useState("");
   const [notify, setNotify] = useState(true);
   const [preview, setPreview] = useState<SchedulePreview | null>(null);
