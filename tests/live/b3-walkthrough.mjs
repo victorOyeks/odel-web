@@ -540,7 +540,7 @@ async function weekItems(id) { return (await T(`/content/weeks/${id}`)).body.ite
 const contentUrl = async (weekId) => `${UNI}/staff/teaching/${await csc201()}/content${weekId ? `?week=${weekId}` : ""}`;
 const row = (title) => p.getByRole("listitem").filter({ has: p.getByText(title, { exact: true }) }).first();
 async function itemMenu(title, action) {
-  await p.getByRole("button", { name: `More for ${title}` }).click();
+  await p.getByRole("button", { name: `More for ${title}`, exact: true }).first().click();
   await p.getByRole("menuitem", { name: action }).click();
 }
 async function waitStatus(weekId, title, re, timeout = 240_000) {
@@ -914,7 +914,7 @@ await group("S", "Adeola learns: My courses → CSC 201 → week 5; data cost fi
       const r = (await list.locator("li").filter({ hasText: x.title }).first().innerText()).replace(/\s+/g, " ");
       if (/play_circle|slideshow|play_arrow/.test(r)) throw new Error(`${x.title} (${x.kind}) shows a play icon`);
     }
-    if (!/≈ [\d.]+ (MB|KB)/.test(t)) throw new Error("the video's size is not shown");
+    if (wk.items.some((x) => x.kind === "VIDEO" && !x.progress?.done) && !/≈ [\d.]+ (MB|KB)/.test(t)) throw new Error("the video's size is not shown"); // a Done video shows Done instead
     if (kb1 > 500 || kb2 > 500) throw new Error(`a page is over 500 KB: course ${kb1} KB, week ${kb2} KB`);
   });
   // the lecture she has not finished (Lecture 5 was watched to the end in an earlier run: it shows Done)
@@ -1047,12 +1047,13 @@ await group("V", "End of a video (owner's report): Done in the player and on the
   const w5 = await weekNamed("Hashing");
   await step(p, "Dr Bello uploads three 20-second clips to week 5 (straight to Bunny) → all Ready", async () => {
     await p.goto(await contentUrl(w5.id)); const pan = p.getByRole("dialog", { name: `Upload to Week ${w5.number}` });
-    for (const x of await weekItems(w5.id)) if (/^Quick check|^Odel bunny check/i.test(x.title)) { await itemMenu(x.title, "Delete"); await p.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click(); await p.getByText(/Deleted “/).first().waitFor(); await p.waitForTimeout(800); }
+    for (const x of await weekItems(w5.id)) if (/^Quick check/i.test(x.title)) { await itemMenu(x.title, "Delete"); await p.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click(); await p.getByText(/Deleted “/).first().waitFor(); await p.waitForTimeout(800); }
     await p.getByRole("button", { name: "Upload files" }).click(); await pan.waitFor();
     await pan.locator('input[type="file"]').setInputFiles(CLIPS.map((t, i) => ({ name: `quick-check-${"abc"[i]}.mp4`, mimeType: "video/mp4", buffer: readFileSync(F.clip) })));
     await p.waitForFunction(() => (document.body.innerText.match(/Uploaded · preparing for low data/g) ?? []).length >= 3, null, { timeout: 180_000 });
     await pan.getByRole("button", { name: "Done" }).click();
-    const its = (await weekItems(w5.id)).filter((x) => /^Quick Check/i.test(x.title));
+    const its = (await weekItems(w5.id)).filter((x) => /^Quick check [abc]$/i.test(x.title));
+    if (its.length !== 3) throw new Error(`expected 3 new clips, found ${its.map((x) => x.title).join(", ")}`);
     for (const [i, it] of its.entries()) {
       await waitStatus(w5.id, it.title, /^READY/, 300_000);
       await p.reload(); await itemMenu(it.title, "Rename"); const dlg = p.getByRole("dialog", { name: "Rename" });
@@ -1133,7 +1134,7 @@ await group("P", "Dr Bello sees the class's progress (T-07): Adeola's %, videos,
     await p.getByRole("button", { name: `Details for ${STU.name}` }).click(); const sh = p.getByRole("dialog", { name: STU.name }); await sh.getByText("Videos").waitFor();
     await sh.getByText(LECTURE).waitFor(); await dialogOk(p, "Adeola's progress");
     const t = (await sh.innerText()).replace(/\s+/g, " "); console.log(`      T-07b: ${t.slice(0, 400)}`);
-    if (!/\d+ min · \d+%/.test(t)) throw new Error("no minutes and % for the lecture");
+    if (!/of \d+ min watched · \d+%/.test(t)) throw new Error("no watched label and % for the lecture");
     await p.keyboard.press("Escape");
   });
   await step(p, "Export: the CSV has the columns and Adeola's row", async () => {
