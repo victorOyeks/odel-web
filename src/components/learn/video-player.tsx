@@ -210,9 +210,23 @@ export function VideoPlayer({ itemId, title, playback, onDone }: { itemId: strin
     if (el.paused) el.play().catch(() => setError("Press play again to start."));
     else el.pause();
   };
+  /**
+   * A jump (the bar, ±10 s): save what was played up to here first, then move. The browser reports the new time before its
+   * "seeking" event, so without this the jump itself was counted as watched.
+   */
+  const seekTo = (t: number) => {
+    const el = media.current;
+    if (!el || Math.abs(t - el.currentTime) < 0.5) return;
+    if (!seeking.current) {
+      last.current = el.currentTime;
+      seeking.current = true;
+      beat();
+    }
+    el.currentTime = t;
+  };
   const skip = (d: number) => {
     const el = media.current;
-    if (el) el.currentTime = Math.max(0, Math.min((el.duration || duration) - 1, el.currentTime + d));
+    if (el) seekTo(Math.max(0, Math.min((el.duration || duration) - 1, el.currentTime + d)));
   };
 
   const handlers = {
@@ -324,8 +338,7 @@ export function VideoPlayer({ itemId, title, playback, onDone }: { itemId: strin
                 step={1}
                 value={Math.floor(time)}
                 onChange={(e) => {
-                  const el = media.current;
-                  if (el) el.currentTime = Number(e.target.value);
+                  seekTo(Number(e.target.value));
                   setTime(Number(e.target.value));
                 }}
                 className="w-full accent-[var(--accent,#f59e0b)]"
