@@ -273,6 +273,7 @@ function CentreProfile({ id, onClose, onSaved }: { id: string; onClose: () => vo
           </SelectField>
           <CoordinatorNotes check={check} />
           <TextField label="Phone students can call" type="tel" value={v.phone} onChange={(e) => setV((x) => ({ ...x, phone: e.target.value }))} error={act.fields.phone} />
+          <RunsCbtSwitch centre={c} onChanged={(on) => setC((x) => (x ? { ...x, runsCbt: on } : x))} />
           <Button variant="ghost" size="sm" type="button" className="w-fit" leadingIcon="edit" onClick={() => setEditAll(true)}>
             Change name, code or state
           </Button>
@@ -377,5 +378,42 @@ function RoomForm({ centreId, room, onClose, onSaved }: { centreId: string; room
         <TextField label="Computers" inputMode="numeric" value={v.computers} onChange={(e) => setV((x) => ({ ...x, computers: e.target.value }))} error={f.computers} hint="0 for a tutorial room" />
       </div>
     </Panel>
+  );
+}
+
+/** B5: the centre's "Runs CBT" switch (academic-service). Saves at once; only centres that run CBT take computer-based exams. */
+function RunsCbtSwitch({ centre, onChanged }: { centre: CentreDetail; onChanged: (on: boolean) => void }) {
+  const act = useAction();
+  const on = centre.runsCbt ?? centre.computers > 0;
+  async function flip() {
+    const r = await act.run<Centre>("cbt", "PUT", `/academic/centres/${centre.id}`, { runsCbt: !on });
+    if (r.ok) onChanged(!on);
+  }
+  return (
+    <div className="flex flex-col gap-1 rounded-md border border-line p-3">
+      <div className="flex items-center gap-3">
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span id={`cbt-${centre.id}`} className="text-label text-ink">
+            Runs CBT
+          </span>
+          <span className="text-body-sm text-ink-2">
+            {on ? `Computer-based exams can be timetabled here · ${centre.computers.toLocaleString("en-NG")} computers` : "Students here sit paper exams, or are sent to a centre that runs CBT."}
+          </span>
+        </span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-labelledby={`cbt-${centre.id}`}
+          disabled={act.busy === "cbt"}
+          onClick={flip}
+          className={`relative h-8 w-14 shrink-0 cursor-pointer rounded-full transition-colors ${on ? "bg-brand" : "bg-line-strong"}`}
+        >
+          <span className={`absolute top-1 size-6 rounded-full bg-white shadow transition-[left] ${on ? "left-7" : "left-1"}`} />
+        </button>
+      </div>
+      {on && !centre.computers ? <p className="text-body-sm text-warning-ink">No room here has computers yet. Add the CBT room&apos;s computers below.</p> : null}
+      {act.error ? <p className="text-body-sm text-danger">{act.error.message ?? "That did not save. Try again."}</p> : null}
+    </div>
   );
 }

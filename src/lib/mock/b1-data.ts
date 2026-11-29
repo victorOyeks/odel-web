@@ -37,7 +37,7 @@ export interface MCourse {
   semester: 1 | 2;
   offeredTo: { programmeId: string; kind: OfferKind }[];
 }
-export interface MCentre { id: string; name: string; shortName: string; code: string; address: string; state: string; phone: string | null }
+export interface MCentre { id: string; name: string; shortName: string; code: string; address: string; state: string; phone: string | null; runsCbt?: boolean }
 export interface MRoom { id: string; centreId: string; name: string; seats: number; computers: number }
 export interface MCourseStaff { lecturerId: string | null; facilitators: { centreId: string; userId: string }[]; examOfficerId: string | null }
 export interface MStaffing { courses: Record<string, MCourseStaff>; centres: Record<string, string | null> }

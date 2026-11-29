@@ -21,6 +21,7 @@ const ROLE_ICON: Record<RoleCode, IconName> = {
   LECTURER: "menu_book",
   FACILITATOR: "groups",
   EXAM_OFFICER: "assignment",
+  INVIGILATOR: "visibility",
   HOD: "account_balance",
   DEAN: "school",
   REGISTRY: "how_to_reg",
