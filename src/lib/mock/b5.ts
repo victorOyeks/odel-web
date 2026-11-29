@@ -1950,7 +1950,7 @@ function seatingView(ctx: B1Ctx, b: B5, s: MSlot, cid: string) {
     notEligible: cs.filter((c) => c.eligibility !== "ELIGIBLE").map((c) => candView(ctx, b, c)),
     rooms: rooms.map((r) => {
       const st = b.sittings.find((x) => x.slotId === s.id && x.roomId === r.id);
-      return { room: { id: r.id, name: r.name, letter: r.letter }, sitting: st ? { id: st.id } : null, workingSeats: r.workingSeats, seated: st ? cs.filter((c) => c.sittingId === st.id && c.seat).length : 0, invigilators: st ? st.invigilators.map((id) => ({ id, fullName: invigilatorName(ctx, id) })) : [] };
+      return { room: { id: r.id, name: r.name, letter: r.letter, outOfOrder: r.outOfOrder }, sitting: st ? { id: st.id } : null, workingSeats: r.workingSeats, seated: st ? cs.filter((c) => c.sittingId === st.id && c.seat).length : 0, invigilators: st ? st.invigilators.map((id) => ({ id, fullName: invigilatorName(ctx, id) })) : [] };
     }),
     unseated: eligible.filter((c) => !c.seat).map((c) => candView(ctx, b, c)),
     seatsConfirmed: s.confirmed.has(cid),

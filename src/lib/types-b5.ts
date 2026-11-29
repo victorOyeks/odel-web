@@ -444,7 +444,7 @@ export interface SeatingView {
   candidates: number;
   eligible: number;
   notEligible: Candidate[];
-  rooms: { room: { id: string; name: string; letter?: string }; sitting: { id: string } | null; workingSeats: number; seated: number; invigilators: { id: string; fullName: string }[] }[];
+  rooms: { room: { id: string; name: string; letter?: string; outOfOrder?: string[] }; sitting: { id: string } | null; workingSeats: number; seated: number; invigilators: { id: string; fullName: string }[] }[];
   unseated: Candidate[];
   seatsConfirmed: boolean;
   shortBy: number;
