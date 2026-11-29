@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { Clock, HallPaper, HallRoom, HallSignIn, PaperQuestion, SyncResult } from "@/lib/types-b5";
 import type { PublicTenant } from "@/lib/types";
-import { addEvents, credentialHash, deviceId, dropEvents, getAttempts, getPaper, outbox, outboxCount, putAttempt, putPaper, saveAnswer, type HallAttempt, type OutEvent } from "@/lib/hall/store";
+import { credentialHash, deviceId, dropEvents, getAttempts, getPaper, outbox, outboxCount, planResume, putAttempt, putPaper, replaceOutbox, saveAnswer, type HallAttempt } from "@/lib/hall/store";
 import { Logo } from "@/components/ui/logo";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
@@ -65,8 +65,6 @@ const answeredOf = (q: PaperQuestion, v: unknown) => {
   if (q.type === "THEORY") return typeof (v as { text?: string }).text === "string" && (v as { text: string }).text.trim().length > 0;
   return ((v as { optionIds?: string[] }).optionIds ?? []).length > 0;
 };
-/** How far the old computer may have numbered her changes: fillers cover them after a move (a stored seq is just a replay). */
-const MOVE_JUMP = 400;
 
 export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hallKey: string; seat: string | null }) {
   const [phase, setPhase] = useState<Phase>("loading");
@@ -329,15 +327,18 @@ export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hall
       updatedAt: Date.now(),
     };
     const next: HallAttempt = { ...base, hallKey, credHash: hash, token: s.token, candidate: s.candidate, exam: s.exam, receiptCode: s.receiptCode, offsetMs: offset, clock: s.clock, endsAt: s.clock.endsAt ? Date.parse(s.clock.endsAt) : null };
-    if (!kept && s.resumed) {
-      // Signed in before on another computer (moved, E-30 on another computer): continue numbering past what that one used.
-      const probe = await hallFetch<SyncResult>("POST", "/sync", { events: [], lastSeq: null, final: false, finalSeq: null, offlineSince: null }, s.token);
-      const through = probe.ok && probe.data ? probe.data.ackedThrough : 0;
-      next.nextSeq = through + MOVE_JUMP + 1;
-      next.movedNote = "You moved to this computer. Your answers so far are safe on the server but are not shown here. Answer the questions you have not done yet; answering an earlier one again replaces your first answer.";
-      const fill: OutEvent[] = [];
-      for (let q = through + 1; q < next.nextSeq; q++) fill.push({ id: `${s.attemptId}:${q}`, attemptId: s.attemptId, seq: q, questionId: "__filler__", answer: null, at: s.serverTime });
-      await addEvents(fill);
+    // Carry on from the server's copy (another computer after a move or a dead computer; or this one after a reload): its
+    // answers with this computer's unsent changes on top, numbering past both, unsent events renumbered only if another
+    // computer used their numbers (docs/api-b5-cbt.md §5).
+    let restored = 0;
+    if (s.resumed && typeof s.lastSeq === "number") {
+      const pend = kept ? await outbox(s.attemptId, 100_000) : [];
+      const plan = planResume(s.attemptId, kept ? kept.nextSeq : 1, pend, { lastSeq: s.lastSeq, nextSeq: s.nextSeq ?? s.lastSeq + 1, missing: s.missing ?? [], answers: s.answers ?? [] }, s.serverTime);
+      if (!kept) restored = Object.keys(plan.answers).length;
+      next.nextSeq = plan.nextSeq;
+      next.answers = plan.answers;
+      next.movedNote = null;
+      await replaceOutbox(next, plan.outbox);
     }
     await putAttempt(next);
     aRef.current = next;
@@ -345,6 +346,7 @@ export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hall
     setResume(null);
     setProblem(null);
     if (s.pausedSecondsCredited > 0) setNotice({ tone: "info", text: `Welcome back. We gave you back ${Math.round(s.pausedSecondsCredited / 60) || 1} minute${s.pausedSecondsCredited >= 120 ? "s" : ""} for the time this computer was off.` });
+    else if (s.resumed && restored) setNotice({ tone: "info", text: `Welcome back. Your ${restored} answer${restored === 1 ? " is" : "s are"} on this computer now: carry on where you stopped.` });
     else if (s.resumed) setNotice({ tone: "info", text: "Welcome back. Your answers are where you left them." });
     if (s.seatNote) setNotice({ tone: "warning", text: s.seatNote });
     // The paper first (cached before the start), then the questions once the invigilator starts.

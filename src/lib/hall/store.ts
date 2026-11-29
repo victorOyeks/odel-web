@@ -177,16 +177,6 @@ export async function dropEvents(attemptId: string, seqs: number[]): Promise<voi
   seqs.forEach((q) => s.delete(`${attemptId}:${q}`));
   return done(tx);
 }
-/** Adds raw events (fillers for sequence numbers this computer never had, after a move). */
-export async function addEvents(events: OutEvent[]): Promise<void> {
-  if (!events.length) return;
-  const db = await open();
-  if (!db) return lsWrite("outbox", [...lsAll<OutEvent>("outbox"), ...events]);
-  const tx = db.transaction("outbox", "readwrite");
-  events.forEach((e) => tx.objectStore("outbox").put(e));
-  return done(tx);
-}
-
 /** A short hash (not a secret store: it only lets the same person back in on this computer while offline). */
 export async function credentialHash(matric: string, code: string): Promise<string> {
   const text = `${matric.toUpperCase().replace(/\s+/g, "")}|${code.toUpperCase().replace(/[^0-9A-Z]/g, "")}`;
@@ -214,4 +204,133 @@ export function deviceId(): string {
   } catch {
     return "d-unknown";
   }
+}
+
+// ---- carrying on an attempt at sign-in (docs/api-b5-cbt.md §5 "Her answers come back at sign-in")
+
+export interface ServerAnswer {
+  questionId: string;
+  answer: unknown;
+  seq: number;
+  answeredAt: string | null;
+}
+export interface ServerCopy {
+  lastSeq: number;
+  nextSeq: number;
+  /** Gaps below lastSeq, as the server gives them ("6-7", "9"); numbers are taken too. */
+  missing: (string | number)[];
+  answers: ServerAnswer[];
+}
+export interface ResumePlan {
+  nextSeq: number;
+  answers: Record<string, unknown>;
+  /** The outbox as it should be after the sign-in (kept, renumbered, fillers). */
+  outbox: OutEvent[];
+  /** Unsent events this computer held that were numbered again above the server's (another computer used their numbers). */
+  renumbered: number;
+  /** Events this computer held that the server already has, or a newer answer from another computer replaced. */
+  dropped: number;
+}
+
+export const FILLER = "__filler__";
+
+/** "6-7" → 6, 7; a number stays; at most 5,000 seqs. */
+export function expandGaps(missing: (string | number)[]): Set<number> {
+  const out = new Set<number>();
+  for (const m of missing) {
+    if (typeof m === "number") out.add(m);
+    else {
+      const [a, b] = m.split("-").map((x) => parseInt(x, 10));
+      if (!Number.isFinite(a)) continue;
+      for (let s = a; s <= (Number.isFinite(b) ? b : a) && out.size < 5000; s++) out.add(s);
+    }
+  }
+  return out;
+}
+
+const same = (x: unknown, y: unknown) => JSON.stringify(x ?? null) === JSON.stringify(y ?? null);
+
+/**
+ * What this computer should hold after signing in, from what it kept (the next seq and the unsent outbox; nothing on a new
+ * computer) and the server's copy (pure):
+ * - the answers are the server's, with this computer's unsent changes on top, in order;
+ * - numbering carries on from the higher of the two, so a seq is never used twice;
+ * - an unsent event whose number the server already holds is either this one (stored, the answer was lost: dropped) or another
+ *   computer's (she moved, then came back): then every unsent event is numbered again from lastSeq + 1 in its old order, except
+ *   those a newer answer to the same question replaced on the other computer;
+ * - gaps the server lists that no kept event fills (a computer that died with unsent answers) get a filler, which the server
+ *   refuses as not on her paper and so closes the gap (otherwise her final batch would wait for them).
+ */
+export function planResume(attemptId: string, nextSeq: number, pending: OutEvent[], srv: ServerCopy, at: string): ResumePlan {
+  const last = Math.max(0, srv.lastSeq || 0);
+  const gaps = expandGaps(srv.missing ?? []);
+  const byQ = new Map<string, ServerAnswer>();
+  for (const x of srv.answers ?? []) {
+    const cur = byQ.get(x.questionId);
+    if (!cur || cur.seq < x.seq) byQ.set(x.questionId, x);
+  }
+  const sorted = [...pending].sort((x, y) => x.seq - y.seq);
+  const storedHere = (e: OutEvent) => {
+    const s = byQ.get(e.questionId);
+    return !!s && s.seq === e.seq && same(s.answer, e.answer);
+  };
+  // the server holds this number, and not as this event: another computer used it
+  const clash = sorted.some((e) => e.seq <= last && !gaps.has(e.seq) && e.questionId !== FILLER && !storedHere(e));
+  let dropped = 0;
+  let renumbered = 0;
+  const out: OutEvent[] = [];
+  let next = Math.max(nextSeq || 1, last + 1);
+  if (!clash) {
+    for (const e of sorted) {
+      if (e.seq <= last && !gaps.has(e.seq)) dropped++;
+      else out.push(e);
+    }
+  } else {
+    next = last + 1;
+    for (const e of sorted) {
+      if (e.seq <= last && !gaps.has(e.seq) && (e.questionId === FILLER || storedHere(e))) {
+        dropped++;
+        continue;
+      }
+      if (e.questionId === FILLER) continue;
+      const s = byQ.get(e.questionId);
+      if (s && s.answeredAt && Date.parse(s.answeredAt) > Date.parse(e.at)) {
+        dropped++; // she answered it again on the other computer, later
+        continue;
+      }
+      if (e.seq !== next) renumbered++;
+      out.push({ ...e, seq: next, id: `${attemptId}:${next}` });
+      next++;
+    }
+  }
+  // gaps nobody will fill
+  const held = new Set(out.map((e) => e.seq));
+  for (const g of gaps) if (g <= last && !held.has(g)) out.push({ id: `${attemptId}:${g}`, attemptId, seq: g, questionId: FILLER, answer: null, at });
+  out.sort((x, y) => x.seq - y.seq);
+  const answers: Record<string, unknown> = {};
+  for (const [q, x] of byQ) if (x.answer != null) answers[q] = x.answer;
+  for (const e of out) {
+    if (e.questionId === FILLER) continue;
+    if (e.answer === null) delete answers[e.questionId];
+    else answers[e.questionId] = e.answer;
+  }
+  return { nextSeq: next, answers, outbox: out, renumbered, dropped };
+}
+
+/** Replaces this attempt's outbox (and the attempt) in one transaction. */
+export async function replaceOutbox(a: HallAttempt, events: OutEvent[]): Promise<void> {
+  a.updatedAt = Date.now();
+  const db = await open();
+  if (!db) {
+    lsWrite("outbox", [...lsAll<OutEvent>("outbox").filter((e) => e.attemptId !== a.attemptId), ...events]);
+    lsWrite("attempts", [...lsAll<HallAttempt>("attempts").filter((x) => x.attemptId !== a.attemptId), a]);
+    return;
+  }
+  const old = (await request(db.transaction("outbox").objectStore("outbox").index("attemptId").getAllKeys(a.attemptId))) as IDBValidKey[];
+  const tx = db.transaction(["attempts", "outbox"], "readwrite");
+  const s = tx.objectStore("outbox");
+  old.forEach((k) => s.delete(k));
+  events.forEach((e) => s.put(e));
+  tx.objectStore("attempts").put(a);
+  return done(tx);
 }
