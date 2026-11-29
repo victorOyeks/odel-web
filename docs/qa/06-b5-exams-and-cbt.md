@@ -143,7 +143,7 @@ Use two computers (or two browser windows): the **console** signed in as Mr Adey
    and the pill *Offline · n saved here*. Keep answering for **ten minutes**. On the console A-14 turns **Offline** after about a minute.
 7. Still offline, **reload the page** (or close the lid and reopen, E-30): the hall opens again and asks *Welcome back, Adeola* → type the
    slip code → **Sign in and carry on** → the same question, every answer still there.
-8. **Switch the Wi-Fi back on**: *Back online · n saved answers sent to the server.*; the pill returns to *All answers saved*; the console
+8. **Switch the Wi-Fi back on**: *Back online · n saved changes sent to the server.* (answers and flags); the pill returns to *All answers saved*; the console
    shows A-14 *In progress* again with her answered count.
 9. Console actions: **Pause room** (*Power cut*) → the hall shows *The exam is paused … Your time has stopped*; **Resume room**.
    **Extra time** 15 minutes for the room; open a seat → **Extra time** for one candidate (E-31) → her timer grows. **Log incident**
@@ -154,7 +154,7 @@ Use two computers (or two browser windows): the **console** signed in as Mr Adey
 11. **Submit exam** → the confirm lists unanswered and flagged questions → **Submit exam** → *Exam submitted* with the **receipt code**
     (e.g. `CBT-8Q4K-2219`); the receipt email (*cbt.submitted*) arrives. Signing in again → *You have already submitted CSC 201 …*.
 12. **Time up offline** (E-28, X-16b): a second candidate signs in on another computer, answers a few, switches the Wi-Fi off and waits
-    for the end (or move the dev clock). The hall shows **Time is up** · *There is no internet, so your n last answers are kept safely on
+    for the end (or move the dev clock). The hall shows **Time is up** · *There is no internet, so your last n changes are kept safely on
     this computer …* with the receipt code. End the room on the console (**End the exam**, a reason if time is not up) → the report says
     *Answers are waiting from 1 seat …* (CO-06b). Switch the Wi-Fi on → the hall shows **Exam submitted**; the report turns to *Every
     answer is on the server.*

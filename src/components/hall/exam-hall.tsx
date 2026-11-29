@@ -164,7 +164,7 @@ export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hall
         if (back) {
           const sent = sentWhileOffline.current;
           sentWhileOffline.current = 0;
-          setNotice({ tone: "success", text: sent ? `Back online · ${sent} saved answer${sent === 1 ? "" : "s"} sent to the server.` : "Back online." });
+          setNotice({ tone: "success", text: sent ? `Back online · ${sent} saved change${sent === 1 ? "" : "s"} sent to the server.` : "Back online." });
         }
         if (updated?.submitted) setPhase("done");
         if (evs.length >= 200 || (d.missing.length && evs.length)) again.current = true;
@@ -1017,7 +1017,7 @@ function Done({ a, questions, pending, online, onNext }: { a: HallAttempt; quest
         ) : (
           <p className="text-body-lg text-ink-2">
             {a.finalReason === "TIME_UP" ? "Your exam was submitted by itself. " : ""}
-            {online ? "Sending your last answers to the server…" : `There is no internet, so your ${pending} last answer${pending === 1 ? " is" : "s are"} kept safely on this computer and sent by itself when the connection is back.`} Do not close this page or switch off the computer. Tell the invigilator.
+            {online ? "Sending your last answers to the server…" : `There is no internet, so your last ${pending} change${pending === 1 ? " is" : "s are"} kept safely on this computer and sent by itself when the connection is back.`} Do not close this page or switch off the computer. Tell the invigilator.
           </p>
         )}
         <div className="flex flex-col items-center gap-1 rounded-lg bg-subtle px-6 py-4">
@@ -1031,7 +1031,7 @@ function Done({ a, questions, pending, online, onNext }: { a: HallAttempt; quest
           </button>
         ) : (
           <p role="status" className="flex items-center gap-2 text-body text-ink-2">
-            <Icon name={online ? "sync" : "wifi_off"} /> {pending ? `${pending} answer${pending === 1 ? "" : "s"} waiting to be sent` : "Waiting for the server to confirm"}
+            <Icon name={online ? "sync" : "wifi_off"} /> {pending ? `${pending} change${pending === 1 ? "" : "s"} waiting to be sent` : "Waiting for the server to confirm"}
           </p>
         )}
       </div>

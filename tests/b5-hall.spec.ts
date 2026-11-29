@@ -105,7 +105,7 @@ test("exam hall: offline answers, a reload while offline, sync exactly once, tim
   // back online (E-26): everything sent, each sequence number exactly once
   await context.setOffline(false);
   await expect(page.getByText("All answers saved")).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText(/Back online · \d+ saved answers? sent/)).toBeVisible();
+  await expect(page.getByText(/Back online · \d+ saved changes? sent/)).toBeVisible();
   await shot(page, "05-hall-back-online");
   seen = await call(page, "GET", "/dev/cbt/mock/attempt?matric=WU/ODL/24/0153");
   expect(seen.stored).toEqual(Array.from({ length: 36 }, (_, i) => i + 1));
