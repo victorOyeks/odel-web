@@ -22,7 +22,7 @@ import { TextField } from "@/components/ui/text-field";
 import { CsvImport } from "@/components/staff/csv-import";
 import { EmptyCard } from "@/components/staff/load-state";
 import { RoleEditor, rolesValid, useScopeOptions } from "./role-editor";
-import { CoordinatorNotes, ReplaceCoordinatorDialog, needsReplaceConfirm, useCoordinatorCheck } from "@/components/academic/coordinator-check";
+import { CoordinatorNotes, ReplaceCoordinatorDialog, inviteCoordinatorCheck, needsReplaceConfirm, useCoordinatorCheck } from "@/components/academic/coordinator-check";
 
 const STATUS: Record<Person["status"], { label: string; tone: BadgeTone }> = {
   ACTIVE: { label: "Active", tone: "success" },
@@ -109,9 +109,9 @@ export function PeopleView({ data, filters, domain, signIn = "GOOGLE", myEmail, 
           domain={domain}
           signIn={signIn}
           onClose={() => setInviting(false)}
-          onSaved={(p) => {
+          onSaved={(p, replaced) => {
             setInviting(false);
-            setNotice(`Invited ${p.fullName}. We emailed ${p.email} a link to sign in.`);
+            setNotice(`Invited ${p.fullName}. We emailed ${p.email} a link to sign in.${replaced ? ` ${replaced}` : ""}`);
             router.refresh();
           }}
         />
@@ -120,7 +120,7 @@ export function PeopleView({ data, filters, domain, signIn = "GOOGLE", myEmail, 
         open={bulk}
         onClose={() => setBulk(false)}
         title="Invite staff from a CSV file"
-        intro={`Columns: full_name, email, role, scope_type, scope_code. Emails must end in @${domain}. Nothing is sent until you confirm.`}
+        intro={`Columns: full_name, email, role, scope_type, scope_code. Emails must end in @${domain}. A Centre coordinator row makes them that centre's coordinator, replacing anyone who has it now. Nothing is sent until you confirm.`}
         templateHref="/api/v1/people/imports/template.csv"
         uploadPath="/people/uploads"
         checkPath="/people/imports"
@@ -152,19 +152,28 @@ function signInSentence(m: StaffSignIn, domain: string): string {
   return `They sign in with their Google work account${on}.`;
 }
 
-function InviteForm({ domain, signIn, onClose, onSaved }: { domain: string; signIn: StaffSignIn; onClose: () => void; onSaved: (p: Person) => void }) {
+function InviteForm({ domain, signIn, onClose, onSaved }: { domain: string; signIn: StaffSignIn; onClose: () => void; onSaved: (p: Person, replaced: string | null) => void }) {
   const act = useAction();
   const opts = useScopeOptions();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [roles, setRoles] = useState<RoleInput[]>([]);
-  async function save() {
+  const [confirmReplace, setConfirmReplace] = useState(false);
+  // Inviting a Centre coordinator makes them that centre's coordinator: ask before replacing whoever runs it now.
+  const centreIds = [...new Set(roles.filter((r) => r.role === "CENTRE_COORDINATOR" && r.scopeId).map((r) => r.scopeId!))];
+  const check = inviteCoordinatorCheck(name, (opts?.CENTRE ?? []).filter((c) => centreIds.includes(c.id)));
+  async function save(confirmed = false) {
     if (!rolesValid(roles)) {
       act.setFields(roles.length ? Object.fromEntries(roles.map((r, i) => [r.scopeType !== "UNIVERSITY" && !r.scopeId ? `roles[${i}].scopeId` : "", "Choose where this role applies."]).filter(([k]) => k)) : { roles: "Choose at least one role." });
       return;
     }
+    if (!confirmed && needsReplaceConfirm(check)) {
+      setConfirmReplace(true);
+      return;
+    }
     const r = await act.run<Person>("save", "POST", "/people", { fullName: name, email, roles });
-    if (r.ok) onSaved(r.data);
+    if (r.ok) onSaved(r.data, check?.replacements.length ? check.replacements.map((x) => `${x.current.fullName} is no longer ${x.centre.name}'s coordinator.`).join(" ") : null);
+    else setConfirmReplace(false);
   }
   return (
     <Panel
@@ -172,7 +181,7 @@ function InviteForm({ domain, signIn, onClose, onSaved }: { domain: string; sign
       onClose={onClose}
       title="Invite a staff member"
       description={`${signInSentence(signIn, domain)} We email them the invitation with the link.`}
-      onSubmit={save}
+      onSubmit={() => save()}
       footer={
         <>
           <Button variant="ghost" type="button" onClick={onClose}>
@@ -188,6 +197,16 @@ function InviteForm({ domain, signIn, onClose, onSaved }: { domain: string; sign
       <TextField label="Full name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Type their full name" error={act.fields.fullName} autoFocus autoComplete="off" />
       <TextField label="Work email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={`name@${domain}`} hint={act.fields.email ? undefined : `Must end in @${domain}`} error={act.fields.email} autoComplete="off" />
       <RoleEditor value={roles} onChange={setRoles} fields={act.fields} opts={opts} />
+      <CoordinatorNotes check={check} verb="Sending the invite" />
+      <ReplaceCoordinatorDialog
+        check={check}
+        open={confirmReplace}
+        busy={act.busy === "save"}
+        confirmLabel="Replace and invite"
+        error={act.error && !Object.keys(act.fields).length ? act.error.message : null}
+        onCancel={() => setConfirmReplace(false)}
+        onConfirm={() => save(true)}
+      />
     </Panel>
   );
 }
@@ -401,15 +420,6 @@ function EditRoles({ person, onClose, onSaved }: { person: Person; onClose: () =
     >
       {act.error && !Object.keys(act.fields).length ? <Banner tone="danger" title="Not saved">{act.error.message}</Banner> : null}
       <RoleEditor value={roles} onChange={setRoles} fields={act.fields} opts={opts} />
-      <CoordinatorNotes check={check} />
-      <ReplaceCoordinatorDialog
-        check={check}
-        open={confirmReplace}
-        busy={act.busy === "save"}
-        error={act.error && !Object.keys(act.fields).length ? act.error.message : null}
-        onCancel={() => setConfirmReplace(false)}
-        onConfirm={() => save(true)}
-      />
       <CoordinatorNotes check={check} />
       <ReplaceCoordinatorDialog
         check={check}
