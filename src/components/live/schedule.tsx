@@ -118,7 +118,7 @@ function SchedulePanel({ courses, google, initialCourse, onClose }: { courses: L
             Cancel
           </Button>
           <Button type="submit" loading={act.busy === "save"} disabled={!courseId}>
-            {preview?.buttonLabel ?? (weekly ? "Schedule classes" : "Schedule class")}
+            {/* One class needs no count; a weekly label waits for the preview of these same dates. */ weekly ? (preview && preview.count > 1 ? preview.buttonLabel : "Schedule classes") : "Schedule class"}
           </Button>
         </>
       }
@@ -219,7 +219,7 @@ function SchedulePanel({ courses, google, initialCourse, onClose }: { courses: L
         </div>
       ) : null}
       <Switch label="Tell students now by push and email" hint={`${course?.students ?? 0} students · reminders go 1 day and 30 minutes before`} checked={notify} onChange={setNotify} />
-      {preview && preview.count > 1 ? (
+      {weekly && preview && preview.count > 1 ? (
         <p className="text-body-sm text-ink-2">
           {preview.count} classes · {clock12(start)} · first {shortDay(preview.dates[0])} · last {shortDay(preview.dates[preview.dates.length - 1])}
         </p>
