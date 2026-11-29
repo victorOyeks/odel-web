@@ -42,6 +42,8 @@ export interface OutEvent {
   seq: number;
   questionId: string;
   answer: unknown;
+  /** Set on a flag event ("flag for review" on or off): it carries no answer and never changes the answers. */
+  flag?: boolean;
   at: string;
 }
 
@@ -102,19 +104,68 @@ function request<T>(r: IDBRequest<T>): Promise<T> {
   });
 }
 
+// ---- the question she is on. Saved the moment she moves (not behind the answers waiting to be saved), so a reload right after a
+// move comes back on that question: kept in localStorage at once (synchronous, survives an immediate reload) and written into the
+// attempt in IndexedDB straight away; every later write of the attempt carries it, so an older copy never puts her back.
+const positions = new Map<string, number>();
+const POS = (attemptId: string) => `odel-hall:pos:${attemptId}`;
+function keptPosition(attemptId: string): number | null {
+  try {
+    const v = localStorage.getItem(POS(attemptId));
+    const n = v === null ? NaN : parseInt(v, 10);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+function withPosition(a: HallAttempt): HallAttempt {
+  const n = positions.get(a.attemptId) ?? keptPosition(a.attemptId);
+  if (n !== null && n !== undefined && n !== a.current) a.current = n;
+  return a;
+}
+/** Saves the question she moved to, at once. */
+export async function savePosition(attemptId: string, current: number): Promise<void> {
+  positions.set(attemptId, current);
+  try {
+    localStorage.setItem(POS(attemptId), String(current));
+  } catch {
+    /* no localStorage: IndexedDB below */
+  }
+  const db = await open();
+  if (!db) {
+    const rows = lsAll<HallAttempt>("attempts");
+    const a = rows.find((x) => x.attemptId === attemptId);
+    if (a) lsWrite("attempts", rows.map((x) => (x === a ? { ...a, current } : x)));
+    return;
+  }
+  const tx = db.transaction("attempts", "readwrite");
+  const st = tx.objectStore("attempts");
+  const r = st.get(attemptId);
+  r.onsuccess = () => {
+    const a = r.result as HallAttempt | undefined;
+    if (a && a.current !== current) st.put({ ...a, current });
+  };
+  return done(tx);
+}
+
 export async function getAttempts(): Promise<HallAttempt[]> {
   const db = await open();
-  if (!db) return lsAll<HallAttempt>("attempts");
-  return request(db.transaction("attempts").objectStore("attempts").getAll() as IDBRequest<HallAttempt[]>);
+  if (!db) return lsAll<HallAttempt>("attempts").map(withPosition);
+  return (await request(db.transaction("attempts").objectStore("attempts").getAll() as IDBRequest<HallAttempt[]>)).map(withPosition);
 }
 export async function getAttempt(id: string): Promise<HallAttempt | null> {
   const db = await open();
-  if (!db) return lsAll<HallAttempt>("attempts").find((a) => a.attemptId === id) ?? null;
-  return ((await request(db.transaction("attempts").objectStore("attempts").get(id))) as HallAttempt | undefined) ?? null;
+  if (!db) {
+    const a = lsAll<HallAttempt>("attempts").find((x) => x.attemptId === id);
+    return a ? withPosition(a) : null;
+  }
+  const a = (await request(db.transaction("attempts").objectStore("attempts").get(id))) as HallAttempt | undefined;
+  return a ? withPosition(a) : null;
 }
 export async function putAttempt(a: HallAttempt): Promise<void> {
   a.updatedAt = Date.now();
   const db = await open();
+  withPosition(a);
   if (!db) return lsWrite("attempts", [...lsAll<HallAttempt>("attempts").filter((x) => x.attemptId !== a.attemptId), a]);
   const tx = db.transaction("attempts", "readwrite");
   tx.objectStore("attempts").put(a);
@@ -143,7 +194,25 @@ export async function saveAnswer(a: HallAttempt, questionId: string, answer: unk
   const next: HallAttempt = { ...a, nextSeq: seq + 1, answers: { ...a.answers }, updatedAt: Date.now() };
   if (answer === null) delete next.answers[questionId];
   else next.answers[questionId] = answer;
+  return saveEvent(next, ev);
+}
+
+/**
+ * Flags a question for review (or unflags it) the same way: a numbered event in the outbox, so the flag reaches the server and
+ * follows her to another computer (docs/api-b5-cbt.md §5). Never an answer.
+ */
+export async function saveFlag(a: HallAttempt, questionId: string, flagged: boolean, serverAt: string): Promise<HallAttempt> {
+  const seq = a.nextSeq;
+  const ev: OutEvent = { id: `${a.attemptId}:${seq}`, attemptId: a.attemptId, seq, questionId, answer: null, flag: flagged, at: serverAt };
+  const rest = a.flags.filter((f) => f !== questionId);
+  const next: HallAttempt = { ...a, nextSeq: seq + 1, flags: flagged ? rest.concat(questionId) : rest, updatedAt: Date.now() };
+  return saveEvent(next, ev);
+}
+
+async function saveEvent(next: HallAttempt, ev: OutEvent): Promise<HallAttempt> {
+  const a = next;
   const db = await open();
+  withPosition(next);
   if (!db) {
     lsWrite("outbox", [...lsAll<OutEvent>("outbox"), ev]);
     lsWrite("attempts", [...lsAll<HallAttempt>("attempts").filter((x) => x.attemptId !== a.attemptId), next]);
@@ -220,10 +289,14 @@ export interface ServerCopy {
   /** Gaps below lastSeq, as the server gives them ("6-7", "9"); numbers are taken too. */
   missing: (string | number)[];
   answers: ServerAnswer[];
+  /** The questions flagged for review on the server, with the seq of the flag event (plain ids are taken too). */
+  flagged?: ({ questionId: string; seq: number } | string)[];
 }
 export interface ResumePlan {
   nextSeq: number;
   answers: Record<string, unknown>;
+  /** The questions flagged for review: the server's, with this computer's unsent flag changes on top. */
+  flags: string[];
   /** The outbox as it should be after the sign-in (kept, renumbered, fillers). */
   outbox: OutEvent[];
   /** Unsent events this computer held that were numbered again above the server's (another computer used their numbers). */
@@ -269,8 +342,19 @@ export function planResume(attemptId: string, nextSeq: number, pending: OutEvent
     const cur = byQ.get(x.questionId);
     if (!cur || cur.seq < x.seq) byQ.set(x.questionId, x);
   }
+  const flagSeq = new Map<string, number>();
+  for (const f of srv.flagged ?? []) {
+    if (typeof f === "string") flagSeq.set(f, 0);
+    else if (f && typeof f.questionId === "string") flagSeq.set(f.questionId, f.seq ?? 0);
+  }
+  const isFlag = (e: OutEvent) => typeof e.flag === "boolean";
   const sorted = [...pending].sort((x, y) => x.seq - y.seq);
   const storedHere = (e: OutEvent) => {
+    if (isFlag(e)) {
+      const fs = flagSeq.get(e.questionId);
+      // a flag is stored when the server shows it with this seq; an unflag when the server does not show it flagged from before it
+      return e.flag ? fs === e.seq : fs === undefined || fs > e.seq;
+    }
     const s = byQ.get(e.questionId);
     return !!s && s.seq === e.seq && same(s.answer, e.answer);
   };
@@ -293,7 +377,7 @@ export function planResume(attemptId: string, nextSeq: number, pending: OutEvent
         continue;
       }
       if (e.questionId === FILLER) continue;
-      const s = byQ.get(e.questionId);
+      const s = isFlag(e) ? undefined : byQ.get(e.questionId);
       if (s && s.answeredAt && Date.parse(s.answeredAt) > Date.parse(e.at)) {
         dropped++; // she answered it again on the other computer, later
         continue;
@@ -309,24 +393,33 @@ export function planResume(attemptId: string, nextSeq: number, pending: OutEvent
   out.sort((x, y) => x.seq - y.seq);
   const answers: Record<string, unknown> = {};
   for (const [q, x] of byQ) if (x.answer != null) answers[q] = x.answer;
+  const flags = [...flagSeq.keys()];
   for (const e of out) {
     if (e.questionId === FILLER) continue;
+    if (isFlag(e)) {
+      const i = flags.indexOf(e.questionId);
+      if (e.flag && i < 0) flags.push(e.questionId);
+      else if (!e.flag && i >= 0) flags.splice(i, 1);
+      continue;
+    }
     if (e.answer === null) delete answers[e.questionId];
     else answers[e.questionId] = e.answer;
   }
-  return { nextSeq: next, answers, outbox: out, renumbered, dropped };
+  return { nextSeq: next, answers, flags, outbox: out, renumbered, dropped };
 }
 
 /** Replaces this attempt's outbox (and the attempt) in one transaction. */
 export async function replaceOutbox(a: HallAttempt, events: OutEvent[]): Promise<void> {
   a.updatedAt = Date.now();
   const db = await open();
+  withPosition(a);
   if (!db) {
     lsWrite("outbox", [...lsAll<OutEvent>("outbox").filter((e) => e.attemptId !== a.attemptId), ...events]);
     lsWrite("attempts", [...lsAll<HallAttempt>("attempts").filter((x) => x.attemptId !== a.attemptId), a]);
     return;
   }
   const old = (await request(db.transaction("outbox").objectStore("outbox").index("attemptId").getAllKeys(a.attemptId))) as IDBValidKey[];
+  withPosition(a);
   const tx = db.transaction(["attempts", "outbox"], "readwrite");
   const s = tx.objectStore("outbox");
   old.forEach((k) => s.delete(k));
