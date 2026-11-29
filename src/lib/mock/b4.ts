@@ -293,6 +293,8 @@ function staffView(u: Uni, b: B4, c: MClass, canEdit: boolean, demo: boolean) {
     joinUrl: s.joinUrl,
     linkStatus: s.linkStatus,
     linkError: s.linkStatus === "FAILED" ? "The classes are saved but Google did not create the Meet link. Try again, or paste a meeting link." : null,
+    access: s.mode === "GOOGLE_MEET" ? "OPEN" : null,
+    accessLabel: s.mode === "GOOGLE_MEET" ? 'Open access: students join straight away, no "Ask to join".' : null,
     status: c.status,
     state: st,
     stateLabel: stLabel,

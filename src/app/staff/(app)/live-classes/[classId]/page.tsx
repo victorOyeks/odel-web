@@ -96,7 +96,15 @@ export default async function LiveClassPage({ params, searchParams }: PageProps<
               {c.mode === "GOOGLE_MEET" ? (
                 <>
                   <li className="flex gap-2">
-                    <Icon name="lock_open" className="text-icon-2" /> Open access: students join straight away, no &quot;Ask to join&quot;.
+                    {c.access === "OPEN" ? (
+                      <>
+                        <Icon name="lock_open" className="text-icon-2" /> Open access: students join straight away, no &quot;Ask to join&quot;.
+                      </>
+                    ) : (
+                      <>
+                        <Icon name="lock" className="text-icon-2" /> Students without a Google account wait for you to let them in (Google&apos;s setting for this account).
+                      </>
+                    )}
                   </li>
                   <li className="flex gap-2">
                     <Icon name="radio_button_checked" className="text-icon-2" /> Press Record when you start. We collect the recording from your Drive after class.
@@ -163,8 +171,8 @@ export default async function LiveClassPage({ params, searchParams }: PageProps<
             <Row title="Told about the class" sub={c.told?.label ?? (c.linkStatus === "FAILED" ? "Not yet: students are told once there is a link" : "Not told (you chose not to)")} badge={c.told ? <Badge tone="success">Sent</Badge> : <Badge>Not sent</Badge>} />
             {c.reminders ? (
               <>
-                <Row title="1 day before" sub={c.reminders.dayBefore === "SKIPPED" ? "Not needed: the class was scheduled or moved less than a day ahead" : lagosAt(c.reminders.dayBeforeAt ?? new Date(Date.parse(c.startsAt) - 86_400_000).toISOString())} badge={<ReminderBadge s={c.reminders.dayBefore} />} />
-                <Row title="30 minutes before" sub={lagosAt(c.reminders.soonAt ?? new Date(Date.parse(c.startsAt) - 30 * 60_000).toISOString())} badge={<ReminderBadge s={c.reminders.soon} />} />
+                <Row title="1 day before" sub={c.reminders.dayBefore === "SKIPPED" ? (c.reminders.dayBeforeNote ?? "Skipped: the class was scheduled or moved less than 24 hours ahead") : lagosAt(c.reminders.dayBeforeAt ?? new Date(Date.parse(c.startsAt) - 86_400_000).toISOString())} badge={<ReminderBadge s={c.reminders.dayBefore} />} />
+                <Row title="30 minutes before" sub={c.reminders.soon === "SKIPPED" ? (c.reminders.soonNote ?? "Skipped: the class was scheduled or moved less than 30 minutes ahead") : lagosAt(c.reminders.soonAt ?? new Date(Date.parse(c.startsAt) - 30 * 60_000).toISOString())} badge={<ReminderBadge s={c.reminders.soon} />} />
                 <p className="text-body-sm text-ink-2">{c.reminders.label}</p>
               </>
             ) : null}

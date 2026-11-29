@@ -114,6 +114,9 @@ export interface LiveClass {
   joinUrl: string | null;
   linkStatus: "READY" | "FAILED";
   linkError: string | null;
+  /** What Google gave the Meet room: OPEN = anyone with the link joins; anything else (or null, older rooms) = the host lets guests in. */
+  access?: "OPEN" | "TRUSTED" | "RESTRICTED" | "DEFAULT" | null;
+  accessLabel?: string | null;
   status: "SCHEDULED" | "CANCELLED";
   state: ClassState;
   stateLabel: string;
@@ -121,7 +124,7 @@ export interface LiveClass {
   canEdit: boolean;
   students: number;
   told: { count: number; at: string | null; label: string } | null;
-  reminders: { dayBefore: string; dayBeforeAt: string | null; soon: string; soonAt: string | null; label: string } | null;
+  reminders: { dayBefore: string; dayBeforeAt: string | null; dayBeforeNote?: string | null; soon: string; soonAt: string | null; soonNote?: string | null; label: string } | null;
   moved: Moved | null;
   cancelled: CancelledInfo | null;
   attendance: { status: AttendanceStatus; source: "MEET" | "CSV" | null; present: number; absent: number; namesToCheck: number; total: number; label: string } | null;
