@@ -24,8 +24,8 @@ once. It covers:
 
 **What needs a real Google Workspace.** Meet records, and gives a full participant report, only on a **Google Workspace** account
 (a university's). With a **personal Gmail** account you can still connect, create Meet links, schedule, move, cancel, remind and
-join; after the class attendance ends as *Meet gave no attendance … Upload the participant list* and the recording as *No
-recording found* after 24 hours: use the **CSV upload** and **Upload the recording** instead (sections 6 and 7). A **pasted
+join. Meet's participant list did come back for a Gmail-hosted room on dev (29 Nov: the owner's own join was read); if it does not,
+attendance ends as *Meet gave no attendance … Upload the participant list*. The recording ends as *No recording found* after 24 hours: use the **CSV upload** and **Upload the recording** instead (sections 6 and 7). A **pasted
 link** (Teams, Zoom) never needs Google: attendance is always the CSV, the recording always by hand. While the Google app is in
 *Testing*, a connection expires after 7 days: that is how you test **Reconnect** (section 1.5).
 
@@ -146,7 +146,8 @@ end of this script. Use real times: schedule test classes 15 to 20 minutes ahead
 ## 6. Attendance (LC-06 … LC-06e, LC-07)
 
 On a **Workspace** account Meet sends the participant report within about an hour after the class (the page says *Collecting from
-Meet*; **Ask Meet again** asks now). With **Gmail** it ends as *Meet gave no attendance …*: use the CSV. On the **fake** the owner
+Meet*; **Ask Meet again** asks now). With **Gmail** the participant list may still come (it did on dev); if not, it ends as *Meet gave no attendance …*: use the CSV.
+The lecturer's own join is set aside as host even when Meet shows her Google profile name (not her staff name). On the **fake** the owner
 posts the report (for example Adeola 45 min, "Chidi N" 20 min, "Mummy's phone" 41 min).
 
 1. The class page shows *Attendance · from Google Meet*: Present, Absent and Names to check, *Present (30 minutes or more) 142 of
