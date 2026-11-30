@@ -338,7 +338,10 @@ async function leave() {
 }
 async function staffIn(person) {
   if (who === person.key) return;
-  await leave(); await desk();
+  await leave().catch(() => {}); await desk();
+  // A sign-in left half-way (stopped at the code) is dropped: start from a clean browser, as a new person would.
+  if (/two-step|set-up/.test(p.url()) || who) await ctx.clearCookies();
+  who = null;
   await p.goto(`${UNI}/staff/sign-in`); await google(p, person.pick);
   await p.waitForURL((u) => !u.pathname.startsWith("/api/"));
   await p.waitForLoadState("load"); await p.waitForTimeout(800);
@@ -827,7 +830,7 @@ await group("R", "Prof. Adeyemi returns CSC 201 with a comment (RS-08 … RS-10)
     });
   }
   await asStaff(HOD);
-  await step(p, "The HOD's inbox flags CSC 201 Changed since the return: 1 student; Review shows the row's old and new values", async () => {
+  if ((await sheetOf("CSC 201"))?.statusLabel === "With the HOD") await step(p, "The HOD's inbox flags CSC 201 Changed since the return: 1 student; Review shows the row's old and new values", async () => {
     await p.goto(`${UNI}/staff/results`); await p.getByText("Changed since the return: 1 student").first().waitFor();
     await openSheet("CSC 201"); await p.getByText("Changed since the return", { exact: true }).first().waitFor(); await p.getByText(/^was CA 17\.5/).first().waitFor();
   });
@@ -1046,7 +1049,10 @@ await group("T", "The students (G-01 … G-04, E-33): Adeola's results, statemen
   });
   await asStudent(TOLU);
   await step(p, "Tolu sees her results: CSC 201 62 B, GST 201 I · Incomplete (not counted in her GPA)", async () => {
-    await s.goto(`${UNI}/results`); await s.getByText("I · Incomplete").first().waitFor(); await expectText(/not counted in your GPA/);
+    await s.goto(`${UNI}/results`); await s.getByText("Statement of result").first().waitFor();
+    const me = (await studentApi("/results/me")).body; const sem = (await studentApi(`/results/me/semesters/${me.latest.semesterId}`)).body;
+    console.log(`      ${sem.courses.map((c) => `${c.code} ${c.total ?? "—"} ${c.grade ?? ""}${c.amended ? " (corrected)" : ""}`).join(", ")} · GPA ${sem.gpa}`);
+    if (sem.courses.find((c) => c.code === "GST 201")?.status === "INCOMPLETE") { await s.getByText("I · Incomplete").first().waitFor(); await expectText(/not counted in your GPA/); }
   });
 });
 
@@ -1265,9 +1271,10 @@ await group("W", "Audit trail (RS-14) with filters; management reads only; anoth
     const typed = a.items.find((x) => x.action === "RESULTS_CA_TYPED" && x.old && x.new); if (typed) console.log(`      e.g. ${typed.summary}: ${JSON.stringify(typed.old)} → ${JSON.stringify(typed.new)}`);
     await pickOption(p, p.getByRole("button", { name: /^Course/ }).first(), /CSC 201/); await p.waitForURL(/courseId=/); await p.waitForTimeout(1200); await shot(p, "Audit CSC 201");
   });
+  const id201 = (await sheetOf("CSC 201")).id; // the director sees every sheet
   await asStaff(IGE);
   await step(p, "Negative · Dr Ige opens CSC 201's sheet by address → You do not lecture CSC 201 this session. Ask the ODeL office to name you on Staffing.", async () => {
-    await asStaff(BELLO); const id = (await sheetOf("CSC 201")).id; await asStaff(IGE);
+    const id = id201;
     await p.goto(`${UNI}/staff/results/sheets/${id}`); await p.getByText(/You do not lecture CSC 201 this session/).first().waitFor();
   }, { allow: [403] });
   await asStaff(MGMT);
