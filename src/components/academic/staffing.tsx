@@ -132,6 +132,7 @@ export function StaffingView({ staffing, tab }: { staffing: Staffing; tab: "cour
       {course ? (
         <CourseStaffing
           row={course}
+          sessionId={staffing.session?.id ?? null}
           centres={staffing.centres}
           onClose={() => setCourse(null)}
           onSaved={() => {
@@ -261,7 +262,7 @@ function PersonSelect({ label, hint, value, onChange, options, current, error, e
   );
 }
 
-function CourseStaffing({ row, centres, onClose, onSaved }: { row: StaffingCourse; centres: StaffingCentre[]; onClose: () => void; onSaved: () => void }) {
+function CourseStaffing({ row, sessionId, centres, onClose, onSaved }: { row: StaffingCourse; sessionId: string | null; centres: StaffingCentre[]; onClose: () => void; onSaved: () => void }) {
   const staff = useStaffOptions(["LECTURER", "FACILITATOR", "EXAM_OFFICER"]);
   const act = useAction();
   const [lecturerId, setLecturer] = useState(row.lecturer?.id ?? "");
@@ -271,7 +272,7 @@ function CourseStaffing({ row, centres, onClose, onSaved }: { row: StaffingCours
 
   async function save() {
     const r = await act.run("save", "PUT", `/academic/staffing/courses/${row.course.id}`, {
-      sessionId: null,
+      sessionId,
       lecturerId: lecturerId || null,
       facilitators: Object.entries(facs)
         .filter(([, u]) => u)

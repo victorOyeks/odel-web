@@ -35,6 +35,7 @@ import { b4Route } from "./b4";
 import { b5Route } from "./b5";
 import { b6Route } from "./b6";
 import { b7Route } from "./b7";
+import { b11Route } from "./b11";
 
 interface MockSession {
   id: string;
@@ -299,7 +300,7 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
   };
   const isBrowserNav = path.startsWith("/auth/google") || path.startsWith("/auth/microsoft") || path.startsWith("/dev/");
   // The exam hall (no session, the attempt token in X-Cbt-Token) and the mock's CBT dev calls need no CSRF header.
-  if (method !== "GET" && method !== "HEAD" && !path.startsWith("/dev/storage/") && !path.startsWith("/cbt/hall/") && !path.startsWith("/dev/cbt/") && !path.startsWith("/dev/results/mock/")) {
+  if (method !== "GET" && method !== "HEAD" && !path.startsWith("/dev/storage/") && !path.startsWith("/cbt/hall/") && !path.startsWith("/dev/cbt/") && !path.startsWith("/dev/results/mock/") && !path.startsWith("/dev/academic/mock")) {
     if (!jar["XSRF-TOKEN"] || req.headers.get("x-xsrf-token") !== jar["XSRF-TOKEN"]) {
       return withCookies(err(403, "csrf", "Your page is out of date. Refresh and try again."));
     }
@@ -566,21 +567,27 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
           for (const [k, v] of st.sessions) if (v.studentId === studentId && !(exceptCurrent && v === session)) st.sessions.delete(k);
         },
       };
-      const b7 = await b7Route(ctx, { demo: hostLabel(host) === "wesley" && process.env.ODEL_MOCK_SEED !== "empty" });
-      if (b7) return b7;
-      const b6 = await b6Route(ctx, { demo: hostLabel(host) === "wesley" && process.env.ODEL_MOCK_SEED !== "empty" });
-      if (b6) return b6;
-      const b5 = await b5Route(ctx, { demo: hostLabel(host) === "wesley" && process.env.ODEL_MOCK_SEED !== "empty" });
-      if (b5) return b5;
-      const b4 = await b4Route(ctx, { demo: hostLabel(host) === "wesley" && process.env.ODEL_MOCK_SEED !== "empty" });
-      if (b4) return b4;
-      const b3 = await b3Route(ctx, { demo: hostLabel(host) === "wesley" && process.env.ODEL_MOCK_SEED !== "empty" });
-      if (b3) return b3;
-      const b2 = await b2Route(ctx, { demo: hostLabel(host) === "wesley" && process.env.ODEL_MOCK_SEED !== "empty", tenantId: t.id });
-      if (b2) return b2;
-      const out = (await academicRoute(ctx)) ?? (await peopleRoute(ctx)) ?? (await studentsRoute(ctx));
-      const rec = method === "GET" ? path.match(/^\/students\/([^/]+)$/) : null;
-      if (out && rec && out.status === 200) return json(200, withCentreMoves(ctx.uni, rec[1], await out.json()));
+      const demo = hostLabel(host) === "wesley" && process.env.ODEL_MOCK_SEED !== "empty";
+      const rest = async (): Promise<Response | null> => {
+        const b7 = await b7Route(ctx, { demo });
+        if (b7) return b7;
+        const b6 = await b6Route(ctx, { demo });
+        if (b6) return b6;
+        const b5 = await b5Route(ctx, { demo });
+        if (b5) return b5;
+        const b4 = await b4Route(ctx, { demo });
+        if (b4) return b4;
+        const b3 = await b3Route(ctx, { demo });
+        if (b3) return b3;
+        const b2 = await b2Route(ctx, { demo, tenantId: t.id });
+        if (b2) return b2;
+        const out = (await academicRoute(ctx)) ?? (await peopleRoute(ctx)) ?? (await studentsRoute(ctx));
+        const rec = method === "GET" ? path.match(/^\/students\/([^/]+)$/) : null;
+        if (out && rec && out.status === 200) return json(200, withCentreMoves(ctx.uni, rec[1], await out.json()));
+        return out;
+      };
+      // B11 answers its own paths, adds to a few earlier ones (semester status, registration states) and passes the rest on
+      const out = await b11Route(ctx, rest);
       if (out) return out;
     }
 

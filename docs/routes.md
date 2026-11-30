@@ -1,4 +1,4 @@
-# Routes (B0 Platform base, B1 Set up a session and let students in, B2 Pay and register, B3 Teach and learn, B4 Live classes, B5 Exams and CBT, B6 Results, B7 Centres and dashboards)
+# Routes (B0 Platform base, B1 Set up a session and let students in, B2 Pay and register, B3 Teach and learn, B4 Live classes, B5 Exams and CBT, B6 Results, B7 Centres and dashboards, B11 Close the semester)
 
 Figma files: **03 Staff Web** `JTrDKm6sW4Zc3xLtiF5Abn`, **02 Student Web** `oYPXI3kMCgPu5ZKDhehy7J`, **01 Student Mobile** `BdgcGOz6MmsQAdQ3JcOiwK`, **00 Design System** `JS7iHUa012ezAnsVeuQKjd`.
 
@@ -209,3 +209,28 @@ centre switcher in the header); another centre is refused plainly (`not_your_cen
 
 Owner decisions over the design: email and the in-app bell only (the design's "In-app and SMS" reads "Sent by email and in the portal's
 bell"); web only; management has no write buttons anywhere; fees are paid / not paid only.
+
+## B11 Close the semester, start the next (university host)
+
+No Figma: designed in the ODeL look (the W-11 and B6 components). Contract: odel-backend `docs/api-b11-semester-close.md`. The director
+and management have **Sessions & semesters** in the menu (management: these pages only, read-only, no buttons); the ODeL admin reaches it
+under Academic setup.
+
+| Route | Screen | Status |
+|---|---|---|
+| `/staff/academic-setup/sessions` | W-11 plus each semester's chip (Open / Closed / Archived; Not started in a draft) and "Closed … by …"; the active session's three steps (Close semester · Open 2nd semester / Change dates / Close semester · Start the next session or Continue with the draft); "Review or undo the promotion" while it can be undone; archived sessions have no Edit | Built |
+| `/staff/academic-setup/sessions/semesters/{semesterId}/close` (`?done=1`) | Close page: Must be done / Worth a look / Done cards, the checklist (blocking first, counts, lists, Fix this / Open), Check again, What closing will do (preview), Close with the confirm naming the semester; closed (what the close did, next step) and already closed | Built |
+| `/staff/academic-setup/sessions/semesters/{semesterId}/open` (`?done=1`) | Open the 2nd semester: dates, registration window, the fee read-only, confirm; cannot open (with the reason) | Built |
+| `/staff/academic-setup/sessions/next` (`?step=dates|copy|promotion|confirm|done&sessionId=&q=&page=`) | Next-session wizard: 1 dates (fee read-only), 2 copy review (Fix → Staffing with `?sessionId=`), 3 promotion preview (by programme and level; exceptions paged, live search), 4 confirm; done: undo until … with a countdown, undone, expired; cannot start while the 2nd semester is open | Built |
+| `/staff/academic-setup/staffing?sessionId=` | Staffing for the next (draft) session, from Fix | Built |
+| every staff page | Read-only notice for coordinators, lecturers and other staff (`/academic/close-notice`), dismissible per closed semester | Built |
+| `/` (student Home) | "Semester closed" card (GPA, CGPA, standing, carry-overs, next registration date and fee); the graduate's Congratulations with the statement and progress | Built |
+| `/registration` | `semester_closed`, `graduated`, `earlier_fee_not_paid` (Pay the earlier fee → Payments) | Built |
+| `/courses` (`?semesterId=`) | Semester picker; a closed semester's courses with an Archived badge and banner, no actions | Built |
+
+API gaps (the web works around them): checklist links and the copy review's `editPath` use `/staff/academic/…`, `/staff/registration/approvals`
+and `/staff/live`, which the web maps to its routes; the promotion exceptions have no search parameter (a search reads every page,
+100 at a time); the student's semesters for the archive picker come from `GET /registration/me/registrations`, and nothing says
+which of them are closed (an earlier semester is shown as archived); the copy review's needs-attention rows do not open the course or
+centre directly on Staffing.
+

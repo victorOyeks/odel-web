@@ -2,8 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import type { AcademicSession, SessionInput } from "@/lib/types-b1";
+import type { AppliedPromotion } from "@/lib/types-b11";
+import { ordinal, semesterChip } from "@/lib/b11";
+import { formatWhen } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
+import { SemesterCycle, closedLine, nextHref } from "@/components/semester/cycle";
 import { PageHeader } from "@/components/shell/page-header";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Banner } from "@/components/ui/banner";
@@ -20,12 +25,23 @@ const STATUS: Record<AcademicSession["status"], { label: string; tone: BadgeTone
   ARCHIVED: { label: "Archived", tone: "info" },
 };
 
-export function SessionsView({ sessions }: { sessions: AcademicSession[] }) {
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const mon = (d: string | null) => (d ? MONTHS[Number(d.slice(5, 7)) - 1] : "");
+
+/**
+ * W-11. B11: the active session's three steps (close, open the 2nd, start the next), each semester's chip and who closed it.
+ * `canEdit` is the ODeL admin and director; management reads the same page with no buttons.
+ */
+export function SessionsView({ sessions, canEdit = true, promotion = null }: { sessions: AcademicSession[]; canEdit?: boolean; promotion?: (AppliedPromotion & { sessionId: string; sessionName: string }) | null }) {
   const router = useRouter();
   const [editing, setEditing] = useState<AcademicSession | "new" | null>(null);
   const [confirm, setConfirm] = useState<{ kind: "activate" | "delete"; s: AcademicSession } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const act = useAction();
+  const active = sessions.find((s) => s.status === "ACTIVE") ?? null;
+  // B11: once the active session has a closed semester, the next session is started from the steps, not made active here
+  const closing = !!active?.semesters.some((x) => x.status === "CLOSED");
+  const draft = closing ? (sessions.find((s) => s.status === "DRAFT") ?? null) : null;
 
   async function doConfirm() {
     if (!confirm) return;
@@ -46,22 +62,33 @@ export function SessionsView({ sessions }: { sessions: AcademicSession[] }) {
         title="Sessions & semesters"
         subtitle="Only one session is active at a time. Students see the active session."
         actions={
-          <Button leadingIcon="add" onClick={() => setEditing("new")}>
-            New session
-          </Button>
+          canEdit && !closing ? (
+            <Button leadingIcon="add" onClick={() => setEditing("new")}>
+              New session
+            </Button>
+          ) : undefined
         }
       />
+      {!canEdit ? <Banner tone="info" title="You can view this page but not change it">Management sees each semester and what its close did. The ODeL director closes semesters and starts sessions.</Banner> : null}
       {notice ? (
         <Banner tone="success" title={notice} />
       ) : null}
+      {promotion?.canUndo ? (
+        <Banner tone="info" title={`${promotion.sessionName} started ${formatWhen(promotion.appliedAt)}`} action={<Link href={nextHref("done", promotion.sessionId)} className="underline-offset-4 hover:underline">{canEdit ? "Review or undo the promotion" : "Review the promotion"}</Link>}>
+          The promotion can be undone until {formatWhen(promotion.undoUntil)} if it was applied by mistake.
+        </Banner>
+      ) : null}
+      {active ? <SemesterCycle session={active} draft={draft} canAct={canEdit} /> : null}
       {!sessions.length ? (
         <EmptyCard
           title="No session yet"
           icon="calendar_today"
           action={
-            <Button leadingIcon="add" onClick={() => setEditing("new")}>
-              New session
-            </Button>
+            canEdit ? (
+              <Button leadingIcon="add" onClick={() => setEditing("new")}>
+                New session
+              </Button>
+            ) : undefined
           }
         >
           Start with the session you are setting up, like 2026/2027: two semesters and when registration opens.
@@ -73,16 +100,41 @@ export function SessionsView({ sessions }: { sessions: AcademicSession[] }) {
           rowKey={(s) => s.id}
           columns={[
             { header: "Session", cell: (s) => <span className="font-semibold">{s.name}{s.current && s.status === "DRAFT" ? <span className="ml-2 text-body-sm font-normal text-ink-2">being set up</span> : null}</span> },
-            { header: "Semesters", cell: (s) => s.semestersLabel },
+            {
+              header: "Semesters",
+              cell: (s) => (
+                <ul className="flex flex-col gap-1.5 py-1">
+                  {s.semesters.map((x) => {
+                    const chip = semesterChip(s.status, x);
+                    return (
+                      <li key={x.id} className="flex flex-col">
+                        <span className="flex flex-wrap items-center gap-2">
+                          {ordinal(x.number)}
+                          {x.startsOn && x.endsOn ? `: ${mon(x.startsOn)}–${mon(x.endsOn)}` : ""}
+                          <Badge tone={chip.tone}>{chip.label}</Badge>
+                        </span>
+                        {x.closedAt ? <span className="text-body-sm text-ink-2">{closedLine(x)}</span> : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ),
+            },
             { header: "Registration window", cell: (s) => s.registrationLabel },
             { header: "Status", cell: (s) => <Badge tone={STATUS[s.status].tone}>{STATUS[s.status].label}</Badge> },
           ]}
-          rowAction={(s) => (
+          rowAction={(s) => !canEdit ? null : draft?.id === s.id ? (
+            <Link href={nextHref("dates")} className="inline-flex min-h-12 items-center px-3 text-label-sm font-semibold text-brand hover:underline md:min-h-8" aria-label={`Continue setting up ${s.name}`}>
+              Continue setting up
+            </Link>
+          ) : (
             <span className="inline-flex flex-wrap justify-end gap-1">
-              <Button variant="ghost" size="sm" onClick={() => setEditing(s)} aria-label={`Edit ${s.name}`}>
-                Edit
-              </Button>
-              {s.status !== "ACTIVE" ? (
+              {s.status !== "ARCHIVED" ? (
+                <Button variant="ghost" size="sm" onClick={() => setEditing(s)} aria-label={`Edit ${s.name}`}>
+                  Edit
+                </Button>
+              ) : null}
+              {s.status === "DRAFT" && !closing ? (
                 <Button variant="ghost" size="sm" onClick={() => { act.reset(); setConfirm({ kind: "activate", s }); }} aria-label={`Make ${s.name} active`}>
                   Make active
                 </Button>

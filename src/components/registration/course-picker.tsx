@@ -91,6 +91,15 @@ function Summary({ check, failed, limits, children, title }: { check: RegCheck |
 }
 
 /** R-02 / R-02b choose courses, R-03 / R-03b over or under the limit, R-04 review and submit (confirm: true). */
+
+/** A refused submit's title (B11 adds an earlier unpaid fee, a closed semester and a graduate). */
+const SUBMIT_TITLE: Record<string, string> = {
+  fee_not_paid: "Pay the platform fee first",
+  earlier_fee_not_paid: "Pay your earlier semester's fee first",
+  already_registered: "Already registered",
+  semester_closed: "This semester is closed",
+  graduated: "You have graduated",
+};
 export function CoursePicker({ data }: { data: RegCourses }) {
   const router = useRouter();
   const [selected, setSelected] = useState<string[]>(() => data.electives.filter((e) => e.selected).map((e) => e.courseId));
@@ -120,11 +129,15 @@ export function CoursePicker({ data }: { data: RegCourses }) {
   }
 
   const errorBanner = error ? (
-    <Banner tone="danger" title={error.error === "fee_not_paid" ? "Pay the platform fee first" : error.error === "already_registered" ? "Already registered" : "Not submitted"}>
+    <Banner tone="danger" title={SUBMIT_TITLE[error.error ?? ""] ?? "Not submitted"}>
       {error.message}{" "}
       {error.payPath ? (
         <Link href={error.payPath} className="font-semibold text-brand underline-offset-4 hover:underline">
           Pay now
+        </Link>
+      ) : error.error === "graduated" ? (
+        <Link href="/results" className="font-semibold text-brand underline-offset-4 hover:underline">
+          See my results
         </Link>
       ) : error.error === "already_registered" ? (
         <Link href="/registration" className="font-semibold text-brand underline-offset-4 hover:underline" onClick={() => router.refresh()}>
