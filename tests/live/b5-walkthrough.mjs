@@ -1585,7 +1585,7 @@ await group("A", "Absentees and a make-up (XO-09c): Tolu Missed → Book a make-
   });
   let mk = (await slotsOf("CSC 201")).filter(live).find((s) => s.kind === "MAKEUP");
   if (!mk) await step(p, "Tick Tolu → Book a make-up (tomorrow 10:00) → the make-up sitting is created", async () => {
-    await p.locator("main li").filter({ hasText: "CSC 201" }).filter({ hasText: TOLU.name }).getByRole("checkbox").check(); // his CSC 201 row (later test rooms add others) await p.getByRole("button", { name: "Book a make-up for 1" }).click();
+    await p.locator("main li").filter({ hasText: "CSC 201" }).filter({ hasText: TOLU.name }).getByRole("checkbox").check(); /* his CSC 201 row (later test rooms add others) */ await p.getByRole("button", { name: "Book a make-up for 1" }).click();
     const panel = p.getByRole("dialog", { name: "Book a make-up sitting" }); await panel.getByLabel("Date", { exact: true }).fill(addDays(lagos().date, 1)); await panel.getByLabel("Starts").fill("10:00");
     await dialogOk(p, "Book a make-up"); await panel.getByRole("button", { name: "Book make-up" }).click(); await p.getByText(/Publish it from the timetable to tell them/).waitFor();
   });
