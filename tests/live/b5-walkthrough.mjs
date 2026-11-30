@@ -92,7 +92,7 @@ async function waitEmail(to, after, test = () => true, { timeout = 60_000, settl
 }
 
 // ---- reporting ----
-let n = 0; const results = []; let HX = { code: "CSC 201", dur: 90, fresh: false }; let RC = "MTH 211"; // the exam day room group H runs (R follows its slot) let A0 = 20; // Adeola's answered count after the first answering step (group H)
+let n = 0; const results = []; let A0 = 20; let HX = { code: "CSC 201", dur: 90, fresh: false }; let RC = "MTH 211"; // the exam day room group H runs (R follows its slot) let A0 = 20; // Adeola's answered count after the first answering step (group H)
 // ---- API watcher: every /api call of every page, checked per step and summed up per group ----
 // A step fails on an unexpected 4xx/5xx (negative steps, titled "Negative", allow 4xx; `allow` lists more), a write without the
 // CSRF header, a code or password in a URL, an error body without {error, message}, or a response missing a contract field.
