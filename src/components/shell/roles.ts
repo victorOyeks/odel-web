@@ -48,6 +48,7 @@ const ADMIN_NAV: NavItem[] = [
   { label: "Centres", href: "/staff/centres", icon: "location_on" },
   { label: "People & roles", href: "/staff/people", icon: "groups" },
   { label: "Academic setup", href: "/staff/academic-setup", icon: "account_tree" },
+  { label: "Dashboards", href: "/staff/dashboard", icon: "dashboard" },
   { label: "Reports", href: "/staff/reports", icon: "bar_chart" },
 ];
 
@@ -83,7 +84,14 @@ const INVIGILATOR_NAV: NavItem[] = [
 
 /** B2: the coordinator decides requests and sees registrations at their centres (A-03, A-07). */
 const COORDINATOR_NAV: NavItem[] = [
-  { label: "Home", href: "/staff", icon: "home" },
+  { label: "Dashboard", href: "/staff/centre", icon: "dashboard" },
+  { label: "Students", href: "/staff/centre/students", icon: "school" },
+  { label: "In person", href: "/staff/centre/sessions", icon: "event" },
+  { label: "Computers", href: "/staff/centre/computers", icon: "computer" },
+  { label: "Messages", href: "/staff/centre/messages", icon: "mail" },
+  { label: "Centre profile", href: "/staff/centre/profile", icon: "location_on" },
+  { label: "Centre reports", href: "/staff/centre/reports", icon: "bar_chart" },
+  { label: "Payments", href: "/staff/centre/payments", icon: "payments" },
   { label: "Approvals", href: "/staff/registration/requests", icon: "fact_check" },
   { label: "Registrations", href: "/staff/registration", icon: "how_to_reg", also: ["/staff/registration/students"] },
   { label: "Course progress", href: "/staff/teaching", icon: "play_circle" },
@@ -94,7 +102,11 @@ const COORDINATOR_NAV: NavItem[] = [
 
 /** B2: the director reads payments and registrations; management reads payments. */
 const DIRECTOR_NAV: NavItem[] = [
-  { label: "Home", href: "/staff", icon: "home" },
+  { label: "Dashboard", href: "/staff/dashboard", icon: "dashboard", also: ["/staff/dashboard/students"] },
+  { label: "Centres", href: "/staff/dashboard/centres", icon: "location_on" },
+  { label: "Course readiness", href: "/staff/dashboard/courses", icon: "menu_book" },
+  { label: "Programmes", href: "/staff/dashboard/programmes", icon: "school" },
+  { label: "Reports", href: "/staff/dashboard/reports", icon: "bar_chart" },
   { label: "Payments", href: "/staff/payments", icon: "payments" },
   { label: "Registration", href: "/staff/registration", icon: "how_to_reg" },
   { label: "Course content", href: "/staff/teaching", icon: "play_circle" },
@@ -105,7 +117,11 @@ const DIRECTOR_NAV: NavItem[] = [
   { label: "Profile requests", href: "/staff/students/profile-requests", icon: "badge" },
 ];
 const MANAGEMENT_NAV: NavItem[] = [
-  { label: "Home", href: "/staff", icon: "home" },
+  { label: "Overview", href: "/staff/dashboard", icon: "dashboard", also: ["/staff/dashboard/students"] },
+  { label: "Centres", href: "/staff/dashboard/centres", icon: "location_on" },
+  { label: "Programmes", href: "/staff/dashboard/programmes", icon: "school" },
+  { label: "Pass rates", href: "/staff/dashboard/results", icon: "task_alt" },
+  { label: "Reports", href: "/staff/dashboard/reports", icon: "bar_chart" },
   { label: "Payments", href: "/staff/payments", icon: "payments" },
   { label: "Course content", href: "/staff/teaching", icon: "play_circle" },
   { label: "Live classes", href: "/staff/live-classes", icon: "videocam" },
