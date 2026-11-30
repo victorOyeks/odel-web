@@ -32,7 +32,7 @@ export function PublishBox({ v, semesterId }: { v: PublishView; semesterId: stri
 
   if (v.scheduled)
     return (
-      <Banner tone="info" icon="schedule" title={`Results will be published on ${v.scheduled.label}`} action={<CancelSchedule id={v.scheduled.id} />}>
+      <Banner tone="info" icon="schedule" title={`Results will be published on ${v.scheduled.label}`} action={<CancelSchedule id={v.scheduled.id} onCancelled={() => setDone("Schedule cancelled. Nothing is published until you publish now or set a new time.")} />}>
         {`${v.sheets.approved} approved course sheets · ${v.students.release.toLocaleString("en-NG")} students are told then; ${v.students.held} held students are not. Sheets approved before then are included.`}
       </Banner>
     );
@@ -90,7 +90,9 @@ export function PublishBox({ v, semesterId }: { v: PublishView; semesterId: stri
                 const r = await act.run<Publication>("p", "POST", "/results/publish", { semesterId, when, ...(when === "LATER" ? { at: atIso() } : {}), confirm: true });
                 if (r.ok) {
                   setOpen(false);
-                  setDone(r.data.message ?? "Done");
+                  // A schedule is shown by its own banner (with Cancel schedule); a success note here would outlive a cancel.
+                  setDone(when === "NOW" ? r.data.message ?? "Done" : null);
+                  setWhen("NOW");
                   router.refresh();
                 }
               }}
@@ -100,7 +102,7 @@ export function PublishBox({ v, semesterId }: { v: PublishView; semesterId: stri
           </>
         }
       >
-        <p className="text-body text-ink-2">This cannot be undone. Corrections after publishing go through a change request. A portal sync starts for the released students.</p>
+        <p className="text-body text-ink-2">{when === "NOW" ? "This cannot be undone. Corrections after publishing go through a change request. A portal sync starts for the released students." : "You can cancel the schedule until then. Once published it cannot be undone; corrections go through a change request."}</p>
         <Checkbox label={v.students.held ? `I have checked the ${v.students.held} held students` : "I have checked the counts"} checked={sure} onChange={(e) => setSure(e.target.checked)} />
         {act.error ? <Banner tone="danger" title={act.fields.at ?? act.error.message ?? "That did not work. Try again."} /> : null}
       </Panel>
@@ -108,7 +110,7 @@ export function PublishBox({ v, semesterId }: { v: PublishView; semesterId: stri
   );
 }
 
-function CancelSchedule({ id }: { id: string }) {
+function CancelSchedule({ id, onCancelled }: { id: string; onCancelled: () => void }) {
   const router = useRouter();
   const act = useAction();
   return (
@@ -119,7 +121,10 @@ function CancelSchedule({ id }: { id: string }) {
         loading={act.busy === "c"}
         onClick={async () => {
           const r = await act.run("c", "DELETE", `/results/publish/${id}`);
-          if (r.ok) router.refresh();
+          if (r.ok) {
+            onCancelled();
+            router.refresh();
+          }
         }}
       >
         Cancel schedule

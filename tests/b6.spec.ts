@@ -263,6 +263,9 @@ test("the whole journey: sheet → return → resubmit → four approvals → pu
   await expect(page.getByText(/Results will be published on/).first()).toBeVisible();
   await shot(page, "15-scheduled");
   await page.getByRole("button", { name: "Cancel schedule" }).click();
+  // After a cancel the page says so; nothing still claims the results will be published then.
+  await expect(page.getByText(/^Schedule cancelled\./)).toBeVisible();
+  await expect(page.getByText(/Results will be published on/)).toHaveCount(0);
   await page.getByText("Now", { exact: true }).click();
   await expect(page.getByRole("button", { name: /Publish to/ })).toBeVisible();
   await page.getByRole("button", { name: /Publish to/ }).click();
