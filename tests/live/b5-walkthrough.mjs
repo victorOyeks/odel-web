@@ -1290,7 +1290,7 @@ await group("H", "Exam day for CSC 201, or a fresh test room once its room has e
     console.log(`      (the ${HX.code} room ${sitM ? "has ended" : "is not on the console"}: a fresh "${DAY_EXAM}" room)`);
     // Courses all three take with no exam of their own (CSC 203, then MTH 201 for a second run the same day)
     for (const code of ["CSC 203", "MTH 201"]) { const x = await lagosRoom(code); if (!x || x.status !== "ENDED") { HX = { code, dur: 30, fresh: true }; break; } }
-    if (!HX.fresh) throw new Error("no course left for a fresh exam day room today");
+    if (!HX.fresh) { console.log("      (every course left for a fresh exam day room ran today, CSC 203 and MTH 201: exam day runs again tomorrow)"); return; }
     await testSitting({ code: HX.code, title: DAY_EXAM, minutes: HX.dur, objective: 40, theory: 3, startAt: Date.now() + 35 * 60_000, centres: [LAGOS, AKURE] });
     await asStaff(SEGUN); sitM = await lagosRoom(HX.code);
     if (!sitM) throw new Error(`no ${HX.code} sitting on Mr Adeyemi's console today`);
