@@ -44,8 +44,11 @@ const ADMIN_NAV: NavItem[] = [
   { label: "Question banks", href: "/staff/question-banks", icon: "quiz" },
   { label: "Exams", href: "/staff/exams", icon: "assignment", also: ["/staff/exam-timetable", "/staff/exam-day"] },
   { label: "Marking", href: "/staff/marking", icon: "grading" },
+  { label: "Online exam review", href: "/staff/proctoring", icon: "videocam" },
   { label: "Results", href: "/staff/results", icon: "task_alt" },
+  { label: "Transcripts", href: "/staff/transcripts", icon: "description" },
   { label: "Centres", href: "/staff/centres", icon: "location_on" },
+  { label: "Centre issues", href: "/staff/issues", icon: "construction" },
   { label: "People & roles", href: "/staff/people", icon: "groups" },
   { label: "Academic setup", href: "/staff/academic-setup", icon: "account_tree" },
   { label: "Dashboards", href: "/staff/dashboard", icon: "dashboard" },
@@ -62,6 +65,7 @@ const LECTURER_NAV: NavItem[] = [
   { label: "Live classes", href: "/staff/live-classes", icon: "videocam" },
   { label: "Question banks", href: "/staff/question-banks", icon: "quiz" },
   { label: "My exams", href: "/staff/exams", icon: "assignment" },
+  { label: "Online exam review", href: "/staff/proctoring", icon: "videocam" },
   { label: "Marking", href: "/staff/marking", icon: "grading" },
   { label: "Results", href: "/staff/results", icon: "task_alt" },
 ];
@@ -73,7 +77,9 @@ const EXAM_OFFICER_NAV: NavItem[] = [
   { label: "Exams", href: "/staff/exams", icon: "assignment" },
   { label: "Exam timetable", href: "/staff/exam-timetable", icon: "calendar_today" },
   { label: "Exam day", href: "/staff/exam-day", icon: "monitor_heart" },
+  { label: "Online exam review", href: "/staff/proctoring", icon: "videocam" },
   { label: "Marking", href: "/staff/marking", icon: "grading" },
+  { label: "Centre issues", href: "/staff/issues", icon: "construction" },
 ];
 
 /** B5: the invigilator runs the exam-day console at her centre. */
@@ -87,6 +93,8 @@ const COORDINATOR_NAV: NavItem[] = [
   { label: "Dashboard", href: "/staff/centre", icon: "dashboard" },
   { label: "Students", href: "/staff/centre/students", icon: "school" },
   { label: "In person", href: "/staff/centre/sessions", icon: "event" },
+  { label: "Room timetable", href: "/staff/centre/timetable", icon: "calendar_today" },
+  { label: "Centre issues", href: "/staff/issues", icon: "construction" },
   { label: "Computers", href: "/staff/centre/computers", icon: "computer" },
   { label: "Messages", href: "/staff/centre/messages", icon: "mail" },
   { label: "Centre profile", href: "/staff/centre/profile", icon: "location_on" },
@@ -112,8 +120,11 @@ const DIRECTOR_NAV: NavItem[] = [
   { label: "Course content", href: "/staff/teaching", icon: "play_circle" },
   { label: "Live classes", href: "/staff/live-classes", icon: "videocam" },
   { label: "Exam day", href: "/staff/exam-day", icon: "monitor_heart" },
+  { label: "Online exam review", href: "/staff/proctoring", icon: "videocam" },
   { label: "Marking", href: "/staff/marking", icon: "grading" },
   { label: "Results", href: "/staff/results", icon: "task_alt" },
+  { label: "Transcripts", href: "/staff/transcripts", icon: "description" },
+  { label: "Centre issues", href: "/staff/issues", icon: "construction" },
   { label: "Profile requests", href: "/staff/students/profile-requests", icon: "badge" },
 ];
 const MANAGEMENT_NAV: NavItem[] = [
@@ -125,13 +136,22 @@ const MANAGEMENT_NAV: NavItem[] = [
   { label: "Payments", href: "/staff/payments", icon: "payments" },
   { label: "Course content", href: "/staff/teaching", icon: "play_circle" },
   { label: "Live classes", href: "/staff/live-classes", icon: "videocam" },
+  { label: "Online exam review", href: "/staff/proctoring", icon: "videocam" },
   { label: "Results", href: "/staff/results", icon: "task_alt" },
+  { label: "Transcripts", href: "/staff/transcripts", icon: "description" },
 ];
 
 /** B6: the HOD, the dean (faculty board) and the Registry (Senate's decisions) work in Results. */
 const RESULTS_NAV: NavItem[] = [
   { label: "Home", href: "/staff", icon: "home" },
   { label: "Results", href: "/staff/results", icon: "task_alt" },
+];
+
+/** B10: the Registry also checks and signs transcripts. */
+const REGISTRY_NAV: NavItem[] = [
+  { label: "Home", href: "/staff", icon: "home" },
+  { label: "Results", href: "/staff/results", icon: "task_alt" },
+  { label: "Transcripts", href: "/staff/transcripts", icon: "description" },
 ];
 
 /** B4: facilitators see their courses' live classes (read only). */
@@ -154,7 +174,8 @@ export function staffNav(role: RoleCode | undefined): NavItem[] {
   if (role === "FACILITATOR") return FACILITATOR_NAV;
   if (role === "EXAM_OFFICER") return EXAM_OFFICER_NAV;
   if (role === "INVIGILATOR") return INVIGILATOR_NAV;
-  if (role === "HOD" || role === "DEAN" || role === "REGISTRY") return RESULTS_NAV;
+  if (role === "REGISTRY") return REGISTRY_NAV;
+  if (role === "HOD" || role === "DEAN") return RESULTS_NAV;
   return HOME_NAV;
 }
 

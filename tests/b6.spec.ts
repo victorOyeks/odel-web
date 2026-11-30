@@ -302,7 +302,7 @@ test("the whole journey: sheet → return → resubmit → four approvals → pu
   await expect(page.getByText("Adeola Okafor").first()).toBeVisible();
   await shot(page, "20-verify");
   await page.goto(wesley("/verify-results?code=ODR-2222-2222"));
-  await expect(page.getByText("We could not find a statement with this code. Check the code on the statement.").first()).toBeVisible();
+  await expect(page.getByText("We could not find a document with this code. Check the code on the document.").first()).toBeVisible();
 
   // ---- RS-16 the portal rejected one record; fixed in Students, then retried
   await staff(page, /Dr Ronke Afolabi, ODeL director/);

@@ -6,6 +6,7 @@ import type { Bank, Exam, QuestionPage } from "@/lib/types-b5";
 import { PageHeader } from "@/components/shell/page-header";
 import { LoadFailed } from "@/components/staff/load-state";
 import { Badge } from "@/components/ui/badge";
+import { ButtonLink } from "@/components/ui/button";
 import { TextLink } from "@/components/ui/nav-bits";
 import { ExamSetup } from "@/components/exams/exam-setup";
 
@@ -22,7 +23,17 @@ export default async function ExamPage({ params }: PageProps<"/staff/exams/[exam
     <>
       <div className="flex flex-col gap-1">
         <TextLink href="/staff/exams">← Exams</TextLink>
-        <PageHeader title={`${e.course.code} · ${e.course.title}`} subtitle={e.subtitle} actions={<Badge tone={EXAM_TONE[e.status]}>{e.mode === "CBT" ? `CBT · ${e.status.toLowerCase()}` : `Paper · ${e.status.toLowerCase()}`}</Badge>} />
+        <PageHeader title={`${e.course.code} · ${e.course.title}`} subtitle={e.subtitle} actions={
+            <span className="flex flex-wrap items-center gap-2">
+              <Badge tone={EXAM_TONE[e.status]}>{e.mode === "CBT" ? `CBT · ${e.status.toLowerCase()}` : `Paper · ${e.status.toLowerCase()}`}</Badge>
+              {e.mode === "CBT" ? (
+                <ButtonLink href={`/staff/exams/${e.id}/online`} variant="secondary" size="sm" leadingIcon="videocam">
+                  Online exam rules
+                </ButtonLink>
+              ) : null}
+            </span>
+          }
+        />
       </div>
       <ExamSetup exam={e} bank={bank?.ok ? bank.data : null} theory={theory?.ok ? theory.data.items.filter((q) => q.type === "THEORY") : []} />
     </>

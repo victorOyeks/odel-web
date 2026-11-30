@@ -94,7 +94,7 @@ interface Row {
   ca: number | null;
   exam: number | null;
   examSource: "EXAM" | "TYPED" | "NONE";
-  examStatus: "SCORED" | "ABSENT" | "INCOMPLETE" | "AWAITING_THEORY" | "MARKING" | "NONE";
+  examStatus: "SCORED" | "ABSENT" | "INCOMPLETE" | "AWAITING_THEORY" | "MARKING" | "HELD" | "NONE";
   decision: "ABSENT" | "INCOMPLETE" | null;
   /** set by a change request */
   changed: boolean;
@@ -407,7 +407,9 @@ function computeRow(r: Row) {
         : missing.includes("EXAM")
           ? r.examStatus === "ABSENT"
             ? "Absent from the exam"
-            : "Exam score missing"
+            : r.examStatus === "HELD"
+              ? "Exam held for a proctoring review"
+              : "Exam score missing"
           : "No coursework";
   return { missing, total, grade, point, flag };
 }
@@ -866,9 +868,10 @@ export async function b6Route(ctx: B1Ctx, opts: { demo: boolean }): Promise<Resp
         cgpa: cgpaOf(b, t.sid),
         issuedAt: iso(t.statements[i].issuedAt),
         message: current ? "This statement is genuine." : `This statement was replaced by an amended one on ${long(t.statements[i + 1].issuedAt)}.`,
+        document: "STATEMENT",
       });
     }
-    return err(404, "not_found", "We could not find a statement with this code. Check the code on the statement.");
+    return err(404, "not_found", "We could not find a document with this code. Check the code on the document.");
   }
 
   // ---- dev

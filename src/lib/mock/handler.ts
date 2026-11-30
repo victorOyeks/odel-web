@@ -35,6 +35,7 @@ import { b4Route } from "./b4";
 import { b5Route } from "./b5";
 import { b6Route } from "./b6";
 import { b7Route } from "./b7";
+import { b10PlatformRoute, b10Route } from "./b10";
 
 interface MockSession {
   id: string;
@@ -504,6 +505,10 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
       const denied = requireSignedIn();
       if (denied) return denied;
       if (surface !== "console" || activeRole()?.role !== "SUPER_ADMIN") return forbidden();
+      const b10 = await b10PlatformRoute(req, path, method, url, st.tenants.map((t) => ({ id: t.id, name: t.name, host: t.host ?? null })), sessionBody(session!).user.fullName, (tenantId, action, summary) =>
+        audit(session, action, summary, st.tenants.find((t) => t.id === tenantId) ?? null),
+      );
+      if (b10) return b10;
       const demoSeed = process.env.ODEL_MOCK_SEED !== "empty";
       const b2 = await b2PlatformRoute(
         req,
@@ -515,6 +520,14 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
       );
       if (b2) return b2;
       return platform();
+    }
+
+    // ---- B10 dev: end a support view's time now (console)
+    if (path.startsWith("/dev/support-views/")) {
+      const denied = requireSignedIn();
+      if (denied) return denied;
+      if (surface !== "console" || activeRole()?.role !== "SUPER_ADMIN") return forbidden();
+      return (await b10PlatformRoute(req, path, method, url, [], "", () => undefined)) ?? err(404, "not_found");
     }
 
     // ---- uploads (stand-in for the storage bucket)
@@ -566,6 +579,8 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
           for (const [k, v] of st.sessions) if (v.studentId === studentId && !(exceptCurrent && v === session)) st.sessions.delete(k);
         },
       };
+      const b10 = await b10Route(ctx, { demo: hostLabel(host) === "wesley" && process.env.ODEL_MOCK_SEED !== "empty", tenantId: t.id });
+      if (b10) return b10;
       const b7 = await b7Route(ctx, { demo: hostLabel(host) === "wesley" && process.env.ODEL_MOCK_SEED !== "empty" });
       if (b7) return b7;
       const b6 = await b6Route(ctx, { demo: hostLabel(host) === "wesley" && process.env.ODEL_MOCK_SEED !== "empty" });
@@ -758,7 +773,17 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
 
   async function platform(): Promise<Response> {
     if (method === "GET" && path === "/platform/tenants") {
-      const items: TenantListItem[] = st.tenants.map((t) => ({
+      // B10 SA-01: search on name, short name or slug; status chips with counts; newest first; paged.
+      const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
+      const status = url.searchParams.get("status") ?? "ALL";
+      if (!["ALL", "SETTING_UP", "LIVE", "SUSPENDED"].includes(status)) return err(400, "invalid", "Choose a status: setting up, live or suspended.");
+      const page = Math.max(0, Number(url.searchParams.get("page") ?? 0) || 0);
+      const size = Math.min(200, Math.max(1, Number(url.searchParams.get("size") ?? 25) || 25));
+      const found = st.tenants.filter((t) => !q || `${t.name} ${t.shortName} ${t.slug}`.toLowerCase().includes(q));
+      const counts = { SETTING_UP: 0, LIVE: 0, SUSPENDED: 0 } as Record<string, number>;
+      found.forEach((t) => (counts[t.status] = (counts[t.status] ?? 0) + 1));
+      const all = found.filter((t) => status === "ALL" || t.status === status).sort((a, z) => z.createdAt.localeCompare(a.createdAt));
+      const items: TenantListItem[] = all.slice(page * size, page * size + size).map((t) => ({
         id: t.id,
         name: t.name,
         shortName: t.shortName,
@@ -772,7 +797,7 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
           ? { fullName: t.firstAdmin.fullName, email: t.firstAdmin.email, accepted: t.firstAdmin.accepted }
           : null,
       }));
-      return json(200, { items, page: 0, size: 50, total: items.length });
+      return json(200, { items, page, size, total: all.length, counts });
     }
     if (method === "GET" && path === "/platform/tenants/address-available") {
       const web = (url.searchParams.get("webAddress") ?? "").toLowerCase();

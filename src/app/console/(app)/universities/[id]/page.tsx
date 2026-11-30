@@ -154,6 +154,12 @@ export default async function UniversityPage({ params, searchParams }: PageProps
         <ButtonLink href="/" variant="ghost">
           Back to universities
         </ButtonLink>
+        <ButtonLink href={`/audit?tenantId=${t.id}`} variant="secondary" leadingIcon="history">
+          Audit trail
+        </ButtonLink>
+        <ButtonLink href={`/features?tenant=${t.id}`} variant="secondary" leadingIcon="toggle_on">
+          Feature switches
+        </ButtonLink>
         {admin && !admin.accepted ? <ResendInvitation tenantId={t.id} adminName={admin.fullName} /> : null}
       </div>
     </>

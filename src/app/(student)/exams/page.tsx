@@ -3,6 +3,8 @@ import Link from "next/link";
 import { apiGet } from "@/lib/api/server";
 import { requireStudent } from "@/lib/student";
 import type { MySlip, MyTimetable } from "@/lib/types-b5";
+import type { MyOnlineExam } from "@/lib/types-b10";
+import { OnlineExamCards } from "@/components/b10/online-exam";
 import { StudentFrame } from "@/components/student/home";
 import { Badge } from "@/components/ui/badge";
 import { Banner } from "@/components/ui/banner";
@@ -28,7 +30,8 @@ const STATE: Record<string, [string, "success" | "info" | "warning" | "danger" |
 /** X-01 my exam timetable, X-03 the exam slip (PDF), E-22 not eligible. */
 export default async function StudentExams() {
   const s = await requireStudent();
-  const [r, slip] = await Promise.all([apiGet<MyTimetable>("/cbt/me/timetable"), apiGet<MySlip>("/cbt/me/slip")]);
+  const [r, slip, online] = await Promise.all([apiGet<MyTimetable>("/cbt/me/timetable"), apiGet<MySlip>("/cbt/me/slip"), apiGet<{ items: MyOnlineExam[] }>("/exam/online/exams")]);
+  const onlineItems = online.ok ? online.data.items : [];
   const frame = (c: React.ReactNode) => (
     <StudentFrame tenant={s.tenant} profile={s.profile} idleSeconds={s.idleSeconds} active="exams" title="Exams">
       <div className="flex flex-col gap-1">
@@ -56,6 +59,7 @@ export default async function StudentExams() {
           {d.notice}
         </Banner>
       ) : null}
+      <OnlineExamCards items={onlineItems} />
       {d.items.length ? (
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
           <ul className="flex flex-col gap-3">
@@ -121,7 +125,7 @@ export default async function StudentExams() {
             </ul>
           </aside>
         </div>
-      ) : (
+      ) : onlineItems.length ? null : (
         <section className="rounded-lg border border-line bg-surface">
           <PageState kind="empty" icon="assignment" title="No exams on your timetable yet" action={<ButtonLink href="/registration" variant="secondary">Check your registration</ButtonLink>}>
             When the exams unit publishes your courses&apos; exams, they show here and we email you. Your seat and slip code follow once your centre gives seats.

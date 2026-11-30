@@ -1247,6 +1247,7 @@ function reporting(ctx: B1Ctx, b: B7, mine: string[] | "ALL", sp: URLSearchParam
       { type: "ATTENDANCE", label: "Attendance", groupBy: ["CENTRE", "PROGRAMME", "LEVEL"], filters: ["centreId", "programmeId", "level"] },
       { type: "FEES", label: "Fee status (paid or not)", groupBy: ["CENTRE", "PROGRAMME", "LEVEL"], filters: ["centreId", "programmeId", "level"] },
       { type: "RESULTS", label: "Results (pass rate)", groupBy: ["CENTRE", "PROGRAMME", "COURSE"], filters: ["centreId", "programmeId"] },
+      { type: "ASSESSMENT_COMPLETION", label: "Assessment completion", groupBy: ["CENTRE", "PROGRAMME", "LEVEL"], filters: ["centreId", "programmeId", "level"] },
       { type: "ENGAGEMENT", label: "Engagement", groupBy: ["CENTRE", "PROGRAMME", "LEVEL"], filters: ["centreId", "programmeId", "level"] },
       { type: "STUDENTS", label: "Students list", filters: ["centreId", "programmeId", "level"] },
       { type: "CENTRES", label: "All centres" },
