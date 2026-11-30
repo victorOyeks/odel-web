@@ -3,7 +3,7 @@
 // CO-04 … CO-06b the exam-day console: every seat live (not started / in progress / offline / submitted / absent), start
 // and end with confirms, pause and resume the room, extra time for the room or one candidate (E-31), move a candidate
 // (E-30), end one candidate's exam, incidents, mark absent, the hall link for every computer, the session report.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { api } from "@/lib/api/client";
 import { useAction } from "@/lib/use-action";
 import { INCIDENT_KINDS, SEAT_LABEL, SEAT_TONE, mmss, nameOf } from "@/lib/b5";
@@ -19,6 +19,8 @@ import { TextField } from "@/components/ui/text-field";
 import { cn } from "@/lib/cn";
 
 type Filter = "ALL" | "WRITING" | "OFFLINE" | "NOT_STARTED" | "SUBMITTED" | "ABSENT";
+
+const noSubscribe = () => () => {};
 
 export function Console({ initial }: { initial: ConsoleView }) {
   const act = useAction();
@@ -66,7 +68,9 @@ export function Console({ initial }: { initial: ConsoleView }) {
     return false;
   }
 
-  const hallUrl = typeof window !== "undefined" ? `${window.location.origin}${v.hallLink}` : v.hallLink;
+  // The address bar's origin is known only in the browser; the server renders the path, and hydration then fills the origin in without a mismatch.
+  const origin = useSyncExternalStore(noSubscribe, () => window.location.origin, () => "");
+  const hallUrl = `${origin}${v.hallLink}`;
   const t = v.tiles;
   const states: Record<Filter, string[]> = { ALL: [], WRITING: ["WRITING", "SIGNED_IN", "PAUSED"], OFFLINE: ["OFFLINE", "AWAITING_SYNC"], NOT_STARTED: ["SEATED"], SUBMITTED: ["SUBMITTED"], ABSENT: ["ABSENT"] };
   const seats = filter === "ALL" ? v.seats : v.seats.filter((s) => states[filter].includes(s.state));
