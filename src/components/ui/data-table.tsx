@@ -33,7 +33,7 @@ export function DataTable<T>({
   const [first, ...rest] = columns;
   return (
     <>
-      <div className="hidden overflow-x-auto rounded-lg border border-line bg-surface md:block">
+      <div className="relative hidden overflow-x-auto rounded-lg border border-line bg-surface md:block">
         <table className="w-full border-collapse text-left">
           <caption className="sr-only">{caption}</caption>
           <thead className="bg-subtle text-label-sm text-ink-2">

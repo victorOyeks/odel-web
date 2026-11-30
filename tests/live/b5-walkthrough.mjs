@@ -134,6 +134,11 @@ function missing(body, keys) {
 }
 let calls = []; const groupCalls = [];
 function watch(ctx, who) {
+  // Browser-side errors (a render crash behind "Could not load this page") are printed with the step's output.
+  ctx.on("page", (pg) => {
+    pg.on("pageerror", (e) => console.log(`      ${who} page error: ${String(e.message).slice(0, 400)}`));
+    pg.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) console.log(`      ${who} console error: ${m.text().slice(0, 400)}`); });
+  });
   ctx.on("request", (req) => {
     const u = new URL(req.url());
     if (!u.hostname.endsWith("oyeksglobal.com") || !u.pathname.startsWith("/api/") || u.pathname.startsWith("/api/v1/dev/")) return;
@@ -189,7 +194,15 @@ async function layoutProblems(page) {
   return page.evaluate(() => {
     const out = [];
     const over = document.documentElement.scrollWidth - window.innerWidth;
-    if (over > 0) out.push(`the page scrolls sideways by ${over}px`);
+    if (over > 0) {
+      // Name the outermost elements that reach past the window, so the report says what to fix.
+      const w = window.innerWidth; // An absolutely placed element is clipped only by scrollers at or above its containing block (the nearest positioned ancestor).
+      const holder = (el) => { let a = el.parentElement; while (a && a !== document.body && getComputedStyle(a).position === "static") a = a.parentElement; return a; };
+      const clipped = (el) => { const pos = getComputedStyle(el).position; if (pos === "fixed") return false; for (let a = pos === "absolute" ? holder(el) : el.parentElement; a && a !== document.body; a = a.parentElement) { const o = getComputedStyle(a).overflowX; if (o !== "visible") return true; } return false; };
+      const wide = [...document.querySelectorAll("body *")].filter((el) => el.getBoundingClientRect().right > w + 1 && !clipped(el)).filter((el, i, all) => !all.includes(el.parentElement));
+      const tag = (el) => `${el.tagName.toLowerCase()}${el.className && typeof el.className === "string" ? "." + el.className.split(" ").slice(0, 4).join(".") : ""} "${(el.textContent ?? "").trim().slice(0, 40)}" right ${Math.round(el.getBoundingClientRect().right)}`;
+      out.push(`the page scrolls sideways by ${over}px (${wide.slice(0, 3).map(tag).join(" | ")})`);
+    }
     const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
     for (const d of [...document.querySelectorAll("dialog[open], [role=dialog]")].filter(vis)) {
       const r = d.getBoundingClientRect(); const name = (d.querySelector("h2,h1")?.textContent ?? "dialog").trim().slice(0, 50);
@@ -273,6 +286,7 @@ async function group(letter, name, fn) {
   if (ONLY.length && !ONLY.includes(letter)) return;
   console.log(`\n${letter} · ${name}`);
   try { await fn(); } catch { console.log("    (rest of this group skipped)"); }
+  await desk().catch(() => {}); // a group stopped part-way (phone or tablet size) leaves the window as it found it
   apiSummary();
 }
 
@@ -379,8 +393,8 @@ async function pick(box, re) {
 const apiGet = (page, path) => page.evaluate(async (p) => { const r = await fetch(p); return { status: r.status, body: await r.json().catch(() => null) }; }, path);
 async function noSideways(page) {
   await page.waitForLoadState("load"); await page.waitForTimeout(500);
-  const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  if (over > 0) throw new Error(`the page scrolls sideways by ${over}px`);
+  const side = (await layoutProblems(page)).find((x) => x.startsWith("the page scrolls sideways"));
+  if (side) throw new Error(side);
 }
 const csvFile = (name, rows) => ({ name, mimeType: "text/csv", buffer: Buffer.from(rows.join("\n") + "\n") });
 
