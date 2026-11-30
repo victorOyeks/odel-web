@@ -47,10 +47,15 @@ export default async function ProgressPage() {
               <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start">
                 <section className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-5">
                   <div className="flex items-end justify-between gap-3">
-                    <span className="text-h2 text-ink">{`${d.unitsPassed} of ${d.unitsRequired ?? "—"} units`}</span>
-                    <span className="text-body text-ink-2">{d.percent != null ? `${d.percent}%` : ""}</span>
+                    <span className="text-h2 text-ink">{d.unitsRequired != null ? `${d.unitsPassed} of ${d.unitsRequired} units` : `${d.unitsPassed} units passed`}</span>
+                    <span className="text-body text-ink-2">{d.unitsRequired != null && d.percent != null ? `${d.percent}%` : ""}</span>
                   </div>
-                  <ProgressBar label="Units passed toward graduation" value={d.percent ?? 0} />
+                  {/* With no total set for the programme there is nothing to measure against: no bar stuck at 0%. */}
+                  {d.unitsRequired != null ? (
+                    <ProgressBar label="Units passed toward graduation" value={d.percent ?? 0} />
+                  ) : (
+                    <p className="text-body text-ink-2">{`${d.programme?.name ?? "Your programme"} has no total number of units set yet, so you are measured by level: you finish at ${d.finalLevel}L.`}</p>
+                  )}
                   <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     {[
                       ["Level", `${d.level}L of ${d.finalLevel}L`],
