@@ -330,3 +330,84 @@ test("exam hall: a computer that is not set up cannot sign in until the invigila
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Question 1" })).toBeVisible();
 });
+
+// A computer removed during the exam (owner decision of 30 Nov 2026, docs/api-b5-cbt.md §5): what was saved there before the
+// removal still reaches the server when it comes back online, anything typed after is refused, and her later answer on the new
+// computer wins over the removed computer's older one (even though both used the same sequence numbers).
+test("exam hall: a removed computer still sends what was saved before the removal, refuses what came after, and the later answer wins", async ({ page, browser, context }) => {
+  test.setTimeout(120_000);
+  await page.goto(wesley(`/exam-hall?room=${ROOM}`));
+  await call(page, "POST", "/dev/cbt/mock/hall-ready");
+  await page.reload();
+  await enrol(page);
+  await page.getByLabel("Matric number").fill("WU/ODL/24/0153");
+  await page.getByLabel("Slip code").fill("K7Q-2MX");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Question 1" })).toBeVisible();
+  for (let i = 0; i < 3; i++) {
+    await answerCurrent(page, 0);
+    await next(page);
+  }
+  await expect(page.getByText("All answers saved")).toBeVisible({ timeout: 15_000 });
+
+  // the internet drops on this computer; questions 4 and 5 are saved here only
+  await context.setOffline(true);
+  await answerCurrent(page, 0);
+  await next(page);
+  await answerCurrent(page, 0);
+  await next(page);
+  await page.waitForTimeout(1200);
+  // the invigilator removes this computer (it froze, she is moved)
+  const other = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const pc2 = await other.newPage();
+  await pc2.goto(wesley(`/exam-hall?room=${ROOM}`));
+  await call(pc2, "POST", "/dev/cbt/mock/remove-computer", { matric: "WU/ODL/24/0153" });
+  // still offline, question 6 is typed here after the removal: it must not count
+  await page.waitForTimeout(1200);
+  await answerCurrent(page, 0);
+
+  // she signs in on another computer and answers question 4 again, differently
+  await enrol(pc2);
+  await pc2.getByLabel("Matric number").fill("WU/ODL/24/0153");
+  await pc2.getByLabel("Slip code").fill("K7Q-2MX");
+  await pc2.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(pc2.getByRole("heading", { name: "Question 1" })).toBeVisible();
+  await expect(pc2.getByText(/Your 3 answers are on this computer now/)).toBeVisible();
+  let seen: Seen & { removed: { arrived: number; kept: number; laterAnswer: number; afterRemoval: number } } = await call(pc2, "GET", "/dev/cbt/mock/attempt?matric=WU/ODL/24/0153");
+  const first3 = { ...seen.answers };
+  expect(Object.keys(first3).length).toBe(3);
+  await pc2.getByRole("button", { name: /^Question 4,/ }).click();
+  await answerCurrent(pc2, 2);
+  await expect(pc2.getByRole("button", { name: "Question 4, answered" })).toBeVisible();
+  await expect
+    .poll(async () => Object.keys(((await call(pc2, "GET", "/dev/cbt/mock/attempt?matric=WU/ODL/24/0153")) as Seen).answers).length, { timeout: 15_000 })
+    .toBe(4);
+  seen = await call(pc2, "GET", "/dev/cbt/mock/attempt?matric=WU/ODL/24/0153");
+  const q4 = Object.keys(seen.answers).find((q) => !(q in first3))!;
+  const later = seen.answers[q4];
+  const before = { ...seen.answers };
+
+  // the removed computer comes back online: it hears it was removed, sends what it saved before, and stops answering there
+  await context.setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.getByText(/The invigilator removed this computer from the room at /)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/2 changes saved here before then were sent to the server: they carry on on the computer you move to\. 1 change made here after the removal was not accepted\./)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: /^Question/ })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "This computer is not set up for this room" })).toBeVisible();
+  await shot(page, "22-hall-removed-computer-sent");
+
+  seen = await call(pc2, "GET", "/dev/cbt/mock/attempt?matric=WU/ODL/24/0153");
+  // question 5 (saved before the removal) arrived; question 4 keeps her later answer from the new computer; question 6 refused
+  expect(Object.keys(seen.answers).length).toBe(5);
+  for (const [q, v] of Object.entries(before)) expect(seen.answers[q]).toEqual(v);
+  expect(seen.answers[q4]).toEqual(later);
+  expect(seen.removed).toEqual({ arrived: 3, kept: 2, laterAnswer: 1, afterRemoval: 1, otherRefused: 0 });
+  // a duplicate send changes nothing and counts nothing twice
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "This computer is not set up for this room" })).toBeVisible();
+  await page.waitForTimeout(1500);
+  seen = await call(pc2, "GET", "/dev/cbt/mock/attempt?matric=WU/ODL/24/0153");
+  expect(seen.removed.arrived).toBe(3);
+  expect(Object.keys(seen.answers).length).toBe(5);
+  await other.close();
+});

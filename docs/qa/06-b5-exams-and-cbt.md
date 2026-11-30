@@ -21,7 +21,8 @@ marks the theory without names; Dr Grace Ige uploads the GST 201 paper scores. I
   changes, out-of-order seats, invigilators, the attendance sheet, confirm and send slips;
 - **the student** (X-01, X-03, E-22): exam timetable, seat, slip code, slip PDF, not eligible;
 - **hall computers** (owner decision of 30 Nov 2026): sign-in works only on a computer set up for the room with the invigilator's
-  setup code; a computer that is not set up, a wrong or run-out code, removing a computer;
+  setup code; a computer that is not set up, a wrong or run-out code, removing a computer; a removed computer's unsent answers (owner
+  decision of 30 Nov 2026: what was saved there before the removal is kept, anything typed after is refused);
 - **the exam hall** (X-10 … X-16b, E-25 … E-31) on a centre computer at **1366×768**: sign-in, wrong details, wrong centre or time,
   the paper downloaded first, the navigator, flags, the server's clock, five minutes left, **offline answering**, reload / power cut,
   time up online and offline, submit and the receipt, submitted while offline;
@@ -169,8 +170,31 @@ Use two computers (or two browser windows): the **console** signed in as Mr Adey
    **Remove a computer** while a candidate writes on it: **See computers** → **Remove** on her computer → the confirm says she is
    writing there and her clock pauses → **Remove computer** → *Computer A-15 removed. … the clock is paused until … signs in on another
    set-up computer.* Within seconds that hall shows **This computer is not set up for this room** with *The invigilator removed this
-   computer from the room. Ask the invigilator which computer to use …*; she signs in on another set-up computer and carries on with
-   every answer that had reached the server. The count drops by one; an incident (*Computer fault*) is logged.
+   computer from the room at 9:42 am. … Ask the invigilator which computer to use …*; she signs in on another set-up computer and carries
+   on with every answer that had reached the server. The count drops by one; an incident (*Computer fault*) is logged. The removal
+   message on the console now ends *Changes saved on it before now are still accepted when it sends them; anything typed on it after
+   now is refused.*
+   **A removed computer's unsent answers** (owner decision of 30 Nov 2026; contract docs/api-b5-cbt.md §5 "Changes the removed computer
+   had not sent yet"). Two set-up computers, A-15 and A-16; Tolu signs in on A-15 and answers questions 1–3 (pill *All answers saved*).
+   a. **Switch A-15's Wi-Fi off.** Answer questions 4 and 5 (pill *Offline · 2 saved here*). Note the time.
+   b. On the console **Remove** A-15. Back on A-15 (still offline, it has not heard yet) wait a few seconds and answer question 6.
+   c. On A-16 Tolu signs in: *Your 3 answers are on this computer now*. Open question 4 and choose a **different** option than on A-15;
+      wait for *All answers saved*.
+   d. **Switch A-15's Wi-Fi back on.** Within 10 s A-15 shows **This computer is not set up for this room** with *The invigilator
+      removed this computer from the room at … 2 changes saved here before then were sent to the server: they carry on on the computer
+      you move to. 1 change made here after the removal was not accepted. Ask the invigilator which computer to use …*. No question can
+      be answered on A-15 any more.
+   e. On A-16 (refresh or open question 5): question 5 shows A-15's answer; question 4 keeps the **A-16** answer (the later one wins:
+      decided by the server, not by the computers' clocks or the order they arrived); question 6 is not answered. The answered count
+      is 5, not 6 (answers, not changes or flags).
+   f. Reload A-15: the message stays and nothing is sent or counted twice.
+   g. A-15 with no internet when it is told (switch it off again right after the removal, before it syncs, then back on later): it
+      shows *… n saved changes are still waiting to be sent. Leave this computer on and connected …* and sends them by itself when
+      the internet is back (every 10 s), then the summary as in d.
+   h. Edge cases (straight to the API, see the contract): from a computer the server does not know → `403 computer_not_set_up`; from
+      another room's computer → `403 computer_other_room`; another set-up computer holding A-15's old token → a bare
+      `401 computer_removed` and nothing is taken. After Tolu's exam is handed in, anything A-15 still sends is refused (counted as
+      *refused for another reason* in the report).
 11. Five minutes before her end the hall turns amber: *Five minutes left. Check your answers: the exam submits by itself …* (E-27; use the
    dev clock to get there quickly).
 12. **Submit exam** → the confirm lists unanswered and flagged questions → **Submit exam** → *Exam submitted* with the **receipt code**
@@ -180,7 +204,12 @@ Use two computers (or two browser windows): the **console** signed in as Mr Adey
     this computer …* with the receipt code. End the room on the console (**End the exam**, a reason if time is not up) → the report says
     *Answers are waiting from 1 seat …* (CO-06b). Switch the Wi-Fi on → the hall shows **Exam submitted**; the report turns to *Every
     answer is on the server.*
-14. Session report: **PDF** and **CSV** download; a candidate who never signed in is **Absent**.
+14. Session report: **PDF** and **CSV** download; a candidate who never signed in is **Absent**. After step 10's removed-computer run, the
+    report (console card, PDF line *Removed computers*) says *3 changes were sent from a removed computer after it was removed: 2 accepted
+    (made before the removal), 1 of them already changed again later (on the new computer), so the later answer stands; 1 refused because
+    it was made after the removal.*; the CSV *notes* for Tolu say *From a removed computer: 2 changes accepted (1 replaced by a later
+    answer), 1 refused (made after removal)*. *answers on the server* counts questions answered (5 for Tolu), never changes or flags.
+    With no removal the PDF line reads *No changes came from a removed computer.* and the console shows no card.
 15. Mr Ojo: **Exam day** shows every centre's room live (writing, offline, submitted, last sync, incidents); opening a room is read-only:
     *You are watching this room. Its invigilators and coordinator run it.*
 

@@ -517,6 +517,11 @@ function ReportCard({ id, r }: { id: string; r: SessionReport }) {
       <Banner tone={r.synced ? "success" : "warning"} title={r.message}>
         {r.awaitingSync.length ? r.awaitingSync.map((a) => `${a.seat} ${a.fullName} (last heard ${a.lastSeenLabel})`).join(" · ") : undefined}
       </Banner>
+      {r.removedComputers && r.removedComputers.arrived > 0 ? (
+        <Banner tone={r.removedComputers.afterRemoval > 0 ? "warning" : "info"} title="Removed computers">
+          {r.removedComputers.message}
+        </Banner>
+      ) : null}
       {r.absent.length ? <p className="text-body text-ink-2">Absent: {r.absent.map((a) => ("student" in a.candidate ? a.candidate.student.fullName : a.candidate.fullName)).join(", ")}. The exams unit can book them into a make-up.</p> : null}
     </section>
   );
