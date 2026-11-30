@@ -153,6 +153,7 @@ function watch(ctx, who) {
     calls.push(rec);
     if (!["fetch", "xhr"].includes(rec.kind)) return;
     rec.body = res.json().then((b) => {
+      rec.error = b?.error;
       if (rec.status >= 400 && b && (typeof b.error !== "string" || typeof b.message !== "string")) rec.problem = `${rec.method} ${u.pathname} ${rec.status}: error body without {error, message}`;
       if (rec.status < 300) for (const [m, re, keys] of SHAPES) if ((m === "*" || m === rec.method) && re.test(u.pathname + u.search)) {
         const miss = missing(b, keys); if (miss.length) rec.problem = `${rec.method} ${u.pathname}: missing ${miss.join(", ")}`;
@@ -168,7 +169,9 @@ function apiProblems(title, allow) {
   for (const c of calls) {
     if (c.problem) out.push(c.problem);
     if (!c.status || c.status < 400) continue;
-    const allowed = allow.includes(c.status) || allow.some((x) => x instanceof RegExp && x.test(`${c.status} ${c.method} ${c.path}`));
+    // A computer that is not set up asks for its room and gets 403 computer_not_set_up (contract §5): that is how it shows the set-up screen.
+    const notSetUp = c.status === 403 && c.method === "GET" && c.path.startsWith("/api/v1/cbt/hall/rooms/") && c.error === "computer_not_set_up";
+    const allowed = notSetUp || allow.includes(c.status) || allow.some((x) => x instanceof RegExp && x.test(`${c.status} ${c.method} ${c.path}`));
     if (c.status >= 500 && !allowed) { out.push(`${c.method} ${c.path} answered ${c.status}`); continue; }
     if (neg || allow.includes(c.status) || allow.some((x) => x instanceof RegExp && x.test(`${c.status} ${c.method} ${c.path}`))) continue;
     out.push(`${c.method} ${c.path} answered ${c.status}`);
@@ -748,8 +751,14 @@ await group("B", "Question banks (XO-01 … XO-03d): create the CSC 201 bank, th
   await asStaff(BELLO);
   const QB = "In a circular queue of size n, how many items can it hold when one slot is kept empty?";
   await step(p, "Dr Bello (lecturer) opens the CSC 201 bank: Add question and Import, but no Approve, Lock or Settings; she drafts a question", async () => {
-    await p.goto(`${UNI}/staff/question-banks/${bankId}`); await p.getByRole("button", { name: "Add question" }).waitFor();
+    await p.goto(`${UNI}/staff/question-banks/${bankId}`);
+    await p.getByRole("button", { name: "Add question" }).or(p.getByText(/Nothing in the bank can change until it is unlocked/)).first().waitFor();
     for (const b of [/^Approve all/, /^Lock for exam$/, /^Settings$/]) if (await p.getByRole("button", { name: b }).count()) throw new Error(`the lecturer sees ${b}`);
+    // Once the exam is set the bank is locked (group E): a later run sees it read-only, with no Add question
+    if (await p.getByText(/Nothing in the bank can change until it is unlocked/).count()) {
+      if (await p.getByRole("button", { name: "Add question" }).count()) throw new Error("Add question shows on a locked bank");
+      console.log("      (the bank is locked for the exam: read-only for her, as designed)"); return;
+    }
     if (!(await mine(QB))) {
       await p.getByRole("button", { name: "Add question" }).click(); await ed().waitFor(); await ed().getByLabel("Question").fill(QB);
       for (const [i, o] of ["n", "n - 1", "n + 1", "2n"].entries()) await ed().getByLabel(`Option ${"ABCD"[i]}`, { exact: true }).fill(o);
@@ -1122,9 +1131,14 @@ await group("C", "Seats and slips (CO-01 … CO-03, X-01, X-03, E-22): out-of-or
   });
   await step(s, "Adeola → Exams: CSC 201 and the CSC 209 test with date, Lagos (Ikeja) Study Centre · room · seat, the slip code and Download slip (PDF)", async () => {
     codes[STU.matric] = await slipCodes(STU); console.log(`      slip codes read for: ${Object.keys(codes[STU.matric]).join(", ")}`);
-    if (!codes[STU.matric]["CSC 201"] || !codes[STU.matric]["CSC 209"]) throw new Error("a slip code is missing");
+    // A slip carries exams still to come; once sat, a row shows the receipt instead (a later run, after group H)
+    const tt = (await studentApi("/cbt/me/timetable")).body.items; const row = (c) => tt.find((i) => i.course.code === c);
+    const toCome = ["CSC 201", "CSC 209"].filter((c) => ["SEATED", "WRITING"].includes(row(c)?.state));
+    for (const c of toCome) if (!codes[STU.matric][c]) throw new Error(`no ${c} slip code`);
+    for (const c of ["CSC 201", "CSC 209"].filter((x) => !toCome.includes(x))) if (row(c)?.state !== "SUBMITTED" || !row(c).receiptCode) throw new Error(`${c}: ${row(c)?.state} with no slip code and no receipt`);
     await expectText(/Lagos \(Ikeja\) Study Centre · .+ · Seat A-\d+/);
-    const slip = await fetchHead(s, "/api/v1/cbt/me/slip.pdf"); console.log(`      slip PDF: ${slip.status} ${slip.size} bytes`); if (!slip.head.startsWith("%PDF")) throw new Error("the slip is not a PDF");
+    if (toCome.length) { const slip = await fetchHead(s, "/api/v1/cbt/me/slip.pdf"); console.log(`      slip PDF: ${slip.status} ${slip.size} bytes`); if (!slip.head.startsWith("%PDF")) throw new Error("the slip is not a PDF"); }
+    else { await expectText(/CBT-[0-9A-Z]{4}-\d{4}/); console.log("      (both sat: receipts instead of slip codes; no slip to download, as designed)"); }
   });
   await step(s, "E-22 · Chidinma (not registered, fee not paid) → Exams: she cannot sit exams yet, with what to do", async () => {
     await studentIn(CHI); await s.goto(`${UNI}/exams`); await s.getByRole("heading", { name: "Exams", exact: true }).first().waitFor();
@@ -1140,7 +1154,7 @@ await group("C", "Seats and slips (CO-01 … CO-03, X-01, X-03, E-22): out-of-or
 await group("Q", `The CSC 209 test sitting (15 min) at Lagos: Adeola gets five minutes left and submits; Tolu answers, loses the internet and times up offline; the room ends with answers waiting; they arrive`, async () => {
   const test = await (async () => { await asStaff(SEGUN); return (await slotsOf("CSC 209")).filter(live).find((s) => s.date === lagos().date); })().catch(async () => { await asStaff(KAYODE); return (await slotsOf("CSC 209")).filter(live).find((s) => s.date === lagos().date); });
   if (!codes[STU.matric]) codes[STU.matric] = await slipCodes(STU);
-  if (!codes[TOLU.matric]) await step(s, "Tolu Bankole (the second Lagos candidate) reads his slip codes on his Exams page", async () => { codes[TOLU.matric] = await slipCodes(TOLU); if (!codes[TOLU.matric]["CSC 209"]) throw new Error("no CSC 209 slip code"); });
+  if (!codes[TOLU.matric]) await step(s, "Tolu Bankole (the second Lagos candidate) reads his slip codes on his Exams page", async () => { codes[TOLU.matric] = await slipCodes(TOLU); const st = ((await studentApi("/cbt/me/timetable")).body.items ?? []).find((i) => i.course.code === "CSC 209")?.state; if (!codes[TOLU.matric]["CSC 209"] && ["SEATED", "WRITING"].includes(st)) throw new Error("no CSC 209 slip code"); if (!codes[TOLU.matric]["CSC 209"]) console.log(`      (his CSC 209 test is ${st}: no slip code now)`); });
   await asStaff(SEGUN);
   const sittings = (await body("/cbt/console/sittings")).items; const sitT = sittings.find((x) => x.slot.course.code === "CSC 209" && x.status !== "ENDED") ?? sittings.find((x) => x.slot.course.code === "CSC 209");
   if (!sitT) throw new Error("no CSC 209 sitting on Mr Adeyemi's console");
