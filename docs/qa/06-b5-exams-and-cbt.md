@@ -133,7 +133,7 @@ Use two computers (or two browser windows): the **console** signed in as Mr Adey
 2. Hall: wrong slip code → *That matric number and slip code do not match. Check your slip, or ask the invigilator.* (five wrong tries
    in 15 minutes → *Too many tries. Ask the invigilator to help you sign in.*). A student booked at Lagos (Ikeja) → *You are booked at
    Lagos (Ikeja) Study Centre … only the exams unit can move you.* Too early → *Your CSC 201 exam is … Sign-in opens at ….*
-3. Adeola signs in with her matric number and slip code → *You are signed in, Adeola · Your paper (42 questions) is downloaded and saved
+3. Adeola signs in with her matric number and slip code → *You are signed in, Adeola · Your paper (43 questions: 40 objective and the 3 theory questions, of which she answers 2) is downloaded and saved
    on this computer …* · *Waiting for the invigilator to start…*.
 4. Console: the tiles (expected, in progress, offline, not started, submitted, absent) and every seat; A-14 shows *Signed in*.
    **Start the exam** → the confirm says who is not here yet → **Start now**. Within seconds the hall shows **Question 1**.
@@ -189,4 +189,5 @@ Use two computers (or two browser windows): the **console** signed in as Mr Adey
 
 ## Known differences from the design
 
-See `docs/routes.md` (B5 rows): no "Online from home" mode (B10), no SMS, theory answers resume only on the same computer after a move.
+See `docs/routes.md` (B5 rows): no "Online from home" mode (B10), no SMS. Answers (objective and theory) and flags for review now resume on
+another computer after a move or a dead computer: the hall sign-in returns what the server holds.
