@@ -19,3 +19,6 @@ export function preview(ca: number | null, exam: number | null): { total: number
   const grade = total >= 70 ? "A" : total >= 60 ? "B" : total >= 50 ? "C" : total >= 45 ? "D" : total >= 40 ? "E" : "F";
   return { total, grade };
 }
+
+/** "56 C", "I" (an Incomplete has no total) or "—": a change's before or after. */
+export const totalGrade = (x: { total?: number | null; grade?: string | null } | null | undefined) => [x?.total, x?.grade].filter((v) => v != null && v !== "").join(" ") || "—";

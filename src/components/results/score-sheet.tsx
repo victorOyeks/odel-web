@@ -9,7 +9,7 @@ import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/cn";
 import { formatShort } from "@/lib/format";
 import type { CaCheck, Change, Sheet, SheetRow } from "@/lib/types-b6";
-import { GRADE_TONE, preview, sc, SHEET_TONE } from "@/lib/b6";
+import { GRADE_TONE, preview, sc, SHEET_TONE, totalGrade } from "@/lib/b6";
 import { Badge } from "@/components/ui/badge";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -675,7 +675,10 @@ function ChangePanel({ sheet, r, onClose, onDone }: { sheet: Sheet; r: SheetRow;
           evidenceKey = up.key;
         }
         const res = await act.run<Change>("c", "POST", `/results/sheets/${sheet.id}/changes`, { studentId: r.studentId, part, newScore: num, reason: reason.trim(), evidence: evidence.trim(), evidenceKey });
-        if (res.ok) onDone(`Sent to the HOD · ${r.fullName} ${sheet.course.code} ${res.data.old.total} ${res.data.old.grade} → ${res.data.new.total} ${res.data.new.grade}. Follow it under Change requests.`);
+        if (res.ok) {
+          // An Incomplete has no total: "I → 70 A", not "undefined I → 70 A".
+          onDone(`Sent to the HOD · ${r.fullName} ${sheet.course.code} ${totalGrade(res.data.old)} → ${totalGrade(res.data.new)}. Follow it under Change requests.`);
+        }
       }}
       footer={
         <>

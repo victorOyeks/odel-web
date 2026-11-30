@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAction } from "@/lib/use-action";
 import type { Change } from "@/lib/types-b6";
-import { gp } from "@/lib/b6";
+import { gp, totalGrade } from "@/lib/b6";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { TextArea } from "@/components/ui/fields";
@@ -25,7 +25,7 @@ export function ChangeDecision({ c, role }: { c: Change; role: string }) {
   const hod = role === "HOD" && c.status === "WAITING_HOD";
   const dir = role === "ODEL_DIRECTOR" && c.status === "WAITING_DIRECTOR";
   if (!hod && !dir) return null;
-  const what = `${c.student.fullName} · ${c.course.code} ${c.part === "CA" ? "coursework" : "exam"} ${c.old.score ?? "—"} → ${c.new.score ?? "—"} (${c.old.total} ${c.old.grade} → ${c.new.total} ${c.new.grade})`;
+  const what = `${c.student.fullName} · ${c.course.code} ${c.part === "CA" ? "coursework" : "exam"} ${c.old.score ?? "—"} → ${c.new.score ?? "—"} (${totalGrade(c.old)} → ${totalGrade(c.new)})`;
   return (
     <div className="flex flex-wrap gap-2">
       <Button size="sm" variant="secondary" onClick={() => { act.reset(); setOpen("no"); }}>

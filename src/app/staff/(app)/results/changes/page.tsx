@@ -4,7 +4,7 @@ import { apiGet } from "@/lib/api/server";
 import { expectSession } from "@/lib/guard";
 import { formatShort } from "@/lib/format";
 import type { Change } from "@/lib/types-b6";
-import { CHANGE_TONE, gp } from "@/lib/b6";
+import { CHANGE_TONE, gp, totalGrade } from "@/lib/b6";
 import { activeRole } from "@/components/staff-b2/reg-tabs";
 import { PageHeader } from "@/components/shell/page-header";
 import { EmptyCard, LoadFailed } from "@/components/staff/load-state";
@@ -61,7 +61,7 @@ export default async function ChangesPage({ searchParams }: PageProps<"/staff/re
                 </div>
                 <div>
                   <dt className="text-body-sm text-ink-2">Total and grade</dt>
-                  <dd className="font-mono text-ink">{`${c.old.total ?? "—"} ${c.old.grade ?? ""} → ${c.new.total ?? "—"} ${c.new.grade ?? ""}`}</dd>
+                  <dd className="font-mono text-ink">{`${totalGrade(c.old)} → ${totalGrade(c.new)}`}</dd>
                 </div>
                 <div>
                   <dt className="text-body-sm text-ink-2">Asked</dt>

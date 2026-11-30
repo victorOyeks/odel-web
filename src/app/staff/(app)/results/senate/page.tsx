@@ -5,6 +5,7 @@ import { expectSession } from "@/lib/guard";
 import { formatDate, formatShort } from "@/lib/format";
 import { plusDays } from "@/lib/b5";
 import type { SenateView, SenateWaiting } from "@/lib/types-b6";
+import { totalGrade } from "@/lib/b6";
 import { activeRole } from "@/components/staff-b2/reg-tabs";
 import { PageHeader } from "@/components/shell/page-header";
 import { EmptyCard, LoadFailed } from "@/components/staff/load-state";
@@ -100,7 +101,7 @@ export default async function SenatePage({ searchParams }: PageProps<"/staff/res
               <li key={c.id} className="flex flex-wrap items-center gap-2 py-2 text-body">
                 <span className="font-mono text-ink">{c.course.code}</span>
                 <span className="text-ink">{c.student.fullName}</span>
-                <span className="font-mono text-ink-2">{`${c.old.total} ${c.old.grade} → ${c.new.total} ${c.new.grade}`}</span>
+                <span className="font-mono text-ink-2">{`${totalGrade(c.old)} → ${totalGrade(c.new)}`}</span>
                 <span className="text-ink-2">{`· ${c.director?.label ?? "signed off"}`}</span>
               </li>
             ))}
