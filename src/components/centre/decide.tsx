@@ -26,7 +26,7 @@ export function DecideRequest({ r }: { r: ChangeRequest }) {
           const x = await act.run<ChangeRequest>("ok", "POST", `/centre/change-requests/${r.id}/approve`);
           if (x.ok) {
             setDone(`Approved · ${r.fieldLabel} is now ${r.proposed}`);
-            router.refresh();
+            router.replace(`/staff/centres/change-requests?done=${encodeURIComponent(`Approved · ${r.centre?.name ?? ""} · ${r.fieldLabel} is now ${r.proposed}`)}`, { scroll: false });
           }
         }}
       >
@@ -47,7 +47,7 @@ export function DecideRequest({ r }: { r: ChangeRequest }) {
           if (x.ok) {
             setOpen(false);
             setDone("Declined · the coordinator is told why");
-            router.refresh();
+            router.replace(`/staff/centres/change-requests?done=${encodeURIComponent(`Declined · ${r.centre?.name ?? ""} · the coordinator is told why`)}`, { scroll: false });
           }
         }}
         footer={

@@ -99,7 +99,7 @@ async function Director({ canRefresh, isDirector }: { canRefresh: boolean; isDir
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Weekly active by centre" actions={<TextLink href={openHref(d.activeByCentre?.open) ?? "/staff/dashboard/centres?sort=weeklyActive"}>All centres</TextLink>}>
           <p className="text-body-sm text-ink-2">{d.activeByCentre?.label}</p>
-          <BarList caption="Weekly active by centre, lowest first" items={(d.activeByCentre?.items ?? []).map((x) => ({ key: x.centreId, label: x.name, value: x.percent, href: `/staff/dashboard/centres/${x.centreId}`, tone: x.percent < 50 ? "danger" : x.percent < 65 ? "warning" : "brand" }))} />
+          <BarList caption="Weekly active by centre, lowest first" empty="No activity worked out yet." items={(d.activeByCentre?.items ?? []).map((x) => ({ key: x.centreId, label: x.name, value: x.percent, href: `/staff/dashboard/centres/${x.centreId}`, tone: x.percent < 50 ? "danger" : x.percent < 65 ? "warning" : "brand" }))} />
         </Card>
         <Card title="Weekly active · all centres">
           <WeekLines caption="Weekly active percentage by semester week" lines={[{ label: "All centres", points: d.trend?.points ?? [] }]} weeks={d.trend?.weeks ?? 12} />
@@ -139,7 +139,7 @@ async function Director({ canRefresh, isDirector }: { canRefresh: boolean; isDir
           </ul>
         </Card>
         <Card title="Pass rate by centre · lowest 3" actions={<TextLink href={openHref(d.passRateLowest?.open) ?? "/staff/dashboard/centres?sort=passRate"}>See all</TextLink>}>
-          <BarList caption="Pass rate by centre, lowest first" items={(d.passRateLowest?.items ?? []).map((x) => ({ key: x.centreId, label: x.name, value: x.passRate, href: `/staff/dashboard/centres/${x.centreId}`, tone: x.passRate < 65 ? "warning" : "brand" }))} />
+          <BarList caption="Pass rate by centre, lowest first" empty="No published results yet. Pass rates appear once a semester's results are published." items={(d.passRateLowest?.items ?? []).map((x) => ({ key: x.centreId, label: x.name, value: x.passRate, href: `/staff/dashboard/centres/${x.centreId}`, tone: x.passRate < 65 ? "warning" : "brand" }))} />
         </Card>
       </div>
     </>
@@ -156,7 +156,7 @@ async function Management() {
     <>
       <DashHeader
         title="Overview"
-        subtitle={`${d.sessionLabel ?? ""} · ${d.semester?.label ?? ""} · read only`}
+        subtitle={`${d.semester?.label ?? d.sessionLabel ?? ""} · read only`}
         computedAt={d.computedAt}
         actions={
           <>
@@ -200,7 +200,7 @@ async function Management() {
                   <th scope="row" className="px-3 py-2 font-normal text-ink">
                     {i.label}
                   </th>
-                  <td className="px-3 font-semibold">{i.thisSession}</td>
+                  <td className="px-3 font-semibold">{i.thisSession || "—"}</td>
                   <td className="px-3">{i.lastSession ?? "—"}</td>
                   <td className="px-3 text-body-sm text-ink-2">{i.note ?? ""}</td>
                 </tr>

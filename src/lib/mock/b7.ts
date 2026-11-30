@@ -413,7 +413,7 @@ const codeOf = (s: Sess, w: number) => {
   let out = "";
   for (let i = 0; i < 6; i++) {
     out += CODE_CHARS[h % CODE_CHARS.length];
-    h = Math.floor(h / CODE_CHARS.length) ^ hash(`${h}${i}`);
+    h = (Math.floor(h / CODE_CHARS.length) ^ hash(`${h}${i}`)) >>> 0;
   }
   return out;
 };
@@ -572,6 +572,18 @@ export async function b7Route(ctx: B1Ctx, opts: { demo: boolean }): Promise<Resp
   let m: RegExpMatchArray | null;
 
   // ---- dev
+  if (path === "/dev/centre/mock/reset" && method === "POST") {
+    const b5 = b5For(u, b.demo);
+    b5.outOfOrder.delete("r-akr-cbt1");
+    g.__odelB7?.delete(u);
+    b7For(u, opts.demo);
+    return json(200, { reset: true });
+  }
+  if ((m = path.match(/^\/dev\/centre\/sessions\/([^/]+)\/old-token$/)) && method === "GET") {
+    const s = b.sessions.find((x) => x.id === m![1]);
+    if (!s) return notFound("that session");
+    return json(200, { token: tokenOf(s, window20(Date.now()) - 3) });
+  }
   if (path === "/dev/centre/mock" && method === "PUT") {
     const x = await body<{ newSession?: boolean }>(ctx.req);
     b.newSession = !!x.newSession;

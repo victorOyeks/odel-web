@@ -106,7 +106,7 @@ export function CheckInScreen({ session, initial, canOpen, centreQ }: { session:
         <section className="flex flex-col items-center gap-4 rounded-lg border border-line bg-surface p-6">
           <p className="text-h4 text-ink">Scan to check in · {session.title}</p>
           {v.url ? (
-            <span className="block aspect-square w-full max-w-[min(70vh,520px)] rounded-md bg-white p-3" role="img" aria-label="Check-in QR code" data-token={v.token} dangerouslySetInnerHTML={{ __html: renderSVG(v.url, { border: 0, ecc: "M" }) }} />
+            <span className="block aspect-square w-full max-w-[min(52vh,480px)] rounded-md bg-white p-3" role="img" aria-label="Check-in QR code" data-token={v.token} dangerouslySetInnerHTML={{ __html: renderSVG(v.url, { border: 0, ecc: "M" }) }} />
           ) : null}
           <p className="text-body text-ink-2">No camera? Type this code on the check-in page:</p>
           <p className="font-mono text-[clamp(2.5rem,7vw,5rem)] leading-none font-bold tracking-[0.15em] text-ink" aria-label={`Code ${v.code?.split("").join(" ")}`} data-code={v.code}>
@@ -117,8 +117,11 @@ export function CheckInScreen({ session, initial, canOpen, centreQ }: { session:
           </p>
         </section>
         <section className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-6">
-          <p className="font-mono text-[clamp(2rem,5vw,3.5rem)] leading-none font-bold text-brand tabular-nums" role="status">
-            {v.label ?? `${v.checkedIn} of ${v.expected} checked in`}
+          <p className="flex flex-wrap items-baseline gap-x-3 text-brand" role="status" aria-label={v.label ?? `${v.checkedIn} of ${v.expected} checked in`}>
+            <span className="font-mono text-[clamp(2.5rem,5vw,4rem)] leading-none font-bold tabular-nums">
+              {v.checkedIn} of {v.expected}
+            </span>
+            <span className="text-h3">checked in</span>
           </p>
           <div>
             <h2 className="text-label-lg text-ink">Just checked in</h2>

@@ -51,7 +51,8 @@ export function StatGrid({ children, cols = 4 }: { children: ReactNode; cols?: 3
 }
 
 /** A horizontal bar with its value, for "active by centre" and pass rates. Each row can open its own page. */
-export function BarList({ items, max = 100, unit = "%", caption }: { items: { key: string; label: string; value: number; href?: string; tone?: "brand" | "warning" | "danger" }[]; max?: number; unit?: string; caption: string }) {
+export function BarList({ items, max = 100, unit = "%", caption, empty = "Nothing to show yet." }: { items: { key: string; label: string; value: number; href?: string; tone?: "brand" | "warning" | "danger" }[]; max?: number; unit?: string; caption: string; empty?: string }) {
+  if (!items.length) return <p className="text-body text-ink-2">{empty}</p>;
   return (
     <div>
       <ul className="flex flex-col gap-2" aria-label={caption}>
@@ -117,11 +118,11 @@ export function WeekLines({ lines, weeks = 12, caption }: { lines: { label: stri
             </text>
           </g>
         ))}
-        {Array.from({ length: weeks }, (_, i) => (
+        {Array.from({ length: weeks }, (_, i) => (weeks > 14 && i % 2 ? null : (
           <text key={i} x={x(i + 1)} y={H - 6} textAnchor="middle" className="fill-ink-3 text-[11px]">
             W{i + 1}
           </text>
-        ))}
+        )))}
         {lines.map((l, li) => (
           <g key={l.label}>
             <polyline fill="none" strokeWidth={2.5} strokeDasharray={l.dashed ? "6 5" : undefined} className={li === 0 ? "stroke-brand" : "stroke-ink-3"} points={l.points.map((p) => `${x(p.week)},${y(p.percent)}`).join(" ")} />

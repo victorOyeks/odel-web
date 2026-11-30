@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Checkbox, SelectField, TextArea } from "@/components/ui/fields";
 import { Panel } from "@/components/ui/panel";
 import { TextField } from "@/components/ui/text-field";
-import { Toast } from "@/components/b7/client-bits";
 
 export interface Option {
   id: string;
@@ -26,7 +25,12 @@ export function SessionForm({ centreId, courses, rooms, session, label, variant 
   const router = useRouter();
   const act = useAction();
   const [open, setOpen] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  // The message rides in the address (?done=) so it survives the row re-drawing (a cancelled row loses its Edit button).
+  const setToast = (msg: string) => {
+    const u = new URL(window.location.href);
+    u.searchParams.set("done", msg);
+    router.replace(`${u.pathname}${u.search}`, { scroll: false });
+  };
   const init = () => ({
     kind: session?.kind ?? "TUTORIAL",
     courseId: session?.course.id ?? "",
@@ -49,7 +53,6 @@ export function SessionForm({ centreId, courses, rooms, session, label, variant 
       <Button variant={variant} size={size} leadingIcon={session ? "edit" : "add"} onClick={() => { act.reset(); setF(init()); setCancelling(false); setReason(""); setOpen(true); }}>
         {label}
       </Button>
-      <Toast text={toast} onClose={() => setToast(null)} />
       <Panel
         open={open}
         onClose={() => setOpen(false)}
@@ -63,7 +66,6 @@ export function SessionForm({ centreId, courses, rooms, session, label, variant 
             if (r.ok) {
               setOpen(false);
               setToast(r.data.message ?? `${session.title} cancelled`);
-              router.refresh();
             }
             return;
           }
@@ -72,7 +74,6 @@ export function SessionForm({ centreId, courses, rooms, session, label, variant 
           if (r.ok) {
             setOpen(false);
             setToast(r.data.message ?? (session ? `${r.data.title} changed` : `${r.data.title} added · ${r.data.expected} students on the list`));
-            router.refresh();
           }
         }}
         footer={

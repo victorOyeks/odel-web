@@ -68,7 +68,8 @@ test("three roles: W-06 choose role, then S-03 role switcher", async ({ page }) 
   await expect(page.getByRole("heading", { name: "Which role are you working in?" })).toBeVisible();
   await page.getByText("Centre coordinator", { exact: true }).click();
   await page.getByRole("button", { name: "Continue as Centre coordinator" }).click();
-  await expect(page.getByRole("heading", { name: /^Welcome, Ngozi/ })).toBeVisible();
+  // B7: the coordinator starts on her centre's dashboard (CD-01)
+  await expect(page.getByRole("heading", { name: "Akure Study Centre", level: 1 })).toBeVisible();
 
   await page.getByRole("button", { name: /Switch role/ }).click();
   const menu = page.getByRole("menu", { name: "Switch role" });

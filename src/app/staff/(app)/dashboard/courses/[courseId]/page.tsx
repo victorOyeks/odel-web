@@ -38,7 +38,7 @@ export default async function DashCourse({ params }: PageProps<"/staff/dashboard
           ) : null
         }
       />
-      {c.noContent2Weeks ? <p className="rounded-md bg-warning-subtle p-3 text-body text-warning-ink">No new content for two weeks. The last was {c.lastContent?.label ?? "never"}.</p> : null}
+      {c.noContent2Weeks ? <p className="rounded-md bg-warning-subtle p-3 text-body text-warning-ink">{c.lastContent ? `No new content for two weeks. The last was ${c.lastContent.label}.` : "No content has been added to this course yet."}</p> : null}
       <StatGrid>
         <StatCard label="Content" icon="menu_book" value={c.contentThisWeek ? "This week" : c.lastContent?.label ?? "None"} tone={c.noContent2Weeks ? "warning" : "neutral"} />
         <StatCard label="Live classes held" icon="videocam" value={`${d.live.held} of ${d.live.scheduled}`} sub={d.live.attendancePercent != null ? `Attendance ${d.live.attendancePercent}%` : undefined} />
@@ -50,6 +50,7 @@ export default async function DashCourse({ params }: PageProps<"/staff/dashboard
           <Facts items={[{ label: "Lecturer", value: c.lecturer?.name ?? "No lecturer yet" }, { label: "HOD", value: c.hod?.name ?? "—" }]} />
         </Card>
         <Card title="Content by week">
+          {d.weeks.length ? null : <p className="text-body text-ink-2">No weeks are set up for this course yet. The lecturer adds them on Course content.</p>}
           <ul className="flex flex-col divide-y divide-line">
             {d.weeks.map((w) => (
               <li key={w.number} className="flex items-center justify-between gap-3 py-2 text-body">

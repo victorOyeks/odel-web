@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { api } from "@/lib/api/client";
 import { nameOf } from "@/lib/b7";
 import type { CheckInResult, MySessions } from "@/lib/types-b7";
@@ -22,6 +23,7 @@ interface Detector {
  * A QR scanned with the phone's own camera opens this page with ?t=…, which checks her in straight away.
  */
 export function StudentCheckIn({ sessions, token }: { sessions: MySessions["items"]; token: string | null }) {
+  const router = useRouter();
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");
@@ -43,9 +45,12 @@ export function StudentCheckIn({ sessions, token }: { sessions: MySessions["item
       setBusy(false);
       stop();
       setOutcome(r.ok ? { ok: true, r: r.data } : { ok: false, code: r.error.error ?? "error", message: r.error.message ?? "That did not work. Try again." });
-      if (r.ok) setMode("idle");
+      if (r.ok) {
+        setMode("idle");
+        router.refresh(); // "Checked in · 10:04" in the list below
+      }
     },
-    [stop],
+    [stop, router],
   );
 
   // The QR opened this page: check in with its token once, then take it out of the address so a reload does not send it again.
