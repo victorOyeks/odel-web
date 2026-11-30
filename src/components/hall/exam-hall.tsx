@@ -753,8 +753,11 @@ function ExamBody(p: {
     } else p.onAnswer(q.questionId, picked[0] === id ? null : { optionIds: [id] });
   };
   const onKey = (e: ReactKeyboardEvent) => {
-    const tag = (e.target as HTMLElement).tagName;
-    if (tag === "TEXTAREA" || tag === "INPUT" || confirm || p.paused) return;
+    // An option chosen with the mouse leaves the focus on its (hidden) radio or checkbox: the shortcuts still work there, and
+    // preventDefault stops the browser's own arrow keys from moving the choice to the next option instead of the next question.
+    const el = e.target as HTMLInputElement;
+    const typing = el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && el.type !== "radio" && el.type !== "checkbox");
+    if (typing || confirm || p.paused) return;
     const k = e.key.toUpperCase();
     if (k === "ARROWRIGHT" || k === "N") p.onGo(i + 1);
     else if (k === "ARROWLEFT" || k === "P") p.onGo(i - 1);

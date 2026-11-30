@@ -255,3 +255,23 @@ test("exam hall: flags for review follow her to another computer", async ({ page
   expect(Object.keys(after.answers).length).toBe(3);
   await other.close();
 });
+
+test("exam hall: the keyboard still works after an option is chosen with the mouse (→ moves on, it does not change the answer)", async ({ page }) => {
+  await page.goto(wesley(`/exam-hall?room=${ROOM}`));
+  await call(page, "POST", "/dev/cbt/mock/hall-ready");
+  await page.reload();
+  await page.getByLabel("Matric number").fill("WU/ODL/24/0153");
+  await page.getByLabel("Slip code").fill("K7Q2MX");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Question 1" })).toBeVisible();
+  await answerCurrent(page, 0); // the focus is now on the option's hidden radio
+  await expect(page.locator("fieldset input:checked")).toHaveCount(1);
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("heading", { name: "Question 2" })).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("heading", { name: "Question 1" })).toBeVisible();
+  await expect(page.locator("fieldset label").nth(0).locator("input")).toBeChecked();
+  await answerCurrent(page, 1);
+  await page.keyboard.press("c"); // a letter after a mouse choice picks that option
+  await expect(page.locator("fieldset label").nth(2).locator("input")).toBeChecked();
+});
