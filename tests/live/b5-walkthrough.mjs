@@ -1284,10 +1284,11 @@ await group("H", "Exam day for CSC 201 (CO-04 … CO-06b, X-10 … X-16, E-25 �
     await until("her clock to grow", async () => (await timeLeft(h())) > t1 + 400, { timeout: 40_000 });
   });
   await step(p, "Log incident: Computer fault at her seat with a note → it shows under Incidents", async () => {
+    const note = p.getByText("Keyboard stopped for two minutes; replaced."); const had = await note.count(); // a re-run finds the earlier one
     await p.getByRole("button", { name: "Log incident" }).click(); const panel = p.getByRole("dialog", { name: "Log an incident" });
     await pick(panel.getByLabel("What happened", { exact: true }), /^Computer fault$/); await pick(panel.getByLabel("Candidate (optional)", { exact: true }), new RegExp(`${adSeat} · Adeola`));
     await panel.getByLabel("Note").fill("Keyboard stopped for two minutes; replaced."); await dialogOk(p, "Log an incident"); await panel.getByRole("button", { name: "Log incident" }).click();
-    await p.getByText("Keyboard stopped for two minutes; replaced.").waitFor();
+    await note.nth(had).waitFor();
   });
   const newSeat = (await body(`/cbt/console/sittings/${sitM.id}`)).freeSeats.find((x) => x !== adSeat);
   await step(p, `E-30 · Move to another seat (${newSeat}, Computer froze) → the old computer says she signed in on another computer`, async () => {
