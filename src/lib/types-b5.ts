@@ -498,6 +498,8 @@ export interface ConsoleView {
   room: string | { id: string; name: string };
   status: "SCHEDULED" | "RUNNING" | "PAUSED" | "ENDED";
   hallLink: string;
+  /** The room's set-up hall computers (sign-in works only on them). */
+  computers?: { count: number; label: string };
   invigilators: { id: string; fullName: string }[];
   clock: Clock;
   lateUntilLabel: string | null;
@@ -579,10 +581,54 @@ export interface MySlip {
 
 // ---------------------------------------------------------------- exam hall
 
+/** A computer set up for an exam room (docs/api-b5-cbt.md §5 "Hall computers"). */
+export interface HallComputer {
+  id: string;
+  label: string | null;
+  enrolledAt: string;
+  enrolledLabel: string;
+  expiresAt: string;
+  expiresLabel: string;
+  expired: boolean;
+  expiringSoon: boolean;
+  lastSeenAt: string | null;
+  lastSeenLabel: string;
+}
+export interface HallComputerList {
+  room: { id: string; name: string };
+  centre: string;
+  count: number;
+  label: string;
+  items: (HallComputer & { candidate: { id: string; fullName: string; seat: string } | null })[];
+  setupCodeMinutes: number;
+  computerDays: number;
+  canEdit: boolean;
+  message?: string;
+}
+export interface SetupCode {
+  code: string;
+  display: string;
+  expiresAt: string;
+  expiresLabel: string;
+  validMinutes: number;
+  serverTime: string;
+  room: string;
+  hallLink: string;
+  message: string;
+}
+export interface HallEnrolled {
+  computerSecret: string;
+  computer: HallComputer;
+  centre: string | null;
+  room: string | null;
+  renewed: boolean;
+  message: string;
+}
 export interface HallRoom {
   centre: string;
   room: string;
   serverTime: string;
+  computer?: HallComputer;
   sitting: { id: string; course: string; label: string; status: string; startsAt: string; lateUntil: string | null } | null;
   next: unknown;
   message: string | null;

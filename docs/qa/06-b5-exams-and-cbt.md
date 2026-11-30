@@ -20,6 +20,8 @@ marks the theory without names; Dr Grace Ige uploads the GST 201 paper scores. I
 - **seats** (CO-01 … CO-03): allocate by matric order, more candidates than computers, not eligible (fee not paid), seat list and seat
   changes, out-of-order seats, invigilators, the attendance sheet, confirm and send slips;
 - **the student** (X-01, X-03, E-22): exam timetable, seat, slip code, slip PDF, not eligible;
+- **hall computers** (owner decision of 30 Nov 2026): sign-in works only on a computer set up for the room with the invigilator's
+  setup code; a computer that is not set up, a wrong or run-out code, removing a computer;
 - **the exam hall** (X-10 … X-16b, E-25 … E-31) on a centre computer at **1366×768**: sign-in, wrong details, wrong centre or time,
   the paper downloaded first, the navigator, flags, the server's clock, five minutes left, **offline answering**, reload / power cut,
   time up online and offline, submit and the receipt, submitted while offline;
@@ -128,38 +130,58 @@ not covered by that code**: they are exam credentials; read Adeola's from her sl
 Use two computers (or two browser windows): the **console** signed in as Mr Adeyemi (invigilator) and the **hall** on a laptop sized
 1366×768 (or full screen). Keep the laptop on Wi-Fi you can switch off.
 
-1. Mr Adeyemi: **Exam day** → the CSC 201 room → **Hall link** → **Copy link**; open it on the hall computer. It shows the course, time,
-   centre and room and the sign-in form.
-2. Hall: wrong slip code → *That matric number and slip code do not match. Check your slip, or ask the invigilator.* (five wrong tries
+1. Mr Adeyemi: **Exam day** → the CSC 201 room → **Hall link** → **Copy link**; open it on the hall computer. A computer that has not
+   been set up shows **This computer is not set up for this room** · *Ask the invigilator to set it up.* with the centre and room, and a
+   **Setup code** box (no sign-in form).
+   - Open the same link in a private window on **another** laptop (or at home): the same screen. The room link alone never reaches the
+     sign-in form.
+2. **Set up the computer** (needs the internet; the screen says so). Console → **Computers** card (*No computers set up yet*) →
+   **Set up a computer**: a large code like `RPH 7FR` (readable from the back of the room), a QR code, and *Works on any number of
+   computers for 9:59 more (until 10:15 am)*. The dialog fits the window.
+   - Hall: type `159753` → *That setup code is not right. Check it on the invigilator's screen and type it again.* (the dev code is not a
+     setup code).
+   - Type a code from the console that is more than 10 minutes old (or press **New code** and wait) → *That setup code has run out
+     (a code works for 10 minutes). Ask the invigilator for a new code.*
+   - Type the current code (small letters are fine) and seat `A-14` → **Set up this computer** → the sign-in form with *This computer is
+     set up for Akure Study Centre · Room 1 (A-14) until …*; at the foot *Computer A-14 · set up until …*. Set up a second computer
+     (A-15) with the same code. The console card reads **2 computers set up**; **See computers** lists A-14 and A-15 (when set up, last
+     used, runs out). Reload the hall page: it stays set up. The exam officer (Mr Ojo) sees the list but has no **Set up a computer**.
+3. Hall: the course, time, centre and room and the sign-in form. Wrong slip code → *That matric number and slip code do not match. Check your slip, or ask the invigilator.* (five wrong tries
    in 15 minutes → *Too many tries. Ask the invigilator to help you sign in.*). A student booked at Lagos (Ikeja) → *You are booked at
    Lagos (Ikeja) Study Centre … only the exams unit can move you.* Too early → *Your CSC 201 exam is … Sign-in opens at ….*
-3. Adeola signs in with her matric number and slip code → *You are signed in, Adeola · Your paper (43 questions: 40 objective and the 3 theory questions, of which she answers 2) is downloaded and saved
+4. Adeola signs in with her matric number and slip code → *You are signed in, Adeola · Your paper (43 questions: 40 objective and the 3 theory questions, of which she answers 2) is downloaded and saved
    on this computer …* · *Waiting for the invigilator to start…*.
-4. Console: the tiles (expected, in progress, offline, not started, submitted, absent) and every seat; A-14 shows *Signed in*.
+5. Console: the tiles (expected, in progress, offline, not started, submitted, absent) and every seat; A-14 shows *Signed in*.
    **Start the exam** → the confirm says who is not here yet → **Start now**. Within seconds the hall shows **Question 1**.
-5. Hall: answer 20 questions with the mouse and with the keyboard (A–D choose, ← → move, F flag); flag two; the navigator colours
+6. Hall: answer 20 questions with the mouse and with the keyboard (A–D choose, ← → move, F flag); flag two; the navigator colours
    answered questions and marks flags; the pill reads **All answers saved**. The timer counts down from the server's clock.
-6. **Switch off the Wi-Fi** on the hall computer. The black bar says *No internet. Keep going: your answers are saved on this computer …*
+7. **Switch off the Wi-Fi** on the hall computer. The black bar says *No internet. Keep going: your answers are saved on this computer …*
    and the pill *Offline · n saved here*. Keep answering for **ten minutes**. On the console A-14 turns **Offline** after about a minute.
-7. Still offline, **reload the page** (or close the lid and reopen, E-30): the hall opens again and asks *Welcome back, Adeola* → type the
+8. Still offline, **reload the page** (or close the lid and reopen, E-30): the hall opens again and asks *Welcome back, Adeola* → type the
    slip code → **Sign in and carry on** → the same question, every answer still there.
-8. **Switch the Wi-Fi back on**: *Back online · n saved changes sent to the server.* (answers and flags); the pill returns to *All answers saved*; the console
+9. **Switch the Wi-Fi back on**: *Back online · n saved changes sent to the server.* (answers and flags); the pill returns to *All answers saved*; the console
    shows A-14 *In progress* again with her answered count.
-9. Console actions: **Pause room** (*Power cut*) → the hall shows *The exam is paused … Your time has stopped*; **Resume room**.
+10. Console actions: **Pause room** (*Power cut*) → the hall shows *The exam is paused … Your time has stopped*; **Resume room**.
    **Extra time** 15 minutes for the room; open a seat → **Extra time** for one candidate (E-31) → her timer grows. **Log incident**
    (power cut, computer fault, with a note) → it appears in Incidents. **Move to another seat** (A-36, *Computer froze*) → the old
-   computer says *You signed in on another computer …*; she signs in at A-36 and her clock waited for her.
-10. Five minutes before her end the hall turns amber: *Five minutes left. Check your answers: the exam submits by itself …* (E-27; use the
+   computer says *You signed in on another computer …*; she signs in at A-36 (a set-up computer: set A-36 up first) and her clock waited
+   for her.
+   **Remove a computer** while a candidate writes on it: **See computers** → **Remove** on her computer → the confirm says she is
+   writing there and her clock pauses → **Remove computer** → *Computer A-15 removed. … the clock is paused until … signs in on another
+   set-up computer.* Within seconds that hall shows **This computer is not set up for this room** with *The invigilator removed this
+   computer from the room. Ask the invigilator which computer to use …*; she signs in on another set-up computer and carries on with
+   every answer that had reached the server. The count drops by one; an incident (*Computer fault*) is logged.
+11. Five minutes before her end the hall turns amber: *Five minutes left. Check your answers: the exam submits by itself …* (E-27; use the
    dev clock to get there quickly).
-11. **Submit exam** → the confirm lists unanswered and flagged questions → **Submit exam** → *Exam submitted* with the **receipt code**
+12. **Submit exam** → the confirm lists unanswered and flagged questions → **Submit exam** → *Exam submitted* with the **receipt code**
     (e.g. `CBT-8Q4K-2219`); the receipt email (*cbt.submitted*) arrives. Signing in again → *You have already submitted CSC 201 …*.
-12. **Time up offline** (E-28, X-16b): a second candidate signs in on another computer, answers a few, switches the Wi-Fi off and waits
+13. **Time up offline** (E-28, X-16b): a second candidate signs in on another computer, answers a few, switches the Wi-Fi off and waits
     for the end (or move the dev clock). The hall shows **Time is up** · *There is no internet, so your last n changes are kept safely on
     this computer …* with the receipt code. End the room on the console (**End the exam**, a reason if time is not up) → the report says
     *Answers are waiting from 1 seat …* (CO-06b). Switch the Wi-Fi on → the hall shows **Exam submitted**; the report turns to *Every
     answer is on the server.*
-13. Session report: **PDF** and **CSV** download; a candidate who never signed in is **Absent**.
-14. Mr Ojo: **Exam day** shows every centre's room live (writing, offline, submitted, last sync, incidents); opening a room is read-only:
+14. Session report: **PDF** and **CSV** download; a candidate who never signed in is **Absent**.
+15. Mr Ojo: **Exam day** shows every centre's room live (writing, offline, submitted, last sync, incidents); opening a room is read-only:
     *You are watching this room. Its invigilators and coordinator run it.*
 
 ## 7. Absentees and make-ups (XO-09c)

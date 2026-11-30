@@ -543,6 +543,23 @@ const halls = [];
 async function hallComputer(label) {
   const c = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true });
   watch(c, label); const h = await c.newPage(); h.setDefaultTimeout(30_000); halls.push(c);
+  // Hall computers (30 Nov 2026): a fresh context is a computer that is not set up; opening a hall link sets it up first with a
+  // setup code (dev: /dev/cbt/rooms/{hallKey}/setup-code, as the console's "Set up a computer" gives it) and the seat in the link.
+  const goto = h.goto.bind(h);
+  h.goto = async (url, opts) => {
+    const res = await goto(url, opts);
+    const u = new URL(url, UNI); const room = u.searchParams.get("room");
+    if (u.pathname !== "/exam-hall" || !room) return res;
+    const notSetUp = h.getByRole("heading", { name: "This computer is not set up for this room" });
+    const ready = h.getByRole("heading", { name: /Sign in to your exam|Welcome back/ });
+    await notSetUp.or(ready).first().waitFor();
+    if (!(await notSetUp.isVisible())) return res;
+    const code = await h.evaluate(async (k) => (await (await fetch(`/api/v1/dev/cbt/rooms/${encodeURIComponent(k)}/setup-code`, { method: "POST" })).json()).code, room);
+    await h.getByLabel("Setup code").fill(code);
+    await h.getByRole("button", { name: "Set up this computer" }).click();
+    await ready.first().waitFor();
+    return res;
+  };
   return { c, h };
 }
 async function closeHalls() { for (const c of halls.splice(0)) await c.close().catch(() => {}); }

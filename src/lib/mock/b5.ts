@@ -210,6 +210,7 @@ interface MAttempt {
   lastContact: number;
   credited: number;
   syncedLate: boolean;
+  computerId?: string | null;
 }
 interface MIncident {
   id: string;
@@ -221,7 +222,27 @@ interface MIncident {
   at: number;
   by: string;
 }
+/** A hall computer set up for a room (docs/api-b5-cbt.md §5 "Hall computers"): the browser keeps the secret, the mock keeps it as is. */
+interface MComputer {
+  id: string;
+  roomId: string;
+  secret: string;
+  label: string | null;
+  enrolledAt: number;
+  expiresAt: number;
+  lastSeen: number | null;
+  removedAt: number | null;
+}
+interface MSetupCode {
+  code: string;
+  roomId: string;
+  expiresAt: number;
+  uses: number;
+}
 interface B5 {
+  computers?: MComputer[];
+  setupCodes?: MSetupCode[];
+  setupTries?: Map<string, number[]>;
   banks: MBank[];
   qs: MQ[];
   imports: Map<string, MImport>;
@@ -388,6 +409,8 @@ function seed(u: Uni, demo: boolean): B5 {
   const lag = sitting("slot-csc201", "ce-lag", "lag-csc201");
   const ond = sitting("slot-csc201", "ce-ond", "ond-csc201");
   b.outOfOrder.set(roomOf("ce-akr")?.id ?? "", ["A-27"]);
+  // eighteen of Akure Room 1's computers were set up last week (their secrets are on those computers, not here)
+  b.computers = Array.from({ length: 18 }, (_, i) => ({ id: `pc-akr-${i + 1}`, roomId: akr.roomId, secret: `demo-${uid()}`, label: `A-${String(i + 1).padStart(2, "0")}`, enrolledAt: Date.now() - 6 * DAY + i * 40_000, expiresAt: Date.now() + 24 * DAY + i * 40_000, lastSeen: Date.now() - DAY, removedAt: null }));
   const cand = (slotId: string, centreId: string, i: number, sit: MSitting | null, seat: string | null, extra: Partial<MCand> = {}): MCand => {
     const stu = u.students[i];
     const fullName = extra.fullName ?? (stu ? `${stu.firstName} ${stu.surname}` : NAMES[i % NAMES.length]);
@@ -813,6 +836,7 @@ function consoleView(ctx: B1Ctx, b: B5, st: MSitting, message?: string) {
     room: room?.name ?? "",
     status: st.status,
     hallLink: `/exam-hall?room=${st.hallKey}`,
+    computers: { count: liveComputers(b, st.roomId, t).length, label: countLabel(liveComputers(b, st.roomId, t).length) },
     invigilators: st.invigilators.map((id) => ({ id, fullName: invigilatorName(ctx, id) })),
     clock: c0 ? { ...clockOf(b, { ...c0, extraMinutes: 0 }), extraMinutes: 0 } : null,
     lateUntilLabel: time((st.startedAt ?? slot.startsAt) + 30 * MIN),
@@ -1668,6 +1692,57 @@ export async function b5Route(ctx: B1Ctx, opts: { demo: boolean }): Promise<Resp
     const slot = b.slots.find((s) => s.id === st.slotId)!;
     const log = (kind: string, note: string | null, seat: string | null = null, candidate: string | null = null) => b.incidents.push({ id: uid(), sittingId: st.id, kind, seat, candidate, note, at: t, by: ctx.staff!.fullName });
     if (!rest && method === "GET") return json(200, consoleView(ctx, b, st));
+    // hall computers of the sitting's room (docs/api-b5-cbt.md §6)
+    const canRun = role === "INVIGILATOR" || role === "CENTRE_COORDINATOR" || role === "ODEL_ADMIN";
+    const computerList = (message?: string) => {
+      const all = (b.computers ?? []).filter((c) => c.roomId === st.roomId && !c.removedAt).sort((x, y) => (x.label === null ? 1 : 0) - (y.label === null ? 1 : 0) || (x.label ?? "").localeCompare(y.label ?? "") || x.enrolledAt - y.enrolledAt);
+      const n = all.filter((c) => t < c.expiresAt).length;
+      return {
+        room: { id: st.roomId, name: u.rooms.find((r) => r.id === st.roomId)?.name ?? "" },
+        centre: centreRef(u, st.centreId).name,
+        count: n,
+        label: countLabel(n),
+        items: all.map((c) => {
+          const at0 = b.attempts.find((x) => x.computerId === c.id && !x.submittedAt);
+          const who = at0 ? b.cands.find((y) => y.id === at0.candId) : undefined;
+          return { ...computerView(c, t), candidate: who ? { id: who.id, fullName: who.fullName, seat: who.seat ?? "" } : null };
+        }),
+        setupCodeMinutes: SETUP_MIN,
+        computerDays: COMPUTER_DAYS,
+        canEdit: canRun,
+        ...(message ? { message } : {}),
+      };
+    };
+    if (rest === "/computers" && method === "GET") return json(200, computerList());
+    if (rest === "/setup-code" && method === "POST") {
+      if (!canRun) return err(403, "read_only", "You can view this but not change it. Ask the exams unit or the centre coordinator.");
+      const x = newSetupCode(b, st.roomId, t);
+      const roomName = u.rooms.find((r) => r.id === st.roomId)?.name ?? "";
+      return json(201, { code: x.code, display: showSetup(x.code), expiresAt: iso(x.expiresAt), expiresLabel: time(x.expiresAt), validMinutes: SETUP_MIN, serverTime: iso(t), room: roomName, hallLink: `/exam-hall?room=${st.hallKey}`, message: `Open the hall link on each computer in ${roomName} and type this code. It works on any number of computers until ${time(x.expiresAt)}.` });
+    }
+    const cm = rest.match(/^\/computers\/([^/]+)\/remove$/);
+    if (cm && method === "POST") {
+      if (!canRun) return err(403, "read_only", "You can view this but not change it. Ask the exams unit or the centre coordinator.");
+      const pc = (b.computers ?? []).find((c) => c.id === cm[1] && c.roomId === st.roomId);
+      if (!pc) return notFound("that computer");
+      const what = pc.label ? `Computer ${pc.label}` : "The computer";
+      if (pc.removedAt) return json(200, computerList(`${what} was already removed.`));
+      const x = await body<{ reason?: string }>(ctx.req);
+      pc.removedAt = t;
+      const moved: string[] = [];
+      for (const at0 of b.attempts.filter((y) => y.computerId === pc.id && !y.submittedAt)) {
+        at0.revoked.add(`removed:${at0.token}`);
+        at0.revoked.add(at0.token);
+        at0.token = uid();
+        const who = b.cands.find((y) => y.id === at0.candId);
+        if (who) {
+          if (st.startedAt && !who.movedPausedAt) who.movedPausedAt = t;
+          moved.push(who.fullName);
+          log("COMPUTER_FAULT", `${what} removed from the room${x.reason ? ` · ${x.reason}` : ""} · the clock is paused until ${who.fullName.split(" ")[0]} signs in on another computer`, who.seat, who.fullName);
+        }
+      }
+      return json(200, computerList(`${what} removed.${moved.length ? ` ${moved.join(", ")} ${moved.length === 1 ? "was" : "were"} writing there: the clock is paused until ${moved.length === 1 ? `${moved[0].split(" ")[0]} signs` : "they sign"} in on another set-up computer. Answers not yet sent from it are not accepted.` : " It can no longer be used for exams in this room."}`));
+    }
     if (rest === "/start" && method === "POST") {
       if (st.status !== "SCHEDULED") return err(409, "started", "This room has already started.");
       if (t < slot.startsAt - 30 * MIN) return err(409, "too_early", `You can start from ${time(slot.startsAt - 30 * MIN)}.`);
@@ -2058,21 +2133,94 @@ function resumeOf(a: MAttempt) {
   return { lastSeq, ackedThrough: through, nextSeq: lastSeq + 1, missing, answers, flagged };
 }
 
+const SETUP_MIN = 10;
+const COMPUTER_DAYS = 30;
+const setupChars = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+const showSetup = (c: string) => `${c.slice(0, 3)} ${c.slice(3)}`;
+function newSetupCode(b: B5, roomId: string, t: number): MSetupCode {
+  b.setupCodes ??= [];
+  const code = Array.from({ length: 6 }, () => setupChars[Math.floor(Math.random() * setupChars.length)]).join("");
+  const x = { code, roomId, expiresAt: t + SETUP_MIN * 60_000, uses: 0 };
+  b.setupCodes.push(x);
+  return x;
+}
+const roomNames = (u: Uni, b: B5, roomId: string) => {
+  const st = b.sittings.find((x) => x.roomId === roomId);
+  return { centre: st ? centreRef(u, st.centreId).name : "", room: u.rooms.find((r) => r.id === roomId)?.name ?? "" };
+};
+function computerView(c: MComputer, t: number) {
+  return { id: c.id, label: c.label, enrolledAt: iso(c.enrolledAt), enrolledLabel: at(c.enrolledAt), expiresAt: iso(c.expiresAt), expiresLabel: day(c.expiresAt), expired: t >= c.expiresAt, expiringSoon: t < c.expiresAt && c.expiresAt - t < 3 * DAY, lastSeenAt: c.lastSeen ? iso(c.lastSeen) : null, lastSeenLabel: c.lastSeen ? ago(t - c.lastSeen) : "Not used yet" };
+}
+const liveComputers = (b: B5, roomId: string, t: number) => (b.computers ?? []).filter((c) => c.roomId === roomId && !c.removedAt && t < c.expiresAt);
+const countLabel = (n: number) => (n === 0 ? "No computers set up yet" : n === 1 ? "1 computer set up" : `${n} computers set up`);
+/** The set-up computer behind X-Cbt-Computer for this room, or the 403 the real service gives (checked before anything else). */
+function computerFor(ctx: B1Ctx, b: B5, roomId: string, t: number, checkExpiry: boolean): MComputer | Response {
+  const secret = ctx.req.headers.get("x-cbt-computer") ?? "";
+  const c = secret ? (b.computers ?? []).find((x) => x.secret === secret) : undefined;
+  const room = roomNames(ctx.uni, b, roomId);
+  if (!c) return err(403, "computer_not_set_up", "This computer is not set up for this room. Ask the invigilator to set it up.", { room });
+  if (c.removedAt) return err(403, "computer_removed", "The invigilator removed this computer from the room. Ask the invigilator which computer to use: your saved answers carry on there.", { room });
+  if (c.roomId !== roomId) return err(403, "computer_other_room", "This computer is set up for another exam room. Ask the invigilator to set it up for this room, or open the other room's hall link.", { room });
+  if (checkExpiry && t >= c.expiresAt) return err(403, "computer_expired", `This computer's set-up ran out on ${day(c.expiresAt)}. Ask the invigilator for a setup code to set it up again (it takes a minute).`, { room });
+  c.lastSeen = t;
+  return c;
+}
+
 async function hall(ctx: B1Ctx, b: B5): Promise<Response> {
   const { path, method, url } = ctx;
   const u = ctx.uni;
   const t = now(b);
   const st0 = (key: string) => b.sittings.find((x) => x.hallKey === key);
   let m: RegExpMatchArray | null;
+  if (path === "/cbt/hall/computers" && method === "POST") {
+    const x = await body<{ hallKey?: string; setupCode?: string; label?: string | null }>(ctx.req);
+    const st = st0(x.hallKey ?? "");
+    if (!st) return err(404, "not_set_up", "This computer is not set up for an exam room. Ask the invigilator.");
+    if (!x.setupCode?.trim()) return invalid({ setupCode: "Type the 6-character setup code on the invigilator's screen." }, "Type the setup code.");
+    const raw = (x.label ?? "").trim().toUpperCase();
+    const seatM = raw.match(/^([A-Z]{1,2})\s*-?\s*(\d{1,3})$/);
+    const label = !raw ? null : seatM ? `${seatM[1]}-${seatM[2].padStart(2, "0")}` : raw;
+    if (label && (label.length > 20 || !/^[A-Z0-9 .\-/]+$/.test(label))) return invalid({ label: "Type the seat on this computer, for example A-14 (letters and numbers, at most 20)." }, "Check the seat.");
+    b.setupTries ??= new Map();
+    const tries = (b.setupTries.get(st.roomId) ?? []).filter((v) => t - v < 10 * MIN);
+    if (tries.length >= 10) return err(429, "too_many_tries", "Too many wrong setup codes for this room. Wait 10 minutes, then type a new code from the invigilator's screen.");
+    const typed = normCode(x.setupCode);
+    const matched = (b.setupCodes ?? []).filter((c) => c.roomId === st.roomId && c.code === typed);
+    const ok = matched.find((c) => t < c.expiresAt);
+    if (!ok) {
+      b.setupTries.set(st.roomId, [...tries, t]);
+      if (matched.length) return err(401, "setup_code_expired", `That setup code has run out (a code works for ${SETUP_MIN} minutes). Ask the invigilator for a new code.`);
+      return err(401, "wrong_setup_code", "That setup code is not right. Check it on the invigilator's screen and type it again.");
+    }
+    ok.uses++;
+    b.computers ??= [];
+    const old = ctx.req.headers.get("x-cbt-computer");
+    let c = old ? b.computers.find((y) => y.secret === old && !y.removedAt && y.roomId === st.roomId) : undefined;
+    const renewed = !!c;
+    if (!c) {
+      c = { id: uid(), roomId: st.roomId, secret: "", label, enrolledAt: t, expiresAt: t, lastSeen: t, removedAt: null };
+      b.computers.push(c);
+    }
+    c.secret = `${uid()}${uid()}`.replace(/-/g, "");
+    if (label) c.label = label;
+    c.enrolledAt = t;
+    c.expiresAt = t + COMPUTER_DAYS * DAY;
+    c.lastSeen = t;
+    const names = roomNames(u, b, st.roomId);
+    return json(201, { computerSecret: c.secret, computer: computerView(c, t), centre: names.centre, room: names.room, renewed, message: `This computer is set up for ${names.centre} · ${names.room}${c.label ? ` (${c.label})` : ""} until ${day(c.expiresAt)}. It keeps working when the internet drops.` });
+  }
   if ((m = path.match(/^\/cbt\/hall\/rooms\/([^/]+)$/)) && method === "GET") {
     const st = st0(m[1]);
     if (!st) return err(404, "not_found", "This computer is not set up for an exam room. Ask the invigilator.");
+    const pc = computerFor(ctx, b, st.roomId, t, true);
+    if (pc instanceof Response) return pc;
     const slot = b.slots.find((s) => s.id === st.slotId)!;
     const code = courseRef(u, examOfSlot(b, slot).courseId);
     return json(200, {
       centre: centreRef(u, st.centreId).name,
       room: u.rooms.find((r) => r.id === st.roomId)?.name ?? "",
       serverTime: iso(t),
+      computer: computerView(pc, t),
       sitting: { id: st.id, course: `${code.code} · ${code.title}`, label: when(slot.startsAt, endsAtOf(b, slot)), status: st.status, startsAt: iso(slot.startsAt), lateUntil: st.startedAt ? iso(st.startedAt + 30 * MIN) : null },
       next: null,
       message: st.status === "ENDED" ? `${code.code} has ended in this room.` : `${code.code} starts at ${time(slot.startsAt)}. Sign-in opens at ${time(slot.startsAt - 60 * MIN)}.`,
@@ -2082,6 +2230,8 @@ async function hall(ctx: B1Ctx, b: B5): Promise<Response> {
     const x = await body<{ hallKey?: string; matricNumber?: string; slipCode?: string; seat?: string; deviceId?: string }>(ctx.req);
     const st = st0(x.hallKey ?? "");
     if (!st) return err(404, "not_found", "This computer is not set up for an exam room. Ask the invigilator.");
+    const pc = computerFor(ctx, b, st.roomId, t, true);
+    if (pc instanceof Response) return pc;
     const matric = normMatric(x.matricNumber ?? "");
     const tries = (b.tries.get(matric) ?? []).filter((v) => t - v < 15 * MIN);
     if (tries.length >= 5) return err(429, "too_many_tries", "Too many tries. Ask the invigilator to help you sign in.");
@@ -2122,6 +2272,7 @@ async function hall(ctx: B1Ctx, b: B5): Promise<Response> {
       a.lastContact = t;
     }
     c.state = "SIGNED_IN";
+    a.computerId = pc.id;
     return json(200, {
       token: a.token,
       attemptId: a.id,
@@ -2130,7 +2281,7 @@ async function hall(ctx: B1Ctx, b: B5): Promise<Response> {
       receiptCode: a.receipt,
       resumed,
       pausedSecondsCredited: Math.max(0, credited),
-      seatNote: x.seat && x.seat.toUpperCase() !== c.seat ? `Your seat is ${c.seat}. Please move to it.` : null,
+      seatNote: (x.seat || pc.label) && (x.seat || pc.label)!.toUpperCase() !== c.seat ? `Your seat is ${c.seat}. Please move to it.` : null,
       clock: clockOf(b, c),
       serverTime: iso(t),
       ...resumeOf(a),
@@ -2139,12 +2290,18 @@ async function hall(ctx: B1Ctx, b: B5): Promise<Response> {
   const tok = ctx.req.headers.get("x-cbt-token") ?? "";
   const a = b.attempts.find((y) => y.token === tok && tok);
   if (!a) {
+    if (b.attempts.some((y) => y.revoked.has(`removed:${tok}`))) return err(401, "computer_removed", "The invigilator removed this computer from the room. Ask the invigilator which computer to use and sign in there: your saved answers carry on.");
     if (b.attempts.some((y) => y.revoked.has(tok))) return err(401, "token_revoked", "You signed in on another computer. Continue there, or sign in again here.");
     return err(401, "signed_out", "Sign in again with your matric number and slip code.");
   }
   const c = b.cands.find((y) => y.id === a.candId)!;
   const slot = b.slots.find((s) => s.id === c.slotId)!;
   const e = examOfSlot(b, slot);
+  const where = b.sittings.find((y) => y.id === c.sittingId);
+  if (where && path !== "/cbt/hall/receipt") {
+    const pc = computerFor(ctx, b, where.roomId, t, false);
+    if (pc instanceof Response) return pc;
+  }
   if (path === "/cbt/hall/paper" && method === "GET") {
     if (url.searchParams.get("fail") === "1") return err(503, "paper_unavailable", "The exam paper could not be fetched. Ask the invigilator; try again in a minute.");
     a.paper ??= drawPaper(b, e, c.studentId, false);
@@ -2246,7 +2403,15 @@ async function dev(ctx: B1Ctx, b: B5): Promise<Response | null> {
       c.extraMinutes = 0;
     });
     b.tries.clear();
-    return json(200, { hallKey: st.hallKey, matricNumber: "WU/ODL/24/0153", slipCode: "K7Q-2MX" });
+    b.setupTries?.clear();
+    return json(200, { hallKey: st.hallKey, matricNumber: "WU/ODL/24/0153", slipCode: "K7Q-2MX", setupCode: newSetupCode(b, st.roomId, now(b)).code });
+  }
+  let dm: RegExpMatchArray | null;
+  if ((dm = path.match(/^\/dev\/cbt\/rooms\/([^/]+)\/setup-code$/)) && method === "POST") {
+    const st = b.sittings.find((x) => x.hallKey === dm![1]);
+    if (!st) return err(404, "not_set_up", "No room has that hall key.");
+    const x = newSetupCode(b, st.roomId, now(b));
+    return json(200, { code: x.code, display: showSetup(x.code), expiresAt: iso(x.expiresAt) });
   }
   if (path === "/dev/cbt/mock/attempt" && method === "GET") {
     const matric = normMatric(url.searchParams.get("matric") ?? "");

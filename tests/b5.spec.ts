@@ -124,6 +124,23 @@ test("coordinator: seats for CSC 103 confirmed with slips; the CSC 201 console s
   await page.getByRole("button", { name: /^A-14/ }).click();
   await expect(page.getByText("WU/ODL/24/0153", { exact: false }).first()).toBeVisible();
   await shot(page, "13-console-seat");
+  await page.keyboard.press("Escape");
+
+  // hall computers: a setup code large on the screen, the room's list, removing one
+  await expect(page.getByText(/\d+ computers set up/).first()).toBeVisible();
+  await page.getByRole("button", { name: "Set up a computer" }).click();
+  await expect(page.getByTestId("setup-code")).toHaveText(/^[2-9A-HJKMNP-Z]{3} [2-9A-HJKMNP-Z]{3}$/);
+  await expect(page.getByText(/Works on any number of computers for \d+:\d\d more/)).toBeVisible();
+  await shot(page, "13b-console-setup-code");
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "See computers" }).click();
+  const before = Number((await page.getByText(/^\d+ computers set up\./).first().textContent())?.match(/^(\d+)/)?.[1]);
+  await page.getByRole("button", { name: "Remove" }).first().click();
+  await page.getByLabel("Why? (optional)").fill("Screen flickering");
+  await page.getByRole("button", { name: "Remove computer" }).click();
+  await expect(page.getByText(/^Computer A-\d+ removed\./).first()).toBeVisible();
+  await expect(page.getByText(`${before - 1} computers set up.`, { exact: false }).first()).toBeVisible();
+  await shot(page, "13c-console-computers");
 });
 
 test("lecturer: theory marking and paper scores", async ({ page }) => {
