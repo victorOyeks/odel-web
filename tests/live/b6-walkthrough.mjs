@@ -1328,6 +1328,11 @@ await group("M", "Phone (390×844) and tablet (768×1024): staff results pages (
 // ================================================================== K · clean up
 await group("K", "Clean up: the test portal's list is empty; what stays on Wesley", async () => {
   await asStaff(DIRECTOR);
+  for (const h of (await body(`/results/holds?semesterId=${(await body("/results/publish")).semester.id}`)).items.filter((x) => x.status === "ACTIVE" && [ESE.matric, TOLU.matric].includes(x.student.matricNumber)))
+    await step(p, `Release the walkthrough's hold on ${h.student.fullName} (a run stopped before its release)`, async () => {
+      await p.goto(`${UNI}/staff/results/publish`); await p.getByRole("row").filter({ hasText: h.student.fullName }).getByRole("button", { name: "Release" }).click();
+      await p.getByRole("dialog", { name: new RegExp(`Release ${h.student.fullName}'s results`) }).getByRole("button", { name: "Release", exact: true }).click(); await p.getByText(new RegExp(`Released earlier: .*${h.student.fullName}`)).waitFor();
+    });
   await step(p, "The test portal knows every course again; no publication is left scheduled", async () => {
     await devPortal([]); const v = await body("/results/publish"); if (v.scheduled) throw new Error(`a publication is still scheduled for ${v.scheduled.label}`);
     console.log(`      published: ${v.published.map((x) => `${x.label} ${x.sheets} sheets`).join(" | ")} · holds ${JSON.stringify(v.holds)}`);
