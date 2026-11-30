@@ -271,6 +271,7 @@ async function step(page, title, fn, { allow = [] } = {}) {
     if (!/set-up|backup/.test(page.url())) await shot(page, `FAILED ${title}`);
     results.push({ id, title, ok: false, error: String(e.message).split("\n")[0] });
     console.log(`  ✗ ${id} ${title}\n      ${String(e.message).split("\n")[0]}`);
+    if (e && typeof e === "object") e.stepFailed = true; // already reported with the step
     throw e;
   }
 }
@@ -285,7 +286,7 @@ function apiSummary() {
 async function group(letter, name, fn) {
   if (ONLY.length && !ONLY.includes(letter)) return;
   console.log(`\n${letter} · ${name}`);
-  try { await fn(); } catch { console.log("    (rest of this group skipped)"); }
+  try { await fn(); } catch (e) { console.log(`    (rest of this group skipped${e?.stepFailed ? "" : `: ${String(e?.message ?? e).split("\n")[0].slice(0, 300)}`})`); }
   await desk().catch(() => {}); // a group stopped part-way (phone or tablet size) leaves the window as it found it
   apiSummary();
 }
