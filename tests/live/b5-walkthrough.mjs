@@ -1420,6 +1420,10 @@ await group("R", "Time up offline and the answers arriving afterwards (X-16b, CO
   const con = await body(`/cbt/console/sittings/${sit.id}`);
   await step(p, "Mr Adeyemi opens the MTH 211 test room's console", async () => { await p.goto(`${UNI}/staff/exam-day/${sit.id}`); await p.getByRole("heading", { name: "Hall link" }).waitFor(); });
   const T = await hallComputer("hall late sync");
+  { // Sign-in opens ODEL_CBT_SIGN_IN_OPENS_MINUTES (60) before the start: wait for it, as the candidate would
+    const opens = Date.parse(sl.startsAt) - 60 * 60_000 + 20_000;
+    if (Date.now() < opens) { console.log(`      waiting ${Math.ceil((opens - Date.now()) / 1000)} s for sign-in to open`); await T.h.waitForTimeout(opens - Date.now()); await T.h.reload(); }
+  }
   await step(T.h, "The hall computer: Tolu signs in to the MTH 211 test", async () => {
     await T.h.goto(hallUrl(con.hallLink, con.seats.find((x) => x.fullName === TOLU.name).seat)); await hallSignIn(T.h, TOLU.matric, codes[TOLU.matric]["MTH 211"]);
     await T.h.getByText("Waiting for the invigilator to start…").waitFor({ timeout: 30_000 });
