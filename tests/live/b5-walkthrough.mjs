@@ -796,7 +796,12 @@ await group("B", "Question banks (XO-01 … XO-03d): create the CSC 201 bank, th
     const rows = await p.getByRole("table", { name: "Questions" }).getByRole("row").count(); console.log(`      search "${q}": ${rows - 1} row(s)`);
   });
   await step(p, "Settings: a topic with questions cannot be removed (the bin is greyed); the review switch is there", async () => {
-    await p.goto(`${UNI}/staff/question-banks/${bankId}`); await p.getByRole("button", { name: "Settings" }).click();
+    await p.goto(`${UNI}/staff/question-banks/${bankId}`); await p.getByRole("heading", { name: /CSC 201/ }).first().waitFor();
+    if ((await bankOf("CSC 201")).status === "LOCKED") { // locked for the exam (group E): settings cannot change until it is unlocked
+      if (await p.getByRole("button", { name: "Settings" }).count()) throw new Error("Settings shows on a locked bank");
+      console.log("      (the bank is locked: no Settings until it is unlocked, as designed)"); return;
+    }
+    await p.getByRole("button", { name: "Settings" }).click();
     const panel = p.getByRole("dialog", { name: /Bank settings · CSC 201/ }); await panel.waitFor();
     if (!(await panel.getByRole("button", { name: "Remove Linked lists" }).isDisabled())) throw new Error("the bin is not greyed for a topic with questions");
     await panel.getByLabel("A second person reviews each question").waitFor(); await dialogOk(p, "Bank settings");
