@@ -78,7 +78,7 @@ export function ExamSetup({ exam: initial, bank, theory }: { exam: Exam; bank: B
   const [theoryIds, setTheoryIds] = useState<string[]>(initial.theory.questions.map((q) => q.id));
   const [answerCount, setAnswerCount] = useState(initial.theory.answerCount || 2);
   const [form, setForm] = useState({ title: initial.title, durationMinutes: String(initial.durationMinutes), instructions: initial.instructions ?? "", shuffleQuestions: initial.shuffleQuestions, shuffleOptions: initial.shuffleOptions, totalMarks: String(initial.totalMarks), printAt: initial.paper?.printAt ? toLocal(initial.paper.printAt) : "", scoresDueOn: initial.scoresDueOn ?? "" });
-  const [saved, setSaved] = useState<"idle" | "saving" | "saved">("idle");
+  const [saved, setSaved] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const [confirm, setConfirm] = useState<"publish" | "unpublish" | "delete" | null>(null);
   const [msg, setMsg] = useState<string | null>(initial.message ?? null);
   const [paperBusy, setPaperBusy] = useState(false);
@@ -110,7 +110,7 @@ export function ExamSetup({ exam: initial, bank, theory }: { exam: Exam; bank: B
       if (r.ok) {
         setExam(r.data);
         setSaved("saved");
-      } else setSaved("idle");
+      } else setSaved("failed");
     }, 700);
     return () => {
       if (timer.current) clearTimeout(timer.current);
@@ -164,10 +164,10 @@ export function ExamSetup({ exam: initial, bank, theory }: { exam: Exam; bank: B
         <section className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-5">
           <h2 className="text-h4 text-ink">Exam</h2>
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_200px]">
-            <TextField label="Title" value={form.title} disabled={!editable} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+            <TextField label="Title" value={form.title} disabled={!editable} error={act.fields.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
             <TextField label="Duration (minutes)" inputMode="numeric" value={form.durationMinutes} disabled={!editable} onChange={(e) => setForm({ ...form, durationMinutes: e.target.value.replace(/[^0-9]/g, "") })} error={act.fields.durationMinutes} hint="10 to 360" />
           </div>
-          <TextArea label="Instructions students see" value={form.instructions} disabled={!editable} onChange={(e) => setForm({ ...form, instructions: e.target.value })} />
+          <TextArea label="Instructions students see" value={form.instructions} disabled={!editable} error={act.fields.instructions} onChange={(e) => setForm({ ...form, instructions: e.target.value })} />
           {exam.mode === "CBT" ? (
             <div className="flex flex-wrap gap-x-6">
               <Checkbox label="Shuffle the questions" checked={form.shuffleQuestions} disabled={!editable} onChange={(e) => setForm({ ...form, shuffleQuestions: e.target.checked })} />
@@ -309,8 +309,8 @@ export function ExamSetup({ exam: initial, bank, theory }: { exam: Exam; bank: B
             {paperErr ? <p className="text-body-sm text-danger">{paperErr}</p> : null}
             <div className="grid gap-3 md:grid-cols-3">
               <TextField label="Out of (marks)" inputMode="numeric" value={form.totalMarks} disabled={!editable} onChange={(e) => setForm({ ...form, totalMarks: e.target.value.replace(/[^0-9]/g, "") })} error={act.fields.totalMarks} />
-              <TextField label="Centres may print from" type="datetime-local" value={form.printAt} disabled={!editable} onChange={(e) => setForm({ ...form, printAt: e.target.value })} />
-              <TextField label="Scores due" type="date" value={form.scoresDueOn} disabled={!editable} onChange={(e) => setForm({ ...form, scoresDueOn: e.target.value })} />
+              <TextField label="Centres may print from" type="datetime-local" value={form.printAt} disabled={!editable} error={act.fields.printAt} onChange={(e) => setForm({ ...form, printAt: e.target.value })} />
+              <TextField label="Scores due" type="date" value={form.scoresDueOn} disabled={!editable} error={act.fields.scoresDueOn} onChange={(e) => setForm({ ...form, scoresDueOn: e.target.value })} />
             </div>
           </section>
         )}
@@ -320,8 +320,8 @@ export function ExamSetup({ exam: initial, bank, theory }: { exam: Exam; bank: B
         <section className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-5">
           <div className="flex items-center gap-2">
             <h2 className="flex-1 text-h4 text-ink">Summary</h2>
-            <span className="text-body-sm text-ink-3" role="status">
-              {saved === "saving" ? "Saving…" : saved === "saved" ? "Saved" : ""}
+            <span className={`text-body-sm ${saved === "failed" ? "text-danger" : "text-ink-3"}`} role="status">
+              {saved === "saving" ? "Saving…" : saved === "saved" ? "Saved" : saved === "failed" ? "Not saved: check the fields marked in red" : ""}
             </span>
           </div>
           {exam.mode === "CBT" ? (
