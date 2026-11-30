@@ -4,7 +4,8 @@ import { wesley } from "./helpers";
 // The exam hall offline behaviour (docs/api-b5-cbt.md §5): sign in, answer 20, lose the internet, keep answering, reload
 // mid-offline (the page comes back from the service worker, the answers from IndexedDB), come back online → every answer
 // reaches the server exactly once; then time runs out offline, the exam submits itself and the final batch is sent later.
-// The mock records every sequence number it receives (GET /api/v1/dev/cbt/mock/attempt).
+// The mock records every sequence number it receives (GET /api/v1/dev/cbt/mock/attempt). Every hall browser is a fresh
+// computer: it is set up for the room first with a setup code (docs/api-b5-cbt.md §5 "Hall computers").
 
 const SHOTS = process.env.B5_SHOTS;
 const ROOM = "hk-akr-csc201";
@@ -38,6 +39,14 @@ async function answerCurrent(page: Page, option = 0) {
 async function next(page: Page) {
   await page.getByRole("button", { name: /^Next/ }).click();
 }
+/** Sets this browser up as a hall computer of the room with a fresh setup code (as the invigilator's console gives it). */
+async function enrol(page: Page) {
+  await expect(page.getByRole("heading", { name: "This computer is not set up for this room" })).toBeVisible();
+  const r = await call(page, "POST", `/dev/cbt/rooms/${ROOM}/setup-code`);
+  await page.getByLabel("Setup code").fill(r.code);
+  await page.getByRole("button", { name: "Set up this computer" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in to your exam" })).toBeVisible();
+}
 const pill = (page: Page) => page.getByRole("status").filter({ hasText: /All answers saved|Sending|Offline ·/ }).first();
 
 test("exam hall: offline answers, a reload while offline, sync exactly once, time up offline then sent", async ({ page, context }) => {
@@ -52,7 +61,7 @@ test("exam hall: offline answers, a reload while offline, sync exactly once, tim
     await page.reload();
     await page.waitForFunction(() => !!navigator.serviceWorker?.controller, undefined, { timeout: 20_000 });
   });
-  await expect(page.getByRole("heading", { name: "Sign in to your exam" })).toBeVisible();
+  await enrol(page);
   await shot(page, "01-hall-sign-in");
 
   // wrong code first (plain message), then the right one
@@ -147,6 +156,7 @@ test("exam hall: another computer carries on with her answers and the numbering"
   await page.goto(wesley(`/exam-hall?room=${ROOM}`));
   await call(page, "POST", "/dev/cbt/mock/hall-ready");
   await page.reload();
+  await enrol(page);
   await page.getByLabel("Matric number").fill("WU/ODL/24/0153");
   await page.getByLabel("Slip code").fill("K7Q-2MX");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -163,7 +173,7 @@ test("exam hall: another computer carries on with her answers and the numbering"
   const other = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const pc2 = await other.newPage();
   await pc2.goto(wesley(`/exam-hall?room=${ROOM}`));
-  await expect(pc2.getByRole("heading", { name: "Sign in to your exam" })).toBeVisible();
+  await enrol(pc2);
   await pc2.getByLabel("Matric number").fill("WU/ODL/24/0153");
   await pc2.getByLabel("Slip code").fill("K7Q-2MX");
   await pc2.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -197,6 +207,7 @@ test("exam hall: flags for review follow her to another computer", async ({ page
   await page.goto(wesley(`/exam-hall?room=${ROOM}`));
   await call(page, "POST", "/dev/cbt/mock/hall-ready");
   await page.reload();
+  await enrol(page);
   await page.getByLabel("Matric number").fill("WU/ODL/24/0153");
   await page.getByLabel("Slip code").fill("K7Q-2MX");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -232,7 +243,7 @@ test("exam hall: flags for review follow her to another computer", async ({ page
   const other = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const pc2 = await other.newPage();
   await pc2.goto(wesley(`/exam-hall?room=${ROOM}`));
-  await expect(pc2.getByRole("heading", { name: "Sign in to your exam" })).toBeVisible();
+  await enrol(pc2);
   await pc2.getByLabel("Matric number").fill("WU/ODL/24/0153");
   await pc2.getByLabel("Slip code").fill("K7Q-2MX");
   await pc2.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -260,6 +271,7 @@ test("exam hall: the keyboard still works after an option is chosen with the mou
   await page.goto(wesley(`/exam-hall?room=${ROOM}`));
   await call(page, "POST", "/dev/cbt/mock/hall-ready");
   await page.reload();
+  await enrol(page);
   await page.getByLabel("Matric number").fill("WU/ODL/24/0153");
   await page.getByLabel("Slip code").fill("K7Q2MX");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -274,4 +286,47 @@ test("exam hall: the keyboard still works after an option is chosen with the mou
   await answerCurrent(page, 1);
   await page.keyboard.press("c"); // a letter after a mouse choice picks that option
   await expect(page.locator("fieldset label").nth(2).locator("input")).toBeChecked();
+});
+
+// The hall link alone signs nobody in (owner decision of 30 Nov 2026): a computer that is not set up shows how to set it up; the
+// sign-in API refuses it; a wrong code, the dev master code and a run-out code are refused with what to do; a good code sets it up.
+test("exam hall: a computer that is not set up cannot sign in until the invigilator's setup code sets it up", async ({ page }) => {
+  await page.goto(wesley(`/exam-hall?room=${ROOM}`));
+  const ready = await call(page, "POST", "/dev/cbt/mock/hall-ready");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "This computer is not set up for this room" })).toBeVisible();
+  await expect(page.getByText("Setting up needs the internet", { exact: false }).first()).toBeVisible();
+  await shot(page, "20-hall-not-set-up");
+  // the room key with her real slip code, straight to the API, from this computer: refused
+  const refused = await call(page, "POST", "/cbt/hall/sign-in", { hallKey: ROOM, matricNumber: "WU/ODL/24/0153", slipCode: ready.slipCode });
+  expect(refused.error).toBe("computer_not_set_up");
+  expect(refused.message).toBe("This computer is not set up for this room. Ask the invigilator to set it up.");
+  // the dev master code is not a setup code
+  await page.getByLabel("Setup code").fill("159753");
+  await page.getByRole("button", { name: "Set up this computer" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "That setup code is not right." })).toBeVisible();
+  // a code that has run out (codes work for 10 minutes)
+  const old = await call(page, "POST", `/dev/cbt/rooms/${ROOM}/setup-code`);
+  await call(page, "PUT", "/dev/cbt/clock", { advanceMinutes: 11 });
+  await page.getByLabel("Setup code").fill(old.code);
+  await page.getByRole("button", { name: "Set up this computer" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "That setup code has run out" })).toBeVisible();
+  await call(page, "DELETE", "/dev/cbt/clock");
+  // a good code, typed in small letters, with the seat
+  const good = await call(page, "POST", `/dev/cbt/rooms/${ROOM}/setup-code`);
+  await expect(page.getByLabel("Setup code")).toHaveCSS("font-family", /mono/i);
+  await page.getByLabel("Setup code").fill(String(good.code).toLowerCase());
+  await page.getByLabel("Seat on this computer (optional)").fill("a14");
+  await page.getByRole("button", { name: "Set up this computer" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in to your exam" })).toBeVisible();
+  await expect(page.getByText(/This computer is set up for .* \(A-14\) until /)).toBeVisible();
+  await expect(page.getByText(/Computer A-14 · set up until /)).toBeVisible();
+  await shot(page, "21-hall-set-up");
+  // set up here, it stays set up after a reload, and the sign-in works
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Sign in to your exam" })).toBeVisible();
+  await page.getByLabel("Matric number").fill("WU/ODL/24/0153");
+  await page.getByLabel("Slip code").fill("K7Q-2MX");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Question 1" })).toBeVisible();
 });

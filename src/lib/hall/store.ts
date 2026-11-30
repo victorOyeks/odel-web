@@ -275,6 +275,45 @@ export function deviceId(): string {
   }
 }
 
+// ---- this computer's set-up for a room (docs/api-b5-cbt.md §5 "Hall computers")
+// The secret the server gave when the invigilator's setup code was typed here. Sent as X-Cbt-Computer on every hall call;
+// kept in localStorage (synchronous, survives reloads and power cuts, works offline). One per hall link.
+
+export interface HallComputerKept {
+  secret: string;
+  label: string | null;
+  centre: string | null;
+  room: string | null;
+  expiresAt: string;
+  expiresLabel: string;
+}
+const PC = (hallKey: string) => `odel-hall:computer:${hallKey}`;
+
+export function getComputer(hallKey: string): HallComputerKept | null {
+  try {
+    const v = localStorage.getItem(PC(hallKey));
+    return v ? (JSON.parse(v) as HallComputerKept) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function putComputer(hallKey: string, c: HallComputerKept): void {
+  try {
+    localStorage.setItem(PC(hallKey), JSON.stringify(c));
+  } catch {
+    /* storage blocked: the page keeps the secret while it stays open */
+  }
+}
+
+export function forgetComputer(hallKey: string): void {
+  try {
+    localStorage.removeItem(PC(hallKey));
+  } catch {
+    /* nothing kept */
+  }
+}
+
 // ---- carrying on an attempt at sign-in (docs/api-b5-cbt.md §5 "Her answers come back at sign-in")
 
 export interface ServerAnswer {

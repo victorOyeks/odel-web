@@ -4,25 +4,31 @@
 // Sign in with matric number and slip code at the seat; the paper is downloaded first and kept on this computer; every answer
 // change gets the next sequence number and goes into the outbox (IndexedDB) before it is sent, so nothing is lost when the
 // internet or the power goes; the server's clock rules (offset from serverTime); time up submits by itself, online or
-// offline, and the final batch is sent when the server can be reached. Contract: docs/api-b5-cbt.md §5 and §9.
+// offline, and the final batch is sent when the server can be reached. Sign-in works only on a computer set up for the
+// room with the invigilator's setup code (its secret kept here, sent as X-Cbt-Computer). Contract: docs/api-b5-cbt.md §5 and §9.
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import type { Clock, HallPaper, HallRoom, HallSignIn, PaperQuestion, SyncResult } from "@/lib/types-b5";
+import type { Clock, HallEnrolled, HallPaper, HallRoom, HallSignIn, PaperQuestion, SyncResult } from "@/lib/types-b5";
 import type { PublicTenant } from "@/lib/types";
-import { credentialHash, deviceId, dropEvents, getAttempts, getPaper, outbox, outboxCount, planResume, putAttempt, putPaper, replaceOutbox, saveAnswer, saveFlag, savePosition, type HallAttempt } from "@/lib/hall/store";
+import { credentialHash, deviceId, dropEvents, forgetComputer, getComputer, putComputer, type HallComputerKept, getAttempts, getPaper, outbox, outboxCount, planResume, putAttempt, putPaper, replaceOutbox, saveAnswer, saveFlag, savePosition, type HallAttempt } from "@/lib/hall/store";
 import { Logo } from "@/components/ui/logo";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
 
-type Phase = "loading" | "signin" | "waiting" | "exam" | "done";
+type Phase = "loading" | "setup" | "signin" | "waiting" | "exam" | "done";
 interface ApiOut<T> {
   ok: boolean;
   status: number;
   data?: T;
-  error?: { error: string; message?: string };
+  error?: { error: string; message?: string; room?: { centre?: string; room?: string }; fields?: Record<string, string> };
   network?: boolean;
 }
 
-/** Hall calls: no cookie, no CSRF header; the attempt token in X-Cbt-Token. A 15-second limit so a dead network fails fast. */
+/** This computer's set-up secret for the room (X-Cbt-Computer on every hall call); null until it is set up. */
+let computerSecret: string | null = null;
+/** The server says this computer may not be used here (not set up, removed, another room, run out): set it up again. */
+const isComputerRefusal = (r: ApiOut<unknown>) => !r.network && typeof r.error?.error === "string" && r.error.error.indexOf("computer_") === 0;
+
+/** Hall calls: no cookie, no CSRF header; the computer's secret in X-Cbt-Computer, the attempt token in X-Cbt-Token. A 15-second limit so a dead network fails fast. */
 async function hallFetch<T>(method: "GET" | "POST", path: string, body?: unknown, token?: string): Promise<ApiOut<T>> {
   const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
   const timer = setTimeout(() => ctl?.abort(), 15_000);
@@ -30,6 +36,7 @@ async function hallFetch<T>(method: "GET" | "POST", path: string, body?: unknown
     const headers: Record<string, string> = { accept: "application/json" };
     if (body !== undefined) headers["content-type"] = "application/json";
     if (token) headers["x-cbt-token"] = token;
+    if (computerSecret) headers["x-cbt-computer"] = computerSecret;
     const res = await fetch(`/api/v1/cbt/hall${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), credentials: "omit", cache: "no-store", signal: ctl?.signal });
     const text = await res.text();
     let json: unknown = null;
@@ -78,6 +85,10 @@ export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hall
   const [resume, setResume] = useState<HallAttempt | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [pc, setPc] = useState<HallComputerKept | null>(null);
+  const [setupRoom, setSetupRoom] = useState<{ centre?: string; room?: string } | null>(null);
+  const [setupProblem, setSetupProblem] = useState<string | null>(null);
+  const [setupDone, setSetupDone] = useState<string | null>(null);
 
   const aRef = useRef<HallAttempt | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -108,6 +119,19 @@ export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hall
     if (cur) setPending(await outboxCount(cur.attemptId));
   }, []);
 
+  /** The server refused this computer (removed by the invigilator, run out, not set up): forget it and show the set-up screen. */
+  const lostComputer = useCallback(
+    (message: string | undefined, roomNames?: { centre?: string; room?: string }) => {
+      forgetComputer(hallKey);
+      computerSecret = null;
+      setPc(null);
+      if (roomNames) setSetupRoom(roomNames);
+      setSetupProblem(message ?? "This computer is not set up for this room. Ask the invigilator to set it up.");
+      setPhase("setup");
+    },
+    [hallKey],
+  );
+
   // ------------------------------------------------------------ the sync
   const syncNow = useCallback(async (): Promise<void> => {
     if (inflight.current) {
@@ -131,6 +155,12 @@ export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hall
         if (r.network) {
           if (offlineSince.current === null) offlineSince.current = Date.now();
           setOnline(false);
+          break;
+        }
+        if (isComputerRefusal(r)) {
+          // removed on the console while she writes here: she moves to another computer and signs in there
+          setResume(aRef.current);
+          lostComputer(r.error?.message, r.error?.room);
           break;
         }
         if (r.status === 401) {
@@ -173,20 +203,34 @@ export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hall
       inflight.current = false;
       await refreshPending();
     }
-  }, [mutate, refreshPending]);
+  }, [mutate, refreshPending, lostComputer]);
 
   // ------------------------------------------------------------ start: the room and any attempt kept on this computer
   useEffect(() => {
     let alive = true;
     (async () => {
+      const mine = getComputer(hallKey);
+      computerSecret = mine?.secret ?? null;
+      setPc(mine);
       const kept = (await getAttempts()).filter((x) => x.hallKey === hallKey).sort((x, y) => y.updatedAt - x.updatedAt);
       const r = await hallFetch<HallRoom>("GET", `/rooms/${encodeURIComponent(hallKey)}`);
       if (!alive) return;
-      if (r.ok && r.data) setRoom(r.data);
-      else if (!r.network) setRoomError(r.error?.message ?? "This computer is not set up for an exam room. Ask the invigilator.");
-      if (!r.ok && r.network) setOnline(false);
       const open = kept.find((x) => !x.submitted);
       if (open) setResume(open);
+      if (!r.ok && r.network) setOnline(false);
+      if (isComputerRefusal(r) || (!mine && !(r.ok && r.data))) {
+        // not set up here (or the server no longer knows this computer): the set-up screen
+        if (mine) forgetComputer(hallKey);
+        computerSecret = null;
+        setPc(null);
+        setSetupRoom(r.error?.room ?? null);
+        if (mine) setSetupProblem(r.error?.message ?? null);
+        if (!r.network && r.status === 404) setRoomError(r.error?.message ?? "This computer is not set up for an exam room. Ask the invigilator.");
+        setPhase("setup");
+        return;
+      }
+      if (r.ok && r.data) setRoom(r.data);
+      else if (!r.network) setRoomError(r.error?.message ?? "This computer is not set up for an exam room. Ask the invigilator.");
       setPhase("signin");
     })();
     return () => {
@@ -299,6 +343,10 @@ export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hall
       await refreshPending();
       return null;
     }
+    if (isComputerRefusal(r)) {
+      lostComputer(r.error?.message, r.error?.room);
+      return null;
+    }
     if (!r.ok || !r.data) return r.error?.message ?? "We could not sign you in. Ask the invigilator.";
     const s = r.data;
     setOnline(true);
@@ -357,6 +405,10 @@ export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hall
     let p = await getPaper(s.attemptId);
     if (!p) {
       const pr = await hallFetch<HallPaper>("GET", "/paper", undefined, s.token);
+      if (isComputerRefusal(pr)) {
+        lostComputer(pr.error?.message, pr.error?.room);
+        return null;
+      }
       if (!pr.ok || !pr.data) return pr.error?.message ?? "The exam paper could not be fetched. Ask the invigilator; try again in a minute.";
       p = pr.data;
       await putPaper(p);
@@ -440,7 +492,7 @@ export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hall
       <Logo name={tenant.name} logoUrl={tenant.logoUrl} className="h-9 w-10" />
       <div className="flex min-w-0 flex-col">
         <span className="truncate text-label text-ink">{a?.exam.course ?? room?.sitting?.course ?? "Exam hall"}</span>
-        <span className="truncate text-body-sm text-ink-2">{room ? `${room.centre} · ${room.room}` : tenant.name}</span>
+        <span className="truncate text-body-sm text-ink-2">{room ? `${room.centre} · ${room.room}` : setupRoom?.room ? `${setupRoom.centre} · ${setupRoom.room}` : tenant.name}</span>
       </div>
       <span className="flex-1" />
       {a && phase !== "signin" ? (
@@ -451,7 +503,7 @@ export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hall
           </span>
         </span>
       ) : null}
-      <ConnectionPill online={online} pending={a && phase !== "signin" ? pending : null} />
+      <ConnectionPill online={online} pending={a && phase !== "signin" && phase !== "setup" ? pending : null} />
       <FullScreenButton />
     </header>
   );
@@ -465,10 +517,45 @@ export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hall
       </Shell>
     );
 
+  if (phase === "setup")
+    return (
+      <Shell header={header}>
+        <SetUpComputer
+          names={room ? { centre: room.centre, room: room.room } : setupRoom}
+          roomError={roomError}
+          online={online}
+          problem={setupProblem}
+          seat={seat}
+          onSetUp={async (code, label) => {
+            const r = await hallFetch<HallEnrolled>("POST", "/computers", { hallKey, setupCode: code, label: label || null });
+            if (r.network) {
+              setOnline(false);
+              return { message: "There is no internet on this computer. Setting it up needs the internet: ask the invigilator to check the connection, then try again." };
+            }
+            setOnline(true);
+            if (!r.ok || !r.data) return { message: r.error?.message ?? "This computer could not be set up. Ask the invigilator.", fields: r.error?.fields };
+            const d = r.data;
+            const kept: HallComputerKept = { secret: d.computerSecret, label: d.computer.label, centre: d.centre, room: d.room, expiresAt: d.computer.expiresAt, expiresLabel: d.computer.expiresLabel };
+            putComputer(hallKey, kept);
+            computerSecret = d.computerSecret;
+            setPc(kept);
+            setSetupProblem(null);
+            setRoomError(null);
+            const rr = await hallFetch<HallRoom>("GET", `/rooms/${encodeURIComponent(hallKey)}`);
+            if (rr.ok && rr.data) setRoom(rr.data);
+            setProblem(null);
+            setSetupDone(d.message);
+            setPhase("signin");
+            return null;
+          }}
+        />
+      </Shell>
+    );
+
   if (phase === "signin")
     return (
       <Shell header={header}>
-        <SignIn room={room} roomError={roomError} online={online} resume={resume} problem={problem} onSignIn={signIn} hallKey={hallKey} />
+        <SignIn room={room} roomError={roomError} online={online} resume={resume} problem={problem} onSignIn={signIn} hallKey={hallKey} pc={pc} setupDone={setupDone} />
       </Shell>
     );
 
@@ -594,7 +681,7 @@ function FullScreenButton() {
   );
 }
 
-function SignIn({ room, roomError, online, resume, problem, onSignIn, hallKey }: { room: HallRoom | null; roomError: string | null; online: boolean; resume: HallAttempt | null; problem: string | null; onSignIn: (m: string, c: string) => Promise<string | null>; hallKey: string }) {
+function SignIn({ room, roomError, online, resume, problem, onSignIn, hallKey, pc, setupDone }: { room: HallRoom | null; roomError: string | null; online: boolean; resume: HallAttempt | null; problem: string | null; onSignIn: (m: string, c: string) => Promise<string | null>; hallKey: string; pc: HallComputerKept | null; setupDone: string | null }) {
   const [matric, setMatric] = useState(resume?.candidate.matricNumber ?? "");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -668,6 +755,11 @@ function SignIn({ room, roomError, online, resume, problem, onSignIn, hallKey }:
               Your answers are saved on this computer{resume.nextSeq > 1 ? ` (${Object.keys(resume.answers).length} answered)` : ""}. Sign in again to carry on where you stopped.
             </p>
           ) : null}
+          {setupDone && !resume ? (
+            <p role="status" className="rounded-md bg-success-subtle p-3 text-body text-ink">
+              {setupDone}
+            </p>
+          ) : null}
           {problem ? <p className="rounded-md bg-warning-subtle p-3 text-body text-ink">{problem}</p> : null}
           {!online ? <p className="rounded-md bg-inverse p-3 text-body text-white">No internet on this computer. {resume ? "You can still sign in to carry on: your answers are kept here." : "Ask the invigilator to check the connection."}</p> : null}
           <label className="flex flex-col gap-1">
@@ -707,7 +799,9 @@ function SignIn({ room, roomError, online, resume, problem, onSignIn, hallKey }:
             {busy ? <Icon name="progress_activity" className="spin" /> : null}
             {resume ? "Sign in and carry on" : "Sign in"}
           </button>
-          <p className="text-body-sm text-ink-3">Problem signing in? Put your hand up for the invigilator. Room code {hallKey}.</p>
+          <p className="text-body-sm text-ink-3">
+            Problem signing in? Put your hand up for the invigilator. {pc ? `Computer ${pc.label ?? "set up"} · set up until ${pc.expiresLabel}. ` : ""}Room code {hallKey}.
+          </p>
         </form>
       </div>
     </div>
@@ -1000,6 +1094,111 @@ function NavCell({ n, current, answered, flagged, onClick }: { n: number; curren
       {n}
       {flagged ? <Icon name="flag" size={16} className="absolute -top-1.5 -right-1.5 rounded-full bg-surface text-warning" /> : null}
     </button>
+  );
+}
+
+/** "k7q2mx" → "K7Q 2MX": the setup code as the console shows it (a space, where a slip code has a dash). */
+const showSetup = (v: string) => {
+  const c = v.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 6);
+  return c.length > 3 ? `${c.slice(0, 3)} ${c.slice(3)}` : c;
+};
+
+/** A computer that is not set up for this room: the invigilator's setup code (and the seat) sets it up. Needs the internet. */
+function SetUpComputer({ names, roomError, online, problem, seat, onSetUp }: { names: { centre?: string; room?: string } | null; roomError: string | null; online: boolean; problem: string | null; seat: string | null; onSetUp: (code: string, label: string) => Promise<{ message: string; fields?: Record<string, string> } | null> }) {
+  // a QR code on the console carries the code in the link (&setup=…); typed by hand otherwise
+  const [code, setCode] = useState(() => (typeof window === "undefined" ? "" : showSetup(new URLSearchParams(window.location.search).get("setup") ?? "")));
+  const [label, setLabel] = useState(seat ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<{ message: string; fields?: Record<string, string> } | null>(null);
+  const submit = async () => {
+    if (code.replace(/[^0-9A-Z]/gi, "").length !== 6) return setError({ message: "Type the 6-character setup code on the invigilator's screen, for example K7Q 2MX." });
+    setBusy(true);
+    setError(null);
+    const e = await onSetUp(code, label.trim());
+    setBusy(false);
+    if (e) setError(e);
+  };
+  const where = names?.room ? `${names.centre ? `${names.centre} · ` : ""}${names.room}` : null;
+  return (
+    <div className="flex flex-1 items-center justify-center overflow-y-auto p-6">
+      <div className="grid w-full max-w-[1100px] grid-cols-[1fr_440px] gap-8">
+        <section className="flex flex-col justify-center gap-4">
+          <span className="flex size-16 items-center justify-center rounded-full bg-warning-subtle text-warning-ink">
+            <Icon name="computer" size={32} />
+          </span>
+          <h1 className="text-display text-ink">This computer is not set up for this room</h1>
+          <p className="text-body-lg text-ink-2">{roomError ?? "Ask the invigilator to set it up. Candidates can only sign in on the room's set-up computers."}</p>
+          {where ? <p className="text-h4 text-ink">{where}</p> : null}
+          <ul className="mt-2 flex flex-col gap-2 text-body text-ink-2">
+            <li className="flex gap-2">
+              <Icon name="key" className="text-icon-2" /> The invigilator opens &quot;Set up a computer&quot; on the exam-day console and reads out the setup code.
+            </li>
+            <li className="flex gap-2">
+              <Icon name="wifi" className="text-icon-2" /> Setting up needs the internet. After that this computer works for every exam in this room, even when the internet drops.
+            </li>
+            <li className="flex gap-2">
+              <Icon name="event" className="text-icon-2" /> It stays set up for 30 days. Candidates never type the setup code.
+            </li>
+          </ul>
+        </section>
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
+          className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-7 shadow-pop"
+          aria-label="Set up this computer"
+        >
+          <h2 className="text-h3 text-ink">Set up this computer</h2>
+          {problem ? (
+            <p role="alert" className="rounded-md bg-warning-subtle p-3 text-body text-ink">
+              {problem}
+            </p>
+          ) : null}
+          {!online ? <p className="rounded-md bg-inverse p-3 text-body text-white">No internet on this computer. Setting it up needs the internet: ask the invigilator to check the connection.</p> : null}
+          <label className="flex flex-col gap-1">
+            <span className="text-label text-ink">Setup code</span>
+            <input
+              value={code}
+              onChange={(e) => setCode(showSetup(e.target.value))}
+              autoComplete="off"
+              autoFocus
+              spellCheck={false}
+              placeholder="K7Q 2MX"
+              aria-describedby="setup-hint"
+              aria-invalid={!!error?.fields?.setupCode || undefined}
+              className="h-16 rounded-md border border-line-strong px-4 text-center font-mono text-h2 tracking-[0.3em] text-ink uppercase outline-none focus:outline-2 focus:outline-focus"
+            />
+            <span id="setup-hint" className="text-body-sm text-ink-2">
+              On the invigilator&apos;s screen. It works for 10 minutes. No 0, O, 1, I or L.
+            </span>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-label text-ink">Seat on this computer (optional)</span>
+            <input
+              value={label}
+              onChange={(e) => setLabel(e.target.value.toUpperCase())}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="A-14"
+              aria-invalid={!!error?.fields?.label || undefined}
+              className="h-14 rounded-md border border-line-strong px-4 font-mono text-h4 text-ink outline-none focus:outline-2 focus:outline-focus"
+            />
+            {error?.fields?.label ? <span className="text-body-sm text-danger">{error.fields.label}</span> : <span className="text-body-sm text-ink-2">The seat label on the desk, so the console shows which computer is which.</span>}
+          </label>
+          {error ? (
+            <p role="alert" className="rounded-md bg-danger-subtle p-3 text-body text-ink">
+              {error.message}
+            </p>
+          ) : null}
+          <button type="submit" disabled={busy} className="flex h-14 cursor-pointer items-center justify-center gap-2 rounded-md bg-brand text-label-lg text-white hover:brightness-110 disabled:cursor-not-allowed disabled:bg-muted disabled:text-ink-3">
+            {busy ? <Icon name="progress_activity" className="spin" /> : null}
+            Set up this computer
+          </button>
+        </form>
+      </div>
+    </div>
   );
 }
 

@@ -2,7 +2,8 @@
 
 // CO-04 … CO-06b the exam-day console: every seat live (not started / in progress / offline / submitted / absent), start
 // and end with confirms, pause and resume the room, extra time for the room or one candidate (E-31), move a candidate
-// (E-30), end one candidate's exam, incidents, mark absent, the hall link for every computer, the session report.
+// (E-30), end one candidate's exam, incidents, mark absent, the hall link for every computer, setting up and removing the
+// room's hall computers, the session report.
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api/client";
 import { useAction } from "@/lib/use-action";
@@ -17,6 +18,7 @@ import { Panel } from "@/components/ui/panel";
 import { Dialog } from "@/components/ui/dialog";
 import { TextField } from "@/components/ui/text-field";
 import { cn } from "@/lib/cn";
+import { HallComputersCard } from "./hall-computers";
 
 type Filter = "ALL" | "WRITING" | "OFFLINE" | "NOT_STARTED" | "SUBMITTED" | "ABSENT";
 
@@ -174,7 +176,7 @@ export function Console({ initial }: { initial: ConsoleView }) {
         <aside className="flex flex-col gap-3">
           <section className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4">
             <h2 className="text-h4 text-ink">Hall link</h2>
-            <p className="text-body-sm text-ink-2">Open this on every computer in {nameOf(v.room)} before the exam (add &amp;seat=A-14 to name the seat). Candidates sign in with their matric number and slip code.</p>
+            <p className="text-body-sm text-ink-2">Open this on every computer in {nameOf(v.room)} before the exam (add &amp;seat=A-14 to name the seat). It works only on set-up computers (below); candidates then sign in with their matric number and slip code.</p>
             <code className="rounded-md bg-subtle p-2 font-mono text-body-sm break-all text-ink">{hallUrl}</code>
             <div className="flex gap-2">
               <Button
@@ -192,6 +194,7 @@ export function Console({ initial }: { initial: ConsoleView }) {
               </a>
             </div>
           </section>
+          <HallComputersCard v={v} roomName={nameOf(v.room)} onChanged={(m) => (m ? setMsg(m) : null, void refresh())} />
           <section className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4">
             <h2 className="text-h4 text-ink">Incidents ({v.incidents.length})</h2>
             {v.incidents.length ? (
