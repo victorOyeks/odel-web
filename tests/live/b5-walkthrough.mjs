@@ -1337,9 +1337,9 @@ await group("H", "Exam day for CSC 201, or a fresh test room once its room has e
     });
     await step(p, `See computers → ${adSeat} and A-20, nobody writing; Remove A-20 (Screen flickering) → it leaves the list`, async () => {
       await p.bringToFront(); await p.getByRole("button", { name: "See computers" }).click(); const d = p.getByRole("dialog", { name: /^Computers in / });
-      await d.getByText(adSeat, { exact: true }).first().waitFor(); const row = d.getByRole("listitem").filter({ hasText: "A-20" }).first(); await row.waitFor();
-      await row.getByRole("button", { name: "Remove" }).click(); await d.getByLabel("Why? (optional)").fill("Screen flickering");
-      await d.getByRole("button", { name: "Remove computer" }).click(); await d.getByRole("listitem").filter({ hasText: "A-20" }).waitFor({ state: "detached", timeout: 15_000 });
+      await d.getByText(adSeat, { exact: true }).first().waitFor(); const rows = d.getByRole("listitem").filter({ hasText: "A-20" }); await rows.first().waitFor(); const had = await rows.count(); // earlier runs may have left one
+      await rows.last().getByRole("button", { name: "Remove" }).click(); await d.getByLabel("Why? (optional)").fill("Screen flickering");
+      await d.getByRole("button", { name: "Remove computer" }).click(); await until("A-20 to leave the list", async () => (await rows.count()) === had - 1, { timeout: 15_000 });
       await p.keyboard.press("Escape"); await d.waitFor({ state: "hidden" });
     });
     await step(spare.h, "Negative - the removed computer, reloaded: the set-up screen with The invigilator removed this computer…", async () => {
