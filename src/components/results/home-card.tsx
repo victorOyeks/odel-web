@@ -18,7 +18,8 @@ export function ResultsHomeCard({ r }: { r: MyResults }) {
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-label-lg text-ink">{held ? "Your results are held" : changed ? changed.title : `Your ${cur.semester?.label ?? ""} results are out`}</span>
         <span className="text-body text-ink-2">
-          {held ? cur.held?.message ?? "Contact the ODeL office." : changed ? changed.body : `GPA ${gp(r.latest?.gpa)} · CGPA ${gp(r.cgpa)}${prob ? ` · ${prob.title.toLowerCase()}` : ""}`}
+          {/* The GPA and CGPA are always today's: a correction notice keeps the figures of its own day, which a later publication changes. */}
+          {held ? cur.held?.message ?? "Contact the ODeL office." : `GPA ${gp(r.latest?.gpa)} · CGPA ${gp(r.cgpa)}${prob ? ` · ${prob.title.toLowerCase()}` : ""}`}
         </span>
       </span>
       <span className="inline-flex items-center gap-1 text-label text-brand">

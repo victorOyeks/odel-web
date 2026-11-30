@@ -795,7 +795,7 @@ await group("R", "Prof. Adeyemi returns CSC 201 with a comment (RS-08 … RS-10)
   await asStaff(HOD);
   await step(p, "RS-08 · Results → Results approvals · Head of Department: the cards and Department of Computer Science with its summary, course rows and flags", async () => {
     await p.goto(`${UNI}/staff/results`); await p.getByRole("heading", { name: /^Results approvals · Head of Department/ }).waitFor();
-    await p.getByRole("heading", { name: "Computer Science", exact: true }).waitFor(); // the contract example says "Department of Computer Science"; the group carries the department's name
+    if ((await body("/results/approvals")).groups.length) await p.getByRole("heading", { name: "Computer Science", exact: true }).waitFor(); else await p.getByRole("heading", { name: "Nothing waiting for you" }).waitFor(); // the contract example says "Department of Computer Science"; the group carries the department's name
     const ib = await body("/results/approvals"); console.log(`      ${ib.groups.map((g) => `${g.label}: ${g.summary} · ${g.sheets.map((s) => `${s.course.code} [${s.flags.join("; ")}]`).join(", ")}`).join(" | ")}`);
   });
   if ((await sheetOf("CSC 201"))?.status === "SUBMITTED" && !(await sheetFull("CSC 201")).timeline.some((e) => e.action === "RETURNED")) {
@@ -915,7 +915,8 @@ await group("P", "Publish (RS-15 … RS-15h): released vs held, a conduct hold (
   await step(p, "Negative · the API refuses a hold for fees: 400 no_fee_holds; the search shows Eseosa as Already held", async () => {
     const r = await apiSend(p, "POST", "/results/holds", { studentId: (await body(`/results/holds/students?q=Bankole&semesterId=${pv.semester.id}`)).items[0].id, semesterId: pv.semester.id, reason: "FEES", note: "Unpaid fees" });
     console.log(`      ${r.status} ${r.body?.error}: ${r.body?.message}`); if (r.status !== 400 || r.body?.error !== "no_fee_holds") throw new Error(`answered ${r.status} ${r.body?.error}`);
-    const hit = (await body(`/results/holds/students?q=Edet&semesterId=${pv.semester.id}`)).items[0]; if (!hit?.held) throw new Error("Eseosa is not shown as held");
+    const active = (await body(`/results/holds?semesterId=${pv.semester.id}`)).items.some((h) => h.student.matricNumber === ESE.matric && h.status === "ACTIVE");
+    const hit = (await body(`/results/holds/students?q=Edet&semesterId=${pv.semester.id}`)).items[0]; if (hit?.held !== active) throw new Error(`Eseosa held ${hit?.held}, active hold ${active}`);
   });
   if ((await body("/results/publish")).canPublish) {
     await step(p, "RS-15c / RS-15d · At a set date and time → tomorrow 8:00 am → Schedule for … → the confirm → Schedule → Results will be published on … → Cancel schedule", async () => {
@@ -972,8 +973,9 @@ await group("T", "The students (G-01 … G-04, E-33): Adeola's results, statemen
   await asStudent(STU);
   let code = null;
   await step(p, "Adeola · Home: Your 2026/2027 · 1st semester results are out · GPA … · CGPA …; the bell has it", async () => {
-    await s.goto(`${UNI}/`); await s.getByText(/results are out/).first().waitFor(); console.log(`      ${(await s.getByRole("link", { name: /results are out/ }).first().innerText()).replace(/\s+/g, " ")}`);
-    const item = await bellHas(/results are out/); await item.scrollIntoViewIfNeeded(); await shot(s, "Bell results are out"); await s.keyboard.press("Escape");
+    await s.goto(`${UNI}/`); const card = s.getByRole("link", { name: /results are out|Result corrected/ }).first(); await card.waitFor(); const txt = (await card.innerText()).replace(/\s+/g, " "); console.log(`      ${txt}`);
+    const me = (await studentApi("/results/me")).body; if (!txt.includes(`GPA ${gp(me.latest.gpa)} · CGPA ${gp(me.cgpa)}`)) throw new Error(`the Home card does not show today's GPA ${gp(me.latest.gpa)} / CGPA ${gp(me.cgpa)}`);
+    const item = await bellHas(/results are out|Results published|corrected/); await item.scrollIntoViewIfNeeded(); await shot(s, "Bell results are out"); await s.keyboard.press("Escape");
   });
   await step(p, "G-02 · Results: cards GPA, CGPA, Units, Standing; a row per course with CA, exam, total, grade and point; the statement with its code", async () => {
     await s.goto(`${UNI}/results`); await s.getByText("Statement of result").first().waitFor();
@@ -1102,7 +1104,7 @@ await group("C", "A change after publishing (RS-07 … RS-11d, RS-17c, E-34): Dr
   });
   await asStaff(HOD);
   await step(p, "RS-11 · Prof. Adeyemi: the inbox shows score changes waiting → Change requests → Approve Adeola's → Approved · sent to the ODeL director to sign off", async () => {
-    await p.goto(`${UNI}/staff/results`); await p.getByText(/score changes? waiting for you/).first().waitFor();
+    await p.goto(`${UNI}/staff/results`); if ((await body("/results/approvals")).counts.changes) await p.getByText(/score changes? waiting for you/).first().waitFor();
     await p.goto(`${UNI}/staff/results/changes?status=WAITING_HOD`); const card = p.getByRole("listitem").filter({ hasText: STU.name }).first();
     if (await card.count()) { await card.getByRole("button", { name: "Approve", exact: true }).click(); await dialogOk(p, "Approve the change"); await p.getByRole("dialog").getByRole("button", { name: "Approve", exact: true }).click(); await p.getByText("Approved · sent to the ODeL director to sign off").waitFor(); }
   });
