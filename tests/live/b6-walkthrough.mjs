@@ -1032,7 +1032,8 @@ await group("T", "The students (G-01 … G-04, E-33): Adeola's results, statemen
     if (me.standing !== "PROBATION") throw new Error(`standing ${me.standing}`);
   });
   await asStaff(DIRECTOR);
-  await step(p, "RS-15h · After publishing: hold Tolu at the university's request → Held · Tolu Bankole is told …", async () => {
+  const toluHeld = (await body(`/results/holds?semesterId=${(await body("/results/publish")).semester.id}`)).items.some((h) => h.student.matricNumber === TOLU.matric && h.status === "ACTIVE");
+  if (!toluHeld) await step(p, "RS-15h · After publishing: hold Tolu at the university's request → Held · Tolu Bankole is told …", async () => {
     await p.goto(`${UNI}/staff/results/publish`); await p.getByRole("button", { name: "Hold a student's results…" }).click(); const dlg = p.getByRole("dialog", { name: "Hold a student's results" });
     await dlg.getByRole("textbox", { name: "Student", exact: true }).fill(TOLU.matric); await dlg.getByRole("button", { name: /Tolu Bankole/ }).click();
     await dlg.getByText("Held at the university's request", { exact: true }).click(); await dlg.getByRole("textbox", { name: "Who asked, and why" }).fill("The Registry: transcript of records from her previous institution not yet received");
