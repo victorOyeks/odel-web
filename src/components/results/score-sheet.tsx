@@ -55,7 +55,7 @@ export function ScoreSheet({ initial, nextStep }: { initial: Sheet; nextStep: st
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={SHEET_TONE[s.status]}>{s.statusLabel}</Badge>
-        <span className="text-body text-ink-2">{`${s.weights.label} · CA ${s.caSource === "UPLOADED" ? "uploaded" : s.caSource === "COURSEWORK" ? "from the gradebook" : "typed"} · exam from the CBT marking`}</span>
+        <span className="text-body text-ink-2">{`${s.weights.label} · CA ${s.caSource === "UPLOADED" ? "uploaded" : s.caSource === "COURSEWORK" ? "from the gradebook" : "typed"} · exam from the exam marking (CBT or paper)`}</span>
       </div>
       {s.status === "RETURNED" && s.returned ? (
         <Banner tone="danger" title={`Returned by ${s.returned.by} (${s.returned.stepLabel}) · ${formatShort(s.returned.at)}`}>
@@ -345,7 +345,7 @@ function RowLine({ sheet, r, editable, onSaved, onDecide, onChange }: { sheet: S
         {editable && !b.examLocked ? (
           <ScoreInput label={`Exam for ${r.fullName}`} h={b.ex} />
         ) : (
-          <span className="inline-flex items-center gap-1 font-mono text-body" title={b.examLocked ? "From the CBT marking: correct it with the exam officer" : undefined}>
+          <span className="inline-flex items-center gap-1 font-mono text-body" title={b.examLocked ? "From the exam marking: the exam officer corrects it there" : undefined}>
             {sc(r.exam)}
             {b.examLocked && editable ? <Icon name="lock" size={16} className="text-icon-2" /> : null}
             {r.examSource === "TYPED" ? <span className="text-body-sm text-ink-2">typed</span> : null}
@@ -379,7 +379,7 @@ function RowCard({ sheet, r, editable, onSaved, onDecide, onChange }: { sheet: S
         </span>
         <span className="flex flex-col gap-1">
           <span className="text-body-sm text-ink-2">{`Exam / ${sheet.weights.exam}`}</span>
-          {editable && !b.examLocked ? <ScoreInput compact label={`Exam for ${r.fullName}`} h={b.ex} /> : <span className="font-mono text-body">{`${sc(r.exam)}${b.examLocked ? " · CBT" : r.examSource === "TYPED" ? " · typed" : ""}`}</span>}
+          {editable && !b.examLocked ? <ScoreInput compact label={`Exam for ${r.fullName}`} h={b.ex} /> : <span className="font-mono text-body">{`${sc(r.exam)}${b.examLocked ? " · from the marking" : r.examSource === "TYPED" ? " · typed" : ""}`}</span>}
         </span>
       </div>
       <Notes r={r} editable={editable} sheet={sheet} onDecide={onDecide} onChange={onChange} />
@@ -433,7 +433,7 @@ function DecidePanel({ sheet, r, onClose, onDone }: { sheet: Sheet; r: SheetRow;
         <legend className="text-label text-ink">What to do</legend>
         {(
           [
-            ...(canType ? [["SCORE", `Enter the ${part === "ca" ? "coursework" : "exam"} score`, part === "exam" ? "For a make-up or special sitting marked outside the CBT." : "Typed here or uploaded with the coursework file."]] : []),
+            ...(canType ? [["SCORE", `Enter the ${part === "ca" ? "coursework" : "exam"} score`, part === "exam" ? "For a make-up or special sitting marked outside the exam marking." : "Typed here or uploaded with the coursework file."]] : []),
             ["INCOMPLETE", "Absent with an approved reason: Incomplete (I)", "Grade I, not counted in GPA. It becomes a grade later through the HOD's return or a change request."],
             ["ABSENT", `Absent without a reason: 0 for the ${part === "ca" ? "coursework" : "exam"}`, "The total is worked out with 0 for the missing part (usually F, a carry-over)."],
           ] as [string, string, string][]
@@ -447,7 +447,7 @@ function DecidePanel({ sheet, r, onClose, onDone }: { sheet: Sheet; r: SheetRow;
           </label>
         ))}
       </fieldset>
-      {!canType ? <p className="text-body-sm text-ink-2">This exam score comes from the CBT marking. If it is wrong, ask the exam officer to correct it there.</p> : null}
+      {!canType ? <p className="text-body-sm text-ink-2">This exam score comes from the exam marking. If it is wrong, ask the exam officer to correct it there.</p> : null}
       {choice === "SCORE" ? (
         <TextField label={`${part === "ca" ? "Coursework" : "Exam"} score / ${max}`} inputMode="decimal" value={v} onChange={(e) => setV(e.target.value.replace(/[^0-9.]/g, ""))} error={act.fields[part]} hint={pv ? `Total ${pv.total} → grade ${pv.grade}` : undefined} autoFocus />
       ) : null}
@@ -462,6 +462,15 @@ function SubmitPanel({ open, sheet, onClose, onDone }: { open: boolean; sheet: S
   const act = useAction();
   const [sure, setSure] = useState(false);
   const [answer, setAnswer] = useState("");
+  // The confirm starts unticked each time the preview opens (after "Keep editing" too), like every other confirm.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setSure(false);
+      act.reset();
+    }
+  }
   const again = sheet.status === "RETURNED";
   const st = sheet.stats;
   return (

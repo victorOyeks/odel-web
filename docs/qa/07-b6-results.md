@@ -71,7 +71,7 @@ it. It covers:
 
 1. Sign in as Dr Bello (role Lecturer). **Results** → *My result sheets*: a row per course with students, coursework in, exam in · missing
    and the status (*Draft*). The search box and the Status filter narrow the list as you type.
-2. Open **CSC 201**. Under the title: *coursework out of 30 + exam out of 70 · CA typed · exam from the CBT marking*; cards Students,
+2. Open **CSC 201**. Under the title: *coursework out of 30 + exam out of 70 · CA typed · exam from the exam marking (CBT or paper)*; cards Students,
    Graded, Missing, Pass rate. The exam column has **no box** where the CBT gave a score (a lock icon): those cannot be typed over.
 3. **Missing scores (n)** lists each student with something missing: *Absent from the exam*, *Exam score missing* or *No coursework*.
    A missing score is never 0: the row's grade says *Pending*.

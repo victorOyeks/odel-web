@@ -26,7 +26,7 @@ export default async function ResultsHome({ searchParams }: PageProps<"/staff/re
     const d = list.data;
     return (
       <>
-        <PageHeader title="My result sheets" subtitle={`${d.semester?.label ?? "This semester"} · coursework out of 30 + exam out of 70. Exam scores come from the CBT marking.`} />
+        <PageHeader title="My result sheets" subtitle={`${d.semester?.label ?? "This semester"} · coursework out of 30 + exam out of 70. Exam scores come from the exam marking (CBT or paper).`} />
         <ResultsTabs active="sheets" />
         {d.items.length ? (
           <SheetList items={d.items} action="/staff/results" q={one("q")} status={one("status")} page={Number(one("page")) || 0} lecturerView />
