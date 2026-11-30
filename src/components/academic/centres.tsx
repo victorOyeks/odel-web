@@ -386,7 +386,8 @@ function RunsCbtSwitch({ centre, onChanged }: { centre: CentreDetail; onChanged:
   const act = useAction();
   const on = centre.runsCbt ?? centre.computers > 0;
   async function flip() {
-    const r = await act.run<Centre>("cbt", "PUT", `/academic/centres/${centre.id}`, { runsCbt: !on });
+    // PUT replaces the centre: send its saved details with the switch, or the server refuses the name and code as missing.
+    const r = await act.run<Centre>("cbt", "PUT", `/academic/centres/${centre.id}`, { name: centre.name, code: centre.code, address: centre.address ?? null, state: centre.state ?? null, phone: centre.phone ?? null, runsCbt: !on });
     if (r.ok) onChanged(!on);
   }
   return (
