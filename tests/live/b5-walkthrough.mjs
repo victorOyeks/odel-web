@@ -1294,7 +1294,7 @@ await group("H", "Exam day for CSC 201 (CO-04 … CO-06b, X-10 … X-16, E-25 �
     await panel.getByRole("button", { name: "Move to another seat" }).click(); await pick(panel.getByLabel("Free working seat", { exact: true }), new RegExp(`^${newSeat}$`));
     await panel.getByLabel("Note").fill("Computer froze"); await panel.getByRole("button", { name: `Move to ${newSeat}` }).click(); await p.getByText(`Moved to ${newSeat}`).first().waitFor();
     await h().bringToFront(); await h().getByText(/You signed in on another computer/).waitFor({ timeout: 40_000 });
-  });
+  }, { allow: [/^401 POST \/api\/v1\/cbt\/hall\/sync/] }); // the old computer's sync is refused with 401 token_revoked (contract): that is how it learns
   await H1.c.close(); halls.splice(halls.indexOf(H1.c), 1);
   H1 = await hallComputer("hall CSC 201 (another computer)");
   await step(h(), `Another computer at ${newSeat}: she signs in → her answers and both flags are back; her clock waited for her`, async () => {
