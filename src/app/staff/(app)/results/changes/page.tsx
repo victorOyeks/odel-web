@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { ChipLinks } from "@/components/ui/nav-bits";
 import { ChangeDecision } from "@/components/results/changes";
 import { ResultsTabs } from "@/components/results/tabs";
+import { Flash } from "@/components/results/flash";
 
 export const metadata: Metadata = { title: "Change requests" };
 
@@ -37,6 +38,7 @@ export default async function ChangesPage({ searchParams }: PageProps<"/staff/re
         subtitle={role === "LECTURER" ? "Ask for a change from a submitted sheet (Request a change on the student's row). The HOD approves, then the ODeL director signs off." : "A change after submission: the lecturer asks with a reason and evidence, the HOD approves, the ODeL director signs off; it applies at once and waits for Senate to note it."}
       />
       <ResultsTabs active="changes" />
+      <Flash sp={sp} />
       <ChipLinks label="Filter by status" active={status} chips={FILTERS.map((f) => ({ key: f.key, label: f.label, href: `/staff/results/changes${f.key ? `?status=${f.key}` : ""}` }))} />
       {items.length ? (
         <ul className="flex flex-col gap-3">

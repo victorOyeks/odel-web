@@ -16,10 +16,14 @@ export function ChangeDecision({ c, role }: { c: Change; role: string }) {
   const act = useAction();
   const [open, setOpen] = useState<"yes" | "no" | null>(null);
   const [reason, setReason] = useState("");
-  const [done, setDone] = useState<string | null>(null);
+  // The card may leave the list on the re-read (a status filter): the message goes in the address and the page shows it.
+  const setDone = (msg: string) => {
+    const u = new URL(window.location.href);
+    u.searchParams.set("done", msg);
+    router.replace(`${u.pathname}?${u.searchParams}`, { scroll: false });
+  };
   const hod = role === "HOD" && c.status === "WAITING_HOD";
   const dir = role === "ODEL_DIRECTOR" && c.status === "WAITING_DIRECTOR";
-  if (done) return <Banner tone="success" title={done} />;
   if (!hod && !dir) return null;
   const what = `${c.student.fullName} · ${c.course.code} ${c.part === "CA" ? "coursework" : "exam"} ${c.old.score ?? "—"} → ${c.new.score ?? "—"} (${c.old.total} ${c.old.grade} → ${c.new.total} ${c.new.grade})`;
   return (
@@ -52,7 +56,6 @@ export function ChangeDecision({ c, role }: { c: Change; role: string }) {
                       ? "Approved · sent to the ODeL director to sign off"
                       : `Applied · ${c.student.fullName}'s GPA ${gp(r.data.effect?.gpaBefore)} → ${gp(r.data.effect?.gpaAfter)}, CGPA ${gp(r.data.effect?.cgpaBefore)} → ${gp(r.data.effect?.cgpaAfter)}. She was emailed; it waits for Senate to note it.`,
                   );
-                  router.refresh();
                 }
               }}
             >
@@ -79,7 +82,6 @@ export function ChangeDecision({ c, role }: { c: Change; role: string }) {
           if (r.ok) {
             setOpen(null);
             setDone(dir ? `Declined · ${c.requestedBy} and the HOD are told why` : `Declined · ${c.requestedBy} is told why`);
-            router.refresh();
           }
         }}
         footer={
