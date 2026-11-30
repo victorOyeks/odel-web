@@ -1,4 +1,4 @@
-# Routes (B0 Platform base, B1 Set up a session and let students in, B2 Pay and register, B3 Teach and learn, B4 Live classes, B5 Exams and CBT, B6 Results)
+# Routes (B0 Platform base, B1 Set up a session and let students in, B2 Pay and register, B3 Teach and learn, B4 Live classes, B5 Exams and CBT, B6 Results, B7 Centres and dashboards)
 
 Figma files: **03 Staff Web** `JTrDKm6sW4Zc3xLtiF5Abn`, **02 Student Web** `oYPXI3kMCgPu5ZKDhehy7J`, **01 Student Mobile** `BdgcGOz6MmsQAdQ3JcOiwK`, **00 Design System** `JS7iHUa012ezAnsVeuQKjd`.
 
@@ -172,3 +172,40 @@ Results pages.
 | `/results/progress` | G-04 units passed, carry-overs; G-04b requirements met (or what is outstanding) | 02 · D6 Z G-04, G-04b | Built |
 | `/verify-results?code=` | Public statement check (no sign-in): genuine, replaced by an amended one, or not found | — | Built |
 | `/` (student Home) | Results card: out (GPA, CGPA), held, corrected, probation | 02 · D6 E-32 | Built |
+
+## B7 Centres and dashboards (university host)
+
+Figma: page **D7 Centres and dashboards** in 03 Staff Web; the student check-in frames in 02 Student Web. Contracts: odel-backend
+`docs/api-b7-centres.md` (centre-service, the cbt-service computer endpoints) and `docs/api-b7-reporting.md` (reporting-service).
+The coordinator's menu starts with her centre's pages; the director's and management's with the dashboards; the ODeL admin has
+**Dashboards** and, on **Centres**, the change requests. `?centre=` chooses the centre for a coordinator of several centres (the
+centre switcher in the header); another centre is refused plainly (`not_your_centre`).
+
+| Route | Screen | Figma | Status |
+|---|---|---|---|
+| `/staff/centre` | CD-01 centre dashboard: Students, Fee paid, Registered, Active this week (each opens CD-02 with its filter; "n not paid" / "n not registered" too), the inactive students with Message these n, today and this week's sessions, computers out of service, live classes this week, "Updated n min ago"; CD-01b a new session (checklist: students imported, registration window, rooms and computers) | 03 · D7 CD-01, CD-01b | Built |
+| `/staff/centre/students` (`?q=&programmeId=&level=&registration=&fee=&activity=&sort=&page=`) | CD-02 students: live search, chips (All, Inactive 14+ days, Not paid, Not registered), Programme / Level / Registration / Fee / Activity / Sort filters, attendance %, 25 a page; CD-02c tick rows → "3 selected · Message 3 students · Export · Clear", nothing ticked → Message these n; CD-02b Excel or PDF ("Export ready · akure-students.xlsx") | 03 · D7 CD-02, CD-02b, CD-02c | Built |
+| `/staff/centre/students/{studentId}` | CD-03 record: registration and courses, fee (paid or not), last active, attendance, tutorials with marks; CD-03b notes; CD-08b message her | 03 · D7 CD-03, CD-03b, CD-08b | Built |
+| `/staff/centre/computers` | CD-04 rooms and computers with each room's seats (out of service greyed); CD-04b mark out of service with the capacity change (30 → 28) and an optional back-by date; CD-04d back in service from Mark fixed or a grey seat (CD-04h); CD-04g record a check (all working, or faulty seats) | 03 · D7 CD-04 … CD-04h | Adapted: no room editing here (the ODeL office edits rooms on Centres); CD-04e's over-capacity chip is on the exam seats page (B5) |
+| `/staff/centre/sessions` (`?when=PAST|ALL&page=`) | CD-05 in-person sessions (Upcoming / Earlier / All); CD-05b add (tutorial or paper-exam sitting, course, room, date, times, facilitator, late minute, tell the students); CD-05c edit or cancel with a reason (students told by email and in-app) | 03 · D7 CD-05 … CD-05f | Built |
+| `/staff/centre/sessions/{sessionId}` | CD-06 the register: Present / Late / Absent / Not marked with live counts, kept on the device as you go; CD-06b offline (marks kept, sent as one batch with its id when back: "Back online · attendance sent"); CD-06d "n students are not marked" (Mark them absent / Leave them / Go back); CD-06e paper exam (Present / Absent, script collected); CD-05d once saved or past: who marked it and how, Correct with a reason, corrections, students refused at check-in, export | 03 · D7 CD-06 … CD-06e, CD-05d | Built |
+| `/staff/centre/sessions/{sessionId}/check-in` | CD-06c / CD-06f the check-in QR: changes every 20 s (countdown), the 6-character code under it, n of m checked in, recent check-ins, students not on the list, full screen for a projector; CD-06g close → counts and the register | 03 · D7 CD-06c, CD-06f, CD-06g | Built |
+| `/staff/centre/profile` | CD-07 profile (address, coordinator, phone, opening hours, power backup, rooms, computers, last check); CD-07b request a change (opening hours, phone, power backup); CD-07c requested / approved / declined with Withdraw | 03 · D7 CD-07 … CD-07c | Built |
+| `/staff/centre/messages` · `/staff/centre/messages/{messageId}` | CD-08 messages sent from the centre; delivery per recipient (email status, bell) | 03 · D7 CD-08 | Built |
+| `/staff/centre/reports` | CD-09 students list, attendance, fee status (paid or not), engagement: preview, Excel, PDF | 03 · D7 CD-09 | Built |
+| `/staff/centre/payments` (`?q=&status=&page=`) | Payments at my centre (D2 B26), read only: paid / not paid / confirming, the amount the student paid, never the split | — | Built |
+| `/staff/centres/change-requests` | ODeL admin (backlog D7 B17): waiting requests with Approve or Decline (reason); the decided ones; "Change requests n" banner on `/staff/centres` | — | Built |
+| `/staff/dashboard` | DR-01 programme health (Students, Fee paid, Weekly active, Results waiting; active by centre, lowest 6; trend; course readiness rows → DR-03; results in the approval chain with "Waiting for you"; pass rate by centre, lowest 3 → DR-06b; Programmes and Reports buttons; Refresh now for the director and admin, "Updated n min ago" for all); DR-01b week 1 of a new session; MG-01 for management (Students, Study centres, Weekly active against the target, Pass rate; students by faculty; quality indicators; Download overview PDF) | 03 · D7 DR-01, DR-01b, MG-01 | Built |
+| `/staff/dashboard/centres` (`?sort=&status=NEEDS_ATTENTION&q=&page=`) | DR-06 all centres (coordinator, students, fee paid %, weekly active, inactive, computers, pass rate, status), DR-06b by pass rate, MG-03 (read only), Export | 03 · D7 DR-06, DR-06b, MG-03 | Built |
+| `/staff/dashboard/centres/{centreId}` (`?tab=courses|students`) | DR-02 centre in detail against all centres (two-line chart); DR-02b courses at the centre; DR-02c students (read only, least active first); DR-05b Message the coordinator | 03 · D7 DR-02 … DR-02c, DR-05b | Adapted: Help requests tab arrives with D9 |
+| `/staff/dashboard/courses` (`?filter=&q=&page=`) | DR-03 course readiness with chips (content this week, no content for 2 weeks, live class this week or not, results pending, no lecturer); Message lecturer (DR-05, copy the HOD) or Message HOD (DR-05c) per row; Export | 03 · D7 DR-03, DR-05, DR-05c | Adapted: "results overdue" is "results pending" (no due date in the API) |
+| `/staff/dashboard/courses/{courseId}` | DR-03b course in detail: lecturer, HOD, content by week, live classes held, activity by centre, pass rate, Message lecturer / HOD | 03 · D7 DR-03b | Built |
+| `/staff/dashboard/programmes` | DR-08 / MG-04 programmes: students, fee paid, weekly active, pass rate | 03 · D7 DR-08, MG-04 | Built |
+| `/staff/dashboard/reports` | DR-04 / MG-02 reports: enrolment, attendance, fee status, results, engagement (group by centre, programme, level or course), students, centres, course readiness; Show report (preview), Excel, PDF | 03 · D7 DR-04, MG-02 | Built |
+| `/staff/dashboard/results` | MG-05 pass rates by faculty and programme, publication | 03 · D7 MG-05 | Built |
+| `/staff/dashboard/students` (`?centreId=&fee=&registered=&active=&inactive=&…`) | The list a "students" number opens on the dashboards (read only) | — | Built |
+| `/check-in` (`?t=`) | CI-01 today's and the week's in-person sessions; CI-02 scan in the page with the phone's camera (or the phone's own camera opens `/check-in?t=…`); CI-02e no camera → type the 6-character code; CI-03 checked in (present or late), already checked in; CI-02b code changed; CI-02c not on the list; CI-02d closed; CI-04 signed out → sign in, then back here | 02 · D7 CI-01 … CI-04 | Built (web only, owner decision) |
+| `/` (student Home) | Check-in is open card (or "Checked in · 10:04") | 02 · D7 CI-01 | Built |
+
+Owner decisions over the design: email and the in-app bell only (the design's "In-app and SMS" reads "Sent by email and in the portal's
+bell"); web only; management has no write buttons anywhere; fees are paid / not paid only.

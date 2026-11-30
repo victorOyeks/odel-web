@@ -14,7 +14,10 @@ export default async function StaffHome() {
   const session = await getSession();
   const active = session?.roles.find((r) => r.id === session.activeRoleId);
   if (active?.role === "ODEL_ADMIN") redirect("/staff/setup");
-  const role = active?.role;
+  // B7: the coordinator starts on her centre's dashboard (CD-01); the director and management on theirs (DR-01, MG-01).
+  if (active?.role === "CENTRE_COORDINATOR") redirect("/staff/centre");
+  if (active?.role === "ODEL_DIRECTOR" || active?.role === "MANAGEMENT") redirect("/staff/dashboard");
+  const role = active?.role as string | undefined; // (the coordinator, director and management were sent to their dashboards above)
   const links: { href: string; label: string; body: string; icon: IconName }[] = [
     ...(role === "CENTRE_COORDINATOR"
       ? [

@@ -7,6 +7,8 @@ import type { LiveSummary } from "@/lib/types-b4";
 import { LiveHomeCard } from "@/components/live/home-card";
 import type { MyResults } from "@/lib/types-b6";
 import { ResultsHomeCard } from "@/components/results/home-card";
+import type { MySessions } from "@/lib/types-b7";
+import { CheckInHomeCard } from "@/components/centre/home-card";
 import Link from "next/link";
 import { formatDate } from "@/lib/format";
 import { FeeCard } from "@/components/payments/fee-card";
@@ -44,7 +46,7 @@ export function StudentFrame({ tenant, profile, idleSeconds, active, title, chil
 }
 
 /** Home (P-01 … E-08): greeting, the semester's fee card and what the fee unlocks, then the student's details. */
-export function StudentHome({ tenant, profile, idleSeconds, justActivated, fee, reg, cont, live, results }: { tenant: PublicTenant; profile: StudentProfile; idleSeconds: number; justActivated: boolean; fee: Fee | null; reg: RegMe | null; cont?: ContinueItem | null; live?: LiveSummary | null; results?: MyResults | null }) {
+export function StudentHome({ tenant, profile, idleSeconds, justActivated, fee, reg, cont, live, results, checkIn }: { tenant: PublicTenant; profile: StudentProfile; idleSeconds: number; justActivated: boolean; fee: Fee | null; reg: RegMe | null; cont?: ContinueItem | null; live?: LiveSummary | null; results?: MyResults | null; checkIn?: MySessions | null }) {
   const registered = !!reg?.registration;
   const registerHref = fee?.status === "PAID" && !registered && reg?.canRegister ? "/registration" : null;
   return (
@@ -59,6 +61,7 @@ export function StudentHome({ tenant, profile, idleSeconds, justActivated, fee, 
       </div>
       {justActivated ? <Banner tone="success" title="Your account is active">Next time, sign in with your matric number and password.</Banner> : null}
       <FreshProgress />
+      {checkIn ? <CheckInHomeCard s={checkIn} /> : null}
       {results ? <ResultsHomeCard r={results} /> : null}
       {live ? <LiveHomeCard s={live} /> : null}
       {cont ? <ContinueCard c={cont} /> : null}

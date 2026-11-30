@@ -24,6 +24,8 @@ async function staff(page: Page, persona: RegExp, role?: RegExp) {
     await page.getByRole("button", { name: role ?? /./ }).first().click();
     await page.waitForURL((u) => !u.pathname.includes("/role"));
   }
+  // B7: the coordinator, director and management are sent on from /staff to their dashboards; let that finish first
+  await page.waitForLoadState("networkidle").catch(() => undefined);
 }
 
 test("exam officer: bank review, import with fixes, exam rules with a too-few check, two previews, timetable plan", async ({ page }) => {

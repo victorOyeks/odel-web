@@ -34,6 +34,7 @@ import { b3Route } from "./b3";
 import { b4Route } from "./b4";
 import { b5Route } from "./b5";
 import { b6Route } from "./b6";
+import { b7Route } from "./b7";
 
 interface MockSession {
   id: string;
@@ -565,6 +566,8 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
           for (const [k, v] of st.sessions) if (v.studentId === studentId && !(exceptCurrent && v === session)) st.sessions.delete(k);
         },
       };
+      const b7 = await b7Route(ctx, { demo: hostLabel(host) === "wesley" && process.env.ODEL_MOCK_SEED !== "empty" });
+      if (b7) return b7;
       const b6 = await b6Route(ctx, { demo: hostLabel(host) === "wesley" && process.env.ODEL_MOCK_SEED !== "empty" });
       if (b6) return b6;
       const b5 = await b5Route(ctx, { demo: hostLabel(host) === "wesley" && process.env.ODEL_MOCK_SEED !== "empty" });
