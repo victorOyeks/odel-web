@@ -92,7 +92,7 @@ async function waitEmail(to, after, test = () => true, { timeout = 60_000, settl
 }
 
 // ---- reporting ----
-let n = 0; const results = [];
+let n = 0; const results = []; let A0 = 20; // Adeola's answered count after the first answering step (group H)
 // ---- API watcher: every /api call of every page, checked per step and summed up per group ----
 // A step fails on an unexpected 4xx/5xx (negative steps, titled "Negative", allow 4xx; `allow` lists more), a write without the
 // CSRF header, a code or password in a URL, an error body without {error, message}, or a response missing a contract field.
@@ -1220,7 +1220,8 @@ await group("H", "Exam day for CSC 201 (CO-04 … CO-06b, X-10 … X-16, E-25 �
   const qNo = async () => Number((await h().getByRole("heading", { name: /^Question \d+$/ }).innerText()).replace(/\D/g, ""));
   await step(h(), "Adeola answers up to 20 questions: half with the mouse then → to move on (the answer stays), half with the letter keys; flags two (F and the Flag button); All answers saved", async () => {
     await h().bringToFront(); let k = 0;
-    while ((await navCounts(h())).answered < 20) {
+    A0 = Math.max(20, (await navCounts(h())).answered); // a re-run carries on an attempt that already has answers
+    while ((await navCounts(h())).answered < A0) {
       await notAnswered().click(); const q = await qNo();
       if (k % 2 === 0) { // the mouse, then the arrow key: she moves on and her choice stays
         await answerHere(h(), { k }); await h().waitForTimeout(300); await h().keyboard.press("ArrowRight");
@@ -1234,7 +1235,7 @@ await group("H", "Exam day for CSC 201 (CO-04 … CO-06b, X-10 … X-16, E-25 �
     if (n.flagged < 1) { await notAnswered().click(); await h().keyboard.press("f"); }
     n = await navCounts(h()); if (n.flagged < 2) { await h().getByRole("complementary", { name: "Questions" }).getByRole("button", { name: /^Question \d+, answered$/ }).first().click(); await h().getByRole("button", { name: "Flag for review" }).click(); }
     await h().getByText("All answers saved").waitFor({ timeout: 30_000 });
-    n = await navCounts(h()); console.log(`      navigator: ${n.answered} answered, ${n.flagged} flagged of ${n.all}`); if (n.answered !== 20 || n.flagged !== 2) throw new Error(`${n.answered} answered, ${n.flagged} flagged`);
+    n = await navCounts(h()); console.log(`      navigator: ${n.answered} answered, ${n.flagged} flagged of ${n.all}`); if (n.answered !== A0 || n.flagged !== 2) throw new Error(`${n.answered} answered, ${n.flagged} flagged`);
   });
   const offAt = Date.now();
   await step(h(), "E-25 · the internet goes: No internet. Keep going… and Offline · n saved here; she answers 5 more", async () => {
@@ -1258,8 +1259,8 @@ await group("H", "Exam day for CSC 201 (CO-04 … CO-06b, X-10 … X-16, E-25 �
     await H1.c.setOffline(false); await h().getByText(/Back online · \d+ saved changes? sent to the server\./).waitFor({ timeout: 60_000 }); await h().getByText("All answers saved").waitFor({ timeout: 30_000 });
   });
   await step(p, "The console shows her seat In progress again with 25 answered; the server holds each answer once", async () => {
-    await p.bringToFront(); await until("the console to count 25", async () => { const x = (await body(`/cbt/console/sittings/${sitM.id}`)).seats.find((y) => y.seat === adSeat); return x.state === "WRITING" && x.answered === 25; }, { timeout: 60_000, every: 5000 });
-    await p.getByRole("button", { name: new RegExp(`^${adSeat}`) }).filter({ hasText: "25/43" }).waitFor({ timeout: 15_000 });
+    await p.bringToFront(); await until(`the console to count ${A0 + 5}`, async () => { const x = (await body(`/cbt/console/sittings/${sitM.id}`)).seats.find((y) => y.seat === adSeat); return x.state === "WRITING" && x.answered === A0 + 5; }, { timeout: 60_000, every: 5000 });
+    await p.getByRole("button", { name: new RegExp(`^${adSeat}`) }).filter({ hasText: `${A0 + 5}/43` }).waitFor({ timeout: 15_000 });
     const chk = await A(`/dev/cbt/load/check?slotId=${sitM.slot.id}`); console.log(`      dev check: ${JSON.stringify(chk.body)}`);
     if (chk.status === 200 && chk.body.duplicateAnswers) throw new Error(`${chk.body.duplicateAnswers} duplicate answers`);
   });
@@ -1301,15 +1302,15 @@ await group("H", "Exam day for CSC 201 (CO-04 … CO-06b, X-10 … X-16, E-25 �
     await h().goto(hallUrl(con.hallLink, newSeat)); await hallSignIn(h(), STU.matric, codes[STU.matric]["CSC 201"]);
     await h().getByRole("heading", { name: /^Question \d+$/ }).waitFor({ timeout: 30_000 });
     const n = await navCounts(h()); console.log(`      another computer: ${n.answered} answered, ${n.flagged} flagged · ${(await hallText(h())).match(/Welcome back[^.]*\.[^.]*\./)?.[0] ?? ""}`);
-    if (n.answered !== 25 || n.flagged !== 2) throw new Error(`${n.answered} answered and ${n.flagged} flagged on the other computer`);
+    if (n.answered !== A0 + 5 || n.flagged !== 2) throw new Error(`${n.answered} answered and ${n.flagged} flagged on the other computer`);
   });
   await step(h(), "Section B: two theory answers; the navigator shows 27 answered", async () => {
     const cells = h().getByRole("complementary", { name: "Questions" }).getByRole("button", { name: /^Question (41|42)/ });
     for (let i = 0; i < 2; i++) { await cells.nth(i).click(); await answerHere(h()); }
-    await h().getByText("All answers saved").waitFor({ timeout: 30_000 }); const n = await navCounts(h()); if (n.answered !== 27) throw new Error(`${n.answered} answered`);
+    await h().getByText("All answers saved").waitFor({ timeout: 30_000 }); const n = await navCounts(h()); if (n.answered !== A0 + 7) throw new Error(`${n.answered} answered`);
   });
   await step(h(), "X-16 · Submit exam → the confirm lists the unanswered and the 2 flagged → Submit exam → Exam submitted with the receipt code; the receipt email", async () => {
-    await h().getByRole("button", { name: "Submit exam" }).click(); const d = h().getByRole("alertdialog"); await d.getByText("You answered 27 of 43 questions.").waitFor(); await d.getByText("2 questions are flagged for review.").waitFor();
+    await h().getByRole("button", { name: "Submit exam" }).click(); const d = h().getByRole("alertdialog"); await d.getByText(`You answered ${A0 + 7} of 43 questions.`).waitFor(); await d.getByText("2 questions are flagged for review.").waitFor();
     await shot(h(), "X-16 submit confirm"); const t0 = Date.now(); await d.getByRole("button", { name: "Submit exam" }).click();
     await h().getByRole("heading", { name: "Exam submitted" }).waitFor({ timeout: 30_000 });
     const m = await waitEmail(STU.email, t0, (e) => /receipt|submitted/i.test(e.subject), { timeout: 90_000 }); console.log(`      "${m.subject}" (${m.status})`);
