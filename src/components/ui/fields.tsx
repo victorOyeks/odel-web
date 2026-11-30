@@ -151,6 +151,8 @@ function useListbox({ opts, value, label, labelledBy, onPick }: { opts: Opt[]; v
         const w = l.offsetWidth;
         l.style.left = `${b.left + w > vw - edge ? Math.max(edge, b.right - w) : b.left}px`;
       }
+      // Measuring the natural height drops max-height for a moment, which clamps scrollTop to 0: keep it.
+      const kept = l.scrollTop;
       l.style.maxHeight = "";
       const natural = l.scrollHeight;
       const below = vh - b.bottom - gap - edge;
@@ -160,13 +162,19 @@ function useListbox({ opts, value, label, labelledBy, onPick }: { opts: Opt[]; v
       l.style.maxHeight = `${Math.max(room, 96)}px`;
       l.style.top = up ? "" : `${b.bottom + gap}px`;
       l.style.bottom = up ? `${vh - b.top + gap}px` : "";
+      l.scrollTop = kept;
+    };
+    // The list's own scrolling must not re-place it (that reset it to the top, so long lists could not be scrolled).
+    const onScroll = (e: Event) => {
+      if (e.target instanceof Node && list.current?.contains(e.target)) return;
+      place();
     };
     place();
     window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, true);
+    window.addEventListener("scroll", onScroll, true);
     return () => {
       window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("scroll", onScroll, true);
     };
   }, [open]);
 
