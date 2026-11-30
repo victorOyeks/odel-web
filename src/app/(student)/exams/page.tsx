@@ -16,6 +16,8 @@ export const metadata: Metadata = { title: "Exams" };
 const STATE: Record<string, [string, "success" | "info" | "warning" | "danger" | "neutral" | "brand"]> = {
   SEAT_TO_FOLLOW: ["Seat to follow", "neutral"],
   SEATED: ["Seat given", "success"],
+  WRITING: ["Exam in progress", "info"],
+  SAT: ["Sat", "neutral"],
   SUBMITTED: ["Submitted", "brand"],
   ABSENT: ["Missed", "danger"],
   NOT_ELIGIBLE: ["Not eligible", "danger"],
@@ -59,7 +61,8 @@ export default async function StudentExams() {
           <ul className="flex flex-col gap-3">
             {d.items.map((x) => {
               const [label, tone] = STATE[x.state] ?? [x.state, "neutral"];
-              const code = x.mode === "CBT" && x.state === "SEATED" ? codes.get(x.course.code) : null;
+              // while she is writing the code stays here too: after a power cut or a move she signs in again with it
+                  const code = x.mode === "CBT" && (x.state === "SEATED" || x.state === "WRITING") ? codes.get(x.course.code) : null;
               return (
                 <li key={`${x.slotId}-${x.candidateId}`} className={`flex flex-col gap-2 rounded-lg border bg-surface p-4 ${x.next ? "border-2 border-brand" : "border-line"}`}>
                   <div className="flex flex-wrap items-center gap-2">
