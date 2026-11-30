@@ -170,11 +170,11 @@ function apiProblems(title, allow) {
     if (c.problem) out.push(c.problem);
     if (!c.status || c.status < 400) continue;
     // A computer that is not set up asks for its room and gets 403 computer_not_set_up (contract §5): that is how it shows the set-up screen.
-    const notSetUp = c.status === 403 && c.method === "GET" && c.path.startsWith("/api/v1/cbt/hall/rooms/") && (c.error === undefined || c.error === "computer_not_set_up");
+    const notSetUp = c.status === 403 && c.method === "GET" && c.path.startsWith("/api/v1/cbt/hall/rooms/") && c.error === "computer_not_set_up";
     const allowed = notSetUp || allow.includes(c.status) || allow.some((x) => x instanceof RegExp && x.test(`${c.status} ${c.method} ${c.path}`));
     if (c.status >= 500 && !allowed) { out.push(`${c.method} ${c.path} answered ${c.status}`); continue; }
-    if (neg || allow.includes(c.status) || allow.some((x) => x instanceof RegExp && x.test(`${c.status} ${c.method} ${c.path}`))) continue;
-    out.push(`${c.method} ${c.path} answered ${c.status}`);
+    if (neg || allowed) continue;
+    out.push(`${c.method} ${c.path} answered ${c.status}${c.error ? ` ${c.error}` : ""}`);
   }
   const writes = calls.filter((c) => c.status && c.method !== "GET").map((c) => `${c.method} ${c.path}`);
   const dup = [...new Set(writes.filter((w, i) => writes.indexOf(w) !== i))];
