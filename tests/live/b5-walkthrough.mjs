@@ -172,8 +172,10 @@ function apiProblems(title, allow) {
     // A computer that is not set up asks for its room and gets 403 computer_not_set_up (contract §5): that is how it shows the set-up screen.
     const notSetUp = c.status === 403 && c.method === "GET" && c.path.startsWith("/api/v1/cbt/hall/rooms/") && c.error === "computer_not_set_up";
     // The bell polls its count; a poll in flight while one person signs out and the next signs in can meet 401 (no session yet).
+    // No exam still to come: the slip answers 404 no_exams (contract), and the Exams page asks for it to know.
+    const noSlip = c.status === 404 && c.method === "GET" && c.path.startsWith("/api/v1/cbt/me/slip") && c.error === "no_exams";
     const bellRace = c.status === 401 && c.method === "GET" && c.path.startsWith("/api/v1/notifications/unread-count");
-    const allowed = notSetUp || bellRace || allow.includes(c.status) || allow.some((x) => x instanceof RegExp && x.test(`${c.status} ${c.method} ${c.path}`));
+    const allowed = notSetUp || noSlip || bellRace || allow.includes(c.status) || allow.some((x) => x instanceof RegExp && x.test(`${c.status} ${c.method} ${c.path}`));
     if (c.status >= 500 && !allowed) { out.push(`${c.method} ${c.path} answered ${c.status}`); continue; }
     if (neg || allowed) continue;
     out.push(`${c.method} ${c.path} answered ${c.status}${c.error ? ` ${c.error}` : ""}`);
@@ -1370,7 +1372,9 @@ await group("H", "Exam day for CSC 201, or a fresh test room once its room has e
     if (await h().getByRole("heading", { name: "You are signed in, Adeola" }).count()) await h().getByText(/Your paper \(43 questions\) is downloaded/).waitFor(); // 40 objective + the 3 theory questions shown (answer 2)
     else console.log("      (the room is already running: she carries on)");
   });
-  { const w = Date.parse(sitM.slot.startsAt) - 30 * 60_000 - Date.now(); if (w > 0) { await p.bringToFront(); await idle(w + 5000, "until the room may start (30 minutes before its time)"); } }
+  { // the console list carries no start time: the slot does
+    const hsl = (await slotsOf(HX.code)).filter(live).filter((x) => x.kind === "REGULAR").sort((x, y) => Date.parse(y.startsAt) - Date.parse(x.startsAt))[0];
+    const w = Date.parse(hsl?.startsAt) - 30 * 60_000 - Date.now(); if (w > 0) { await p.bringToFront(); await idle(w + 5000, "until the room may start (30 minutes before its time)"); await relogin(SEGUN); } }
   if ((await body(`/cbt/console/sittings/${sitM.id}`)).status === "SCHEDULED") {
     await step(p, "CO-04 · the console: tiles and every seat; Adeola's seat Signed in; Start the exam → the confirm says who is not here → Start now", async () => {
       await p.bringToFront(); await p.reload(); await p.getByRole("button", { name: new RegExp(`^${adSeat}`) }).filter({ hasText: "Signed in" }).waitFor({ timeout: 20_000 });
@@ -1523,7 +1527,8 @@ await group("R", "Time up offline and the answers arriving afterwards (X-16b, CO
   // MTH 211 while its test is still to come; once it has run, a fresh 10-minute test on CSC 205 starting 5 minutes after the exam day slot
   await asStaff(SEGUN);
   const todays = (await body("/cbt/console/sittings")).items;
-  RC = ["MTH 211", "CSC 205"].find((c) => !todays.some((x) => x.slot.course.code === c && x.status === "ENDED")) ?? "MTH 211";
+  RC = ["MTH 211", "CSC 205"].find((c) => !todays.some((x) => x.slot.course.code === c && x.status === "ENDED"));
+  if (!RC) { console.log("      (both test courses for this group ran today, MTH 211 and CSC 205: nobody is left to book on a fresh test)"); return; }
   await asStaff(KAYODE);
   const hs = (await slotsOf(HX.code)).filter(live).filter((x) => x.kind === "REGULAR").sort((x, y) => Date.parse(y.startsAt) - Date.parse(x.startsAt))[0];
   const { slot: sl } = await testSitting({ code: RC, title: LATE_EXAM, minutes: 10, objective: 3, theory: 0, startAt: Math.max(hs ? Date.parse(hs.endsAt) + 5 * 60_000 : 0, Date.now() + 10 * 60_000), centres: [LAGOS] });
@@ -1580,7 +1585,7 @@ await group("A", "Absentees and a make-up (XO-09c): Tolu Missed → Book a make-
   });
   let mk = (await slotsOf("CSC 201")).filter(live).find((s) => s.kind === "MAKEUP");
   if (!mk) await step(p, "Tick Tolu → Book a make-up (tomorrow 10:00) → the make-up sitting is created", async () => {
-    await p.getByLabel(new RegExp(`${TOLU.name}`)).check(); await p.getByRole("button", { name: "Book a make-up for 1" }).click();
+    await p.locator("main li").filter({ hasText: "CSC 201" }).filter({ hasText: TOLU.name }).getByRole("checkbox").check(); // his CSC 201 row (later test rooms add others) await p.getByRole("button", { name: "Book a make-up for 1" }).click();
     const panel = p.getByRole("dialog", { name: "Book a make-up sitting" }); await panel.getByLabel("Date", { exact: true }).fill(addDays(lagos().date, 1)); await panel.getByLabel("Starts").fill("10:00");
     await dialogOk(p, "Book a make-up"); await panel.getByRole("button", { name: "Book make-up" }).click(); await p.getByText(/Publish it from the timetable to tell them/).waitFor();
   });
@@ -1610,8 +1615,11 @@ await group("M", "Marking (XO-09, LX-01, LX-02) with the Remind cooldown; Dr Bel
     const m = await body("/exam/marking"); console.log(`      cards ${JSON.stringify(m.cards)}`); console.log(`      ${m.items.map((i) => `${i.course.code} ${i.theoryLabel ?? i.paperLabel ?? ""} ${i.statusLabel} remind ${i.canRemind}`).join(" · ")}`);
   });
   await step(p, "Remind the lecturer → Dr Funmi Bello reminded; twice within the hour → … was reminded less than an hour ago", async () => {
-    const row = p.getByRole("row").filter({ hasText: "CSC 201" }); const btn = row.getByRole("button", { name: "Remind" });
-    if (!(await btn.count())) throw new Error("no Remind on the CSC 201 row");
+    // CSC 201 until its marking is done (a later run): then any exam that still waits on a lecturer
+    const items = (await body("/exam/marking")).items; const it = items.find((i) => i.course.code === "CSC 201" && i.canRemind) ?? items.find((i) => i.canRemind);
+    if (!it) { console.log("      (no exam waits on a lecturer now: Remind shows on none, as designed)"); return; }
+    const row = p.getByRole("row").filter({ hasText: it.course.code }); const btn = row.getByRole("button", { name: "Remind" });
+    if (!(await btn.count())) throw new Error(`no Remind on the ${it.course.code} row`);
     await btn.click(); await row.getByText(/reminded/).waitFor(); console.log(`      first: ${await row.getByText(/reminded/).first().innerText()}`);
     await p.reload(); await row.getByRole("button", { name: "Remind" }).click(); await row.getByText(/reminded less than an hour ago/).waitFor();
   }, { allow: [429] });
