@@ -199,8 +199,13 @@ interface MAttempt {
   revoked: Set<string>;
   receipt: string;
   paper: ReturnType<typeof drawPaper> | null;
-  events: Map<number, { questionId: string; answer: unknown; flag?: boolean; at: string; rejected: string | null }>;
-  answers: Map<string, { seq: number; answer: unknown; at: string }>;
+  events: Map<number, { questionId: string; answer: unknown; flag?: boolean; at: string; rejected: string | null; receivedAt?: number }>;
+  /** {@code from}: kept from a removed computer (its id, its seq there, when it was removed); the normal sync clears it. */
+  answers: Map<string, { seq: number; answer: unknown; at: string; from?: RemovedFrom }>;
+  /** Computers removed while she wrote on them (owner decision of 30 Nov 2026), by the token each still holds. */
+  removals?: { token: string; computerId: string; removedAt: number; seqAtRemoval: number }[];
+  /** What became of each change a removed computer sent after its removal, by "computerId:seq" (logged once). */
+  removedLog?: Map<string, string>;
   /** "Flag for review" per question, the newest flag event wins (never an answer, never marked). */
   flags?: Map<string, { seq: number; flagged: boolean }>;
   received: number[];
@@ -223,6 +228,11 @@ interface MIncident {
   by: string;
 }
 /** A hall computer set up for a room (docs/api-b5-cbt.md §5 "Hall computers"): the browser keeps the secret, the mock keeps it as is. */
+interface RemovedFrom {
+  computerId: string;
+  seq: number;
+  removedAt: number;
+}
 interface MComputer {
   id: string;
   roomId: string;
@@ -859,7 +869,12 @@ function reportView(ctx: B1Ctx, b: B5, st: MSitting) {
   const cs = b.cands.filter((c) => c.sittingId === st.id && c.state !== "MOVED");
   const views = cs.map((c) => ({ c, s: liveState(b, c), a: attemptOf(b, c) }));
   const waiting = views.filter((v) => v.s === "AWAITING_SYNC");
-  const answers = views.reduce((n, v) => n + (v.a ? [...v.a.events.values()].filter((e) => !e.rejected).length : 0), 0);
+  // questions answered, not saved changes (as cbt-service counts them)
+  const answers = views.reduce((n, v) => n + (v.a ? v.a.answers.size : 0), 0);
+  const rc = views.reduce((n, v) => {
+    const x = removedCounts(v.a);
+    return { arrived: n.arrived + x.arrived, kept: n.kept + x.kept, laterAnswer: n.laterAnswer + x.laterAnswer, afterRemoval: n.afterRemoval + x.afterRemoval, otherRefused: n.otherRefused + x.otherRefused };
+  }, removedCounts(null));
   return {
     sitting: { id: st.id, centre: centreRef(ctx.uni, st.centreId).name, room: ctx.uni.rooms.find((r) => r.id === st.roomId)?.name ?? "", status: st.status },
     expected: cs.length,
@@ -871,6 +886,7 @@ function reportView(ctx: B1Ctx, b: B5, st: MSitting) {
     incidents: b.incidents.filter((i) => i.sittingId === st.id).map(incidentView),
     extraTime: cs.filter((c) => c.extraMinutes).map((c) => ({ seat: c.seat, fullName: c.fullName, minutes: c.extraMinutes })),
     moves: b.incidents.filter((i) => i.sittingId === st.id && i.kind === "MOVED").map(incidentView),
+    removedComputers: { ...rc, message: removedMessage(rc) },
     synced: waiting.length === 0,
     message: waiting.length ? `Answers are waiting from ${waiting.length} seat${waiting.length === 1 ? "" : "s"}. They arrive when those computers are back online.` : "Every answer is on the server.",
   };
@@ -1731,9 +1747,7 @@ export async function b5Route(ctx: B1Ctx, opts: { demo: boolean }): Promise<Resp
       pc.removedAt = t;
       const moved: string[] = [];
       for (const at0 of b.attempts.filter((y) => y.computerId === pc.id && !y.submittedAt)) {
-        at0.revoked.add(`removed:${at0.token}`);
-        at0.revoked.add(at0.token);
-        at0.token = uid();
+        stopOnRemoved(at0, pc, t);
         const who = b.cands.find((y) => y.id === at0.candId);
         if (who) {
           if (st.startedAt && !who.movedPausedAt) who.movedPausedAt = t;
@@ -1741,7 +1755,7 @@ export async function b5Route(ctx: B1Ctx, opts: { demo: boolean }): Promise<Resp
           log("COMPUTER_FAULT", `${what} removed from the room${x.reason ? ` · ${x.reason}` : ""} · the clock is paused until ${who.fullName.split(" ")[0]} signs in on another computer`, who.seat, who.fullName);
         }
       }
-      return json(200, computerList(`${what} removed.${moved.length ? ` ${moved.join(", ")} ${moved.length === 1 ? "was" : "were"} writing there: the clock is paused until ${moved.length === 1 ? `${moved[0].split(" ")[0]} signs` : "they sign"} in on another set-up computer. Answers not yet sent from it are not accepted.` : " It can no longer be used for exams in this room."}`));
+      return json(200, computerList(`${what} removed.${moved.length ? ` ${moved.join(", ")} ${moved.length === 1 ? "was" : "were"} writing there: the clock is paused until ${moved.length === 1 ? `${moved[0].split(" ")[0]} signs` : "they sign"} in on another set-up computer. Changes saved on it before now are still accepted when it sends them; anything typed on it after now is refused.` : " It can no longer be used for exams in this room."}`));
     }
     if (rest === "/start" && method === "POST") {
       if (st.status !== "SCHEDULED") return err(409, "started", "This room has already started.");
@@ -1812,11 +1826,11 @@ export async function b5Route(ctx: B1Ctx, opts: { demo: boolean }): Promise<Resp
     if (rest === "/report" && method === "GET") return json(200, reportView(ctx, b, st));
     if (rest === "/report.csv") {
       const cs = b.cands.filter((c) => c.sittingId === st.id && c.state !== "MOVED");
-      return csvResponse("session-report.csv", [["seat", "matric_number", "name", "state", "answered", "signed_in", "submitted", "receipt", "extra_minutes", "notes"], ...cs.map((c) => { const a = attemptOf(b, c); return [c.seat, c.matric, c.fullName, liveState(b, c), a?.answers.size ?? 0, a ? "yes" : "no", a?.submittedAt ? time(a.submittedAt) : "", a?.receipt ?? "", c.extraMinutes, c.absenceReason ?? ""]; })]);
+      return csvResponse("session-report.csv", [["seat", "matric_number", "name", "state", "answered", "signed_in", "submitted", "receipt", "extra_minutes", "notes"], ...cs.map((c) => { const a = attemptOf(b, c); return [c.seat, c.matric, c.fullName, liveState(b, c), a?.answers.size ?? 0, a ? "yes" : "no", a?.submittedAt ? time(a.submittedAt) : "", a?.receipt ?? "", c.extraMinutes, [c.absenceReason ?? "", removedNote(removedCounts(a))].filter(Boolean).join(" · ")]; })]);
     }
     if (rest === "/report.pdf") {
       const r = reportView(ctx, b, st);
-      return pdf("session-report.pdf", [`Session report · ${courseRef(u, examOfSlot(b, slot).courseId).code} · ${centreRef(u, st.centreId).name}`, `${r.sat} of ${r.expected} sat · ${r.submitted} submitted · ${r.absent.length} absent`, r.message, ...r.incidents.map((i) => `${i.atLabel} ${i.label} ${i.seat ?? ""} ${i.note ?? ""}`)]);
+      return pdf("session-report.pdf", [`Session report · ${courseRef(u, examOfSlot(b, slot).courseId).code} · ${centreRef(u, st.centreId).name}`, `${r.sat} of ${r.expected} sat · ${r.submitted} submitted · ${r.absent.length} absent`, r.message, `Removed computers: ${r.removedComputers.message}`, ...r.incidents.map((i) => `${i.atLabel} ${i.label} ${i.seat ?? ""} ${i.note ?? ""}`)]);
     }
   }
   if ((m = path.match(/^\/cbt\/console\/candidates\/([^/]+)\/(extra-time|move|end)$/)) && method === "POST") {
@@ -2166,6 +2180,122 @@ function computerFor(ctx: B1Ctx, b: B5, roomId: string, t: number, checkExpiry: 
   return c;
 }
 
+/** Removing a computer stops the attempt written on it; the token it holds still sends what it saved before now (docs/api-b5-cbt.md §5). */
+function stopOnRemoved(a: MAttempt, pc: MComputer, t: number) {
+  a.revoked.add(`removed:${a.token}`);
+  a.revoked.add(a.token);
+  (a.removals ??= []).push({ token: a.token, computerId: pc.id, removedAt: t, seqAtRemoval: Math.max(0, ...a.events.keys()) });
+  a.token = uid();
+}
+
+/** Which change is later (RemovedComputerRules.wins in cbt-service): a change stored after the removal (seq above it) wins. */
+function removedWins(cur: { seq: number; from?: RemovedFrom } | undefined, r: { computerId: string; removedAt: number; seqAtRemoval: number }, seq: number) {
+  if (!cur) return true;
+  if (cur.from) {
+    if (cur.from.computerId !== r.computerId && cur.from.removedAt !== r.removedAt) return r.removedAt > cur.from.removedAt;
+    return seq > cur.from.seq;
+  }
+  if (cur.seq > r.seqAtRemoval) return false;
+  return seq > cur.seq;
+}
+
+/** A removed computer's sync: changes made before its removal kept, later ones refused (changes_after_removal); still a 401. */
+async function removedSync(ctx: B1Ctx, b: B5, a: MAttempt, r: NonNullable<MAttempt["removals"]>[number], t: number): Promise<Response> {
+  const c = b.cands.find((y) => y.id === a.candId)!;
+  const where = b.sittings.find((y) => y.id === c.sittingId);
+  const room = where ? roomNames(ctx.uni, b, where.roomId) : {};
+  const secret = ctx.req.headers.get("x-cbt-computer") ?? "";
+  const pc = secret ? (b.computers ?? []).find((x) => x.secret === secret) : undefined;
+  const msg = "The invigilator removed this computer from the room. Ask the invigilator which computer to use and sign in there: your saved answers carry on.";
+  if (!pc) return err(403, "computer_not_set_up", "This computer is not set up for this room. Ask the invigilator to set it up.", { room });
+  if (where && pc.roomId !== where.roomId) return err(403, "computer_other_room", "This computer is set up for another exam room. Ask the invigilator to set it up for this room, or open the other room's hall link.", { room });
+  if (pc.id !== r.computerId) return err(401, "computer_removed", msg);
+  const x = await body<{ events?: { seq: number; questionId: string; answer?: unknown; flag?: boolean | null; at?: string | null }[] }>(ctx.req);
+  const onPaper = new Set((a.paper?.questions ?? []).map((q) => q.questionId));
+  const log = (a.removedLog ??= new Map());
+  const acked: number[] = [];
+  const rejected: { seq: number; reason: string }[] = [];
+  let kept = 0;
+  let after = 0;
+  const seen = new Set<number>();
+  for (const ev of [...(x.events ?? [])].sort((p, q) => p.seq - q.seq)) {
+    if (!Number.isInteger(ev.seq) || ev.seq < 1) {
+      rejected.push({ seq: ev.seq, reason: "bad_seq" });
+      continue;
+    }
+    if (seen.has(ev.seq)) continue;
+    seen.add(ev.seq);
+    const key = `${pc.id}:${ev.seq}`;
+    const before = log.get(key);
+    if (before) {
+      if (before === "KEPT" || before === "LATER_ANSWER") acked.push(ev.seq);
+      else rejected.push({ seq: ev.seq, reason: before });
+      continue;
+    }
+    const e0 = a.events.get(ev.seq);
+    if (e0 && e0.receivedAt !== undefined && e0.receivedAt <= r.removedAt) {
+      acked.push(ev.seq); // reached the server before the removal: a replay
+      continue;
+    }
+    const at = ev.at ? Date.parse(ev.at) : NaN;
+    let why: string | null = null;
+    if (a.submittedAt) why = "submitted";
+    else if (!Number.isFinite(at) || at > r.removedAt) why = "changes_after_removal";
+    else if (!onPaper.has(ev.questionId)) why = "not_on_paper";
+    if (why) {
+      log.set(key, why);
+      rejected.push({ seq: ev.seq, reason: why });
+      if (why === "changes_after_removal") after++;
+      continue;
+    }
+    const isFlag = typeof ev.flag === "boolean";
+    const counted = iso(Math.min(at, r.removedAt));
+    let won: boolean;
+    if (isFlag) {
+      a.flags ??= new Map();
+      const f = a.flags.get(ev.questionId) as ({ seq: number; flagged: boolean; from?: RemovedFrom } | undefined);
+      won = removedWins(f, r, ev.seq);
+      if (won) a.flags.set(ev.questionId, { seq: r.seqAtRemoval, flagged: !!ev.flag, from: { computerId: pc.id, seq: ev.seq, removedAt: r.removedAt } } as { seq: number; flagged: boolean });
+    } else {
+      won = removedWins(a.answers.get(ev.questionId), r, ev.seq);
+      if (won) {
+        if (ev.answer == null) a.answers.delete(ev.questionId);
+        else a.answers.set(ev.questionId, { seq: r.seqAtRemoval, answer: ev.answer, at: counted, from: { computerId: pc.id, seq: ev.seq, removedAt: r.removedAt } });
+      }
+    }
+    log.set(key, won ? "KEPT" : "LATER_ANSWER");
+    kept++;
+    acked.push(ev.seq);
+  }
+  return err(401, "computer_removed", msg, { room, removedAt: iso(r.removedAt), removedLabel: time(r.removedAt), acked, rejected, kept, afterRemoval: after, submitted: !!a.submittedAt, serverTime: iso(t) });
+}
+
+/** How the changes from removed computers ended, per attempt (the session report). */
+function removedCounts(a: MAttempt | null | undefined) {
+  const out = { arrived: 0, kept: 0, laterAnswer: 0, afterRemoval: 0, otherRefused: 0 };
+  for (const o of a?.removedLog?.values() ?? []) {
+    out.arrived++;
+    if (o === "KEPT" || o === "LATER_ANSWER") out.kept++;
+    if (o === "LATER_ANSWER") out.laterAnswer++;
+    else if (o === "changes_after_removal") out.afterRemoval++;
+    else if (o !== "KEPT") out.otherRefused++;
+  }
+  return out;
+}
+const changes = (n: number) => (n === 1 ? "1 change" : `${n} changes`);
+function removedMessage(c: ReturnType<typeof removedCounts>) {
+  if (!c.arrived) return "No changes came from a removed computer.";
+  let m = `${changes(c.arrived)} ${c.arrived === 1 ? "was" : "were"} sent from a removed computer after it was removed: ${c.kept} accepted (made before the removal)`;
+  if (c.laterAnswer) m += `, ${c.laterAnswer} of them already changed again later (on the new computer), so the later answer stands`;
+  m += `; ${c.afterRemoval} refused because ${c.afterRemoval === 1 ? "it was" : "they were"} made after the removal`;
+  if (c.otherRefused) m += `; ${c.otherRefused} refused for another reason (for example after the exam was handed in)`;
+  return `${m}.`;
+}
+function removedNote(c: ReturnType<typeof removedCounts>) {
+  if (!c.arrived) return "";
+  return `From a removed computer: ${changes(c.kept)} accepted${c.laterAnswer ? ` (${c.laterAnswer} replaced by a later answer)` : ""}, ${c.afterRemoval} refused (made after removal)${c.otherRefused ? `, ${c.otherRefused} refused (other)` : ""}`;
+}
+
 async function hall(ctx: B1Ctx, b: B5): Promise<Response> {
   const { path, method, url } = ctx;
   const u = ctx.uni;
@@ -2290,6 +2420,12 @@ async function hall(ctx: B1Ctx, b: B5): Promise<Response> {
   const tok = ctx.req.headers.get("x-cbt-token") ?? "";
   const a = b.attempts.find((y) => y.token === tok && tok);
   if (!a) {
+    if (tok && path === "/cbt/hall/sync" && method === "POST") {
+      for (const y of b.attempts) {
+        const r = y.removals?.find((z) => z.token === tok);
+        if (r) return removedSync(ctx, b, y, r, t);
+      }
+    }
     if (b.attempts.some((y) => y.revoked.has(`removed:${tok}`))) return err(401, "computer_removed", "The invigilator removed this computer from the room. Ask the invigilator which computer to use and sign in there: your saved answers carry on.");
     if (b.attempts.some((y) => y.revoked.has(tok))) return err(401, "token_revoked", "You signed in on another computer. Continue there, or sign in again here.");
     return err(401, "signed_out", "Sign in again with your matric number and slip code.");
@@ -2342,7 +2478,7 @@ async function hall(ctx: B1Ctx, b: B5): Promise<Response> {
       else if (a.submittedAt || (a.finalSeq !== null && ev.seq > a.finalSeq)) why = "submitted";
       else if (Date.parse(ev.at) > hardEnd) why = "after_time";
       else if (isFlag === undefined && typeof (ev.answer as { text?: string } | null)?.text === "string" && (ev.answer as { text: string }).text.length > 20_000) why = "answer_too_long";
-      a.events.set(ev.seq, { questionId: ev.questionId, answer: isFlag === undefined ? (ev.answer ?? null) : null, flag: isFlag, at: ev.at, rejected: why });
+      a.events.set(ev.seq, { questionId: ev.questionId, answer: isFlag === undefined ? (ev.answer ?? null) : null, flag: isFlag, at: ev.at, rejected: why, receivedAt: t });
       if (why) {
         rejected.push({ seq: ev.seq, reason: why });
         continue;
@@ -2413,6 +2549,18 @@ async function dev(ctx: B1Ctx, b: B5): Promise<Response | null> {
     const x = newSetupCode(b, st.roomId, now(b));
     return json(200, { code: x.code, display: showSetup(x.code), expiresAt: iso(x.expiresAt) });
   }
+  if (path === "/dev/cbt/mock/remove-computer" && method === "POST") {
+    // the invigilator's "Remove" for the computer a candidate is writing on (the hall spec; the console needs a staff session)
+    const x = await body<{ matric?: string }>(ctx.req);
+    const c = b.cands.find((y) => normMatric(y.matric) === normMatric(x.matric ?? "") && attemptOf(b, y));
+    const a = c ? attemptOf(b, c) : null;
+    const pc = a ? (b.computers ?? []).find((y) => y.id === a.computerId) : undefined;
+    if (!a || !pc) return notFound("a computer that candidate is writing on");
+    const t = now(b);
+    pc.removedAt = t;
+    if (!a.submittedAt) stopOnRemoved(a, pc, t);
+    return json(200, { computerId: pc.id, removedAt: iso(t) });
+  }
   if (path === "/dev/cbt/mock/attempt" && method === "GET") {
     const matric = normMatric(url.searchParams.get("matric") ?? "");
     const c = b.cands.find((x) => normMatric(x.matric) === matric && attemptOf(b, x));
@@ -2420,7 +2568,7 @@ async function dev(ctx: B1Ctx, b: B5): Promise<Response | null> {
     if (!a) return notFound("an attempt for that matric number");
     const counts = new Map<number, number>();
     a.received.forEach((s) => counts.set(s, (counts.get(s) ?? 0) + 1));
-    return json(200, { attemptId: a.id, received: a.received, stored: [...a.events.keys()].sort((x, y) => x - y), ackedThrough: ackedThrough(a), duplicates: [...counts.values()].filter((v) => v > 1).length, answers: Object.fromEntries([...a.answers].map(([k, v]) => [k, v.answer])), flagged: [...(a.flags ?? new Map<string, { seq: number; flagged: boolean }>())].filter(([, v]) => v.flagged).map(([k]) => k), finalSeq: a.finalSeq, submitted: !!a.submittedAt, syncedLate: a.syncedLate });
+    return json(200, { attemptId: a.id, received: a.received, stored: [...a.events.keys()].sort((x, y) => x - y), ackedThrough: ackedThrough(a), duplicates: [...counts.values()].filter((v) => v > 1).length, answers: Object.fromEntries([...a.answers].map(([k, v]) => [k, v.answer])), flagged: [...(a.flags ?? new Map<string, { seq: number; flagged: boolean }>())].filter(([, v]) => v.flagged).map(([k]) => k), finalSeq: a.finalSeq, submitted: !!a.submittedAt, syncedLate: a.syncedLate, removed: removedCounts(a) });
   }
   return null;
 }

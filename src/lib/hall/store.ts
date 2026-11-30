@@ -314,6 +314,48 @@ export function forgetComputer(hallKey: string): void {
   }
 }
 
+// ---- a computer removed during the exam (docs/api-b5-cbt.md §5 "Changes the removed computer had not sent yet")
+// The invigilator removed this computer while she wrote here. What was saved here before the removal still goes to the server
+// (with the token and secret this computer held), what was typed after is refused. Kept apart from the set-up (which is
+// forgotten at once) so a reload or a dropped connection can carry on sending.
+
+export interface RemovedKept {
+  attemptId: string;
+  token: string;
+  secret: string;
+  removedAt: string | null;
+  removedLabel: string | null;
+  /** Changes accepted so far (made before the removal), and refused as made after it. */
+  kept: number;
+  afterRemoval: number;
+}
+const RM = (hallKey: string) => `odel-hall:removed:${hallKey}`;
+
+export function getRemoved(hallKey: string): RemovedKept | null {
+  try {
+    const v = localStorage.getItem(RM(hallKey));
+    return v ? (JSON.parse(v) as RemovedKept) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function putRemoved(hallKey: string, r: RemovedKept): void {
+  try {
+    localStorage.setItem(RM(hallKey), JSON.stringify(r));
+  } catch {
+    /* storage blocked: the page keeps sending while it stays open */
+  }
+}
+
+export function forgetRemoved(hallKey: string): void {
+  try {
+    localStorage.removeItem(RM(hallKey));
+  } catch {
+    /* nothing kept */
+  }
+}
+
 // ---- carrying on an attempt at sign-in (docs/api-b5-cbt.md §5 "Her answers come back at sign-in")
 
 export interface ServerAnswer {

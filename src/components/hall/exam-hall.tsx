@@ -7,9 +7,9 @@
 // offline, and the final batch is sent when the server can be reached. Sign-in works only on a computer set up for the
 // room with the invigilator's setup code (its secret kept here, sent as X-Cbt-Computer). Contract: docs/api-b5-cbt.md §5 and §9.
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import type { Clock, HallEnrolled, HallPaper, HallRoom, HallSignIn, PaperQuestion, SyncResult } from "@/lib/types-b5";
+import type { Clock, HallEnrolled, HallPaper, HallRoom, HallSignIn, PaperQuestion, RemovedSync, SyncResult } from "@/lib/types-b5";
 import type { PublicTenant } from "@/lib/types";
-import { credentialHash, deviceId, dropEvents, forgetComputer, getComputer, putComputer, type HallComputerKept, getAttempts, getPaper, outbox, outboxCount, planResume, putAttempt, putPaper, replaceOutbox, saveAnswer, saveFlag, savePosition, type HallAttempt } from "@/lib/hall/store";
+import { credentialHash, deviceId, dropEvents, FILLER, forgetComputer, forgetRemoved, getComputer, getRemoved, putComputer, putRemoved, type HallComputerKept, type OutEvent, type RemovedKept, getAttempts, getPaper, outbox, outboxCount, planResume, putAttempt, putPaper, replaceOutbox, saveAnswer, saveFlag, savePosition, type HallAttempt } from "@/lib/hall/store";
 import { Logo } from "@/components/ui/logo";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
@@ -19,7 +19,7 @@ interface ApiOut<T> {
   ok: boolean;
   status: number;
   data?: T;
-  error?: { error: string; message?: string; room?: { centre?: string; room?: string }; fields?: Record<string, string> };
+  error?: { error: string; message?: string; room?: { centre?: string; room?: string }; fields?: Record<string, string> } & Partial<Omit<RemovedSync, "error" | "message" | "room">>;
   network?: boolean;
 }
 
@@ -28,15 +28,16 @@ let computerSecret: string | null = null;
 /** The server says this computer may not be used here (not set up, removed, another room, run out): set it up again. */
 const isComputerRefusal = (r: ApiOut<unknown>) => !r.network && typeof r.error?.error === "string" && r.error.error.indexOf("computer_") === 0;
 
-/** Hall calls: no cookie, no CSRF header; the computer's secret in X-Cbt-Computer, the attempt token in X-Cbt-Token. A 15-second limit so a dead network fails fast. */
-async function hallFetch<T>(method: "GET" | "POST", path: string, body?: unknown, token?: string): Promise<ApiOut<T>> {
+/** Hall calls: no cookie, no CSRF header; the computer's secret in X-Cbt-Computer (or {@code secret}: a removed computer's), the attempt token in X-Cbt-Token. A 15-second limit so a dead network fails fast. */
+async function hallFetch<T>(method: "GET" | "POST", path: string, body?: unknown, token?: string, secret?: string): Promise<ApiOut<T>> {
   const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
   const timer = setTimeout(() => ctl?.abort(), 15_000);
   try {
     const headers: Record<string, string> = { accept: "application/json" };
     if (body !== undefined) headers["content-type"] = "application/json";
     if (token) headers["x-cbt-token"] = token;
-    if (computerSecret) headers["x-cbt-computer"] = computerSecret;
+    const pcSecret = secret ?? computerSecret;
+    if (pcSecret) headers["x-cbt-computer"] = pcSecret;
     const res = await fetch(`/api/v1/cbt/hall${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), credentials: "omit", cache: "no-store", signal: ctl?.signal });
     const text = await res.text();
     let json: unknown = null;
@@ -56,6 +57,24 @@ async function hallFetch<T>(method: "GET" | "POST", path: string, body?: unknown
 }
 
 const normMatric = (m: string) => m.toUpperCase().replace(/\s+/g, "");
+/** An outbox event as the sync takes it. */
+const wire = (e: OutEvent) => (typeof e.flag === "boolean" ? { seq: e.seq, questionId: e.questionId, flag: e.flag, at: e.at } : { seq: e.seq, questionId: e.questionId, answer: e.answer, at: e.at });
+const changes = (n: number, what = "change") => `${n} ${what}${n === 1 ? "" : "s"}`;
+/**
+ * What the removed computer tells the candidate (docs/api-b5-cbt.md §5): what was sent, what was refused as typed after the
+ * removal, and what is still waiting here. {@code left}: changes still on this computer; {@code stuck}: they cannot go from here.
+ */
+function removedText(r: RemovedKept, left: number | null, stuck = false) {
+  const parts = [`The invigilator removed this computer from the room${r.removedLabel ? ` at ${r.removedLabel}` : ""}.`];
+  if (left === null) parts.push("Sending the answers saved here before then…");
+  if (r.kept) parts.push(`${changes(r.kept)} saved here before then ${r.kept === 1 ? "was" : "were"} sent to the server: ${r.kept === 1 ? "it carries" : "they carry"} on on the computer you move to.`);
+  if (r.afterRemoval) parts.push(`${changes(r.afterRemoval)} made here after the removal ${r.afterRemoval === 1 ? "was" : "were"} not accepted.`);
+  if (left && !stuck) parts.push(`${changes(left, "saved change")} ${left === 1 ? "is" : "are"} still waiting to be sent. Leave this computer on and connected: ${left === 1 ? "it is" : "they are"} sent when the internet is back.`);
+  if (left && stuck) parts.push(`${changes(left, "saved change")} could not be sent from this computer. Tell the invigilator.`);
+  if (left === 0 && !r.kept && !r.afterRemoval) parts.push("Everything saved here had already reached the server.");
+  parts.push("Ask the invigilator which computer to use and sign in there: your answers carry on.");
+  return parts.join(" ");
+}
 const showCode = (v: string) => {
   const c = v.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 6);
   return c.length > 3 ? `${c.slice(0, 3)}-${c.slice(3)}` : c;
@@ -96,6 +115,9 @@ export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hall
   const again = useRef(false);
   const offlineSince = useRef<number | null>(null);
   const sentWhileOffline = useRef(0);
+  /** The invigilator removed this computer: nothing more is answered here (the saved changes are still sent, below). */
+  const removedRef = useRef(false);
+  const flushing = useRef(false);
 
   /** Every change to the attempt goes through here, one after another, so two quick answers never share a sequence number. */
   const mutate = useCallback((fn: (cur: HallAttempt) => Promise<HallAttempt> | HallAttempt) => {
@@ -132,6 +154,52 @@ export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hall
     [hallKey],
   );
 
+  // ------------------------------------------------------------ a removed computer sends what it saved before the removal
+  // With the token and secret it held (kept apart, so a reload or a dropped connection carries on): the server keeps what was
+  // made before the removal and refuses the rest (changes_after_removal), always answering 401 computer_removed with the result.
+  const flushRemoved = useCallback(async () => {
+    if (flushing.current) return;
+    let r0: RemovedKept | null = getRemoved(hallKey);
+    if (!r0) return;
+    flushing.current = true;
+    try {
+      // gap fillers only close this computer's numbering: they mean nothing once it is removed
+      const fill = (await outbox(r0.attemptId, 100_000)).filter((e) => e.questionId === FILLER).map((e) => e.seq);
+      if (fill.length) await dropEvents(r0.attemptId, fill);
+      for (let i = 0; i < 500; i++) {
+        const evs = await outbox(r0.attemptId);
+        if (!evs.length) {
+          forgetRemoved(hallKey);
+          setSetupProblem(removedText(r0, 0));
+          return;
+        }
+        const res: ApiOut<unknown> = await hallFetch<unknown>("POST", "/sync", { events: evs.map(wire), lastSeq: null, final: false, finalSeq: null, offlineSince: null }, r0.token, r0.secret);
+        if (res.network) {
+          setOnline(false);
+          setSetupProblem(removedText(r0, await outboxCount(r0.attemptId)));
+          return; // tried again every 10 s and when the internet is back
+        }
+        setOnline(true);
+        const e: ApiOut<unknown>["error"] = res.error;
+        if (e?.error !== "computer_removed" || !Array.isArray(e.acked)) break; // refused outright: nothing more can go from here
+        const gone = e.acked.concat((e.rejected ?? []).map((x: { seq: number }) => x.seq));
+        await dropEvents(r0.attemptId, gone);
+        r0 = { ...r0, kept: r0.kept + (e.kept ?? 0), afterRemoval: r0.afterRemoval + (e.afterRemoval ?? 0), removedAt: e.removedAt ?? r0.removedAt, removedLabel: e.removedLabel ?? r0.removedLabel };
+        putRemoved(hallKey, r0);
+        if (!gone.length) break;
+      }
+      // what cannot go from here: drop what was typed after the removal (refused anyway), keep the rest for a sign-in here later
+      const left = await outbox(r0.attemptId, 100_000);
+      const cut = r0.removedAt ? Date.parse(r0.removedAt) : NaN;
+      const late = Number.isFinite(cut) ? left.filter((x) => Date.parse(x.at) > cut).map((x) => x.seq) : [];
+      if (late.length) await dropEvents(r0.attemptId, late);
+      forgetRemoved(hallKey);
+      setSetupProblem(removedText(r0, left.length - late.length, true));
+    } finally {
+      flushing.current = false;
+    }
+  }, [hallKey]);
+
   // ------------------------------------------------------------ the sync
   const syncNow = useCallback(async (): Promise<void> => {
     if (inflight.current) {
@@ -143,18 +211,31 @@ export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hall
       do {
         again.current = false;
         const cur = aRef.current;
-        if (!cur || cur.submitted) break;
+        if (!cur || cur.submitted || removedRef.current) break;
         const evs = await outbox(cur.attemptId);
         const t0 = Date.now();
         const r = await hallFetch<SyncResult>(
           "POST",
           "/sync",
-          { events: evs.map((e) => (typeof e.flag === "boolean" ? { seq: e.seq, questionId: e.questionId, flag: e.flag, at: e.at } : { seq: e.seq, questionId: e.questionId, answer: e.answer, at: e.at })), lastSeq: cur.nextSeq - 1, final: cur.final, finalSeq: cur.final ? cur.finalSeq : null, offlineSince: offlineSince.current ? new Date(offlineSince.current).toISOString() : null },
+          { events: evs.map(wire), lastSeq: cur.nextSeq - 1, final: cur.final, finalSeq: cur.final ? cur.finalSeq : null, offlineSince: offlineSince.current ? new Date(offlineSince.current).toISOString() : null },
           cur.token,
         );
         if (r.network) {
           if (offlineSince.current === null) offlineSince.current = Date.now();
           setOnline(false);
+          break;
+        }
+        if (r.error?.error === "computer_removed" && Array.isArray(r.error.acked) && computerSecret) {
+          // removed on the console while she writes here: she stops answering here and moves to another computer; this batch
+          // was taken (made before the removal kept, after it refused), and the rest of what was saved here is sent next
+          removedRef.current = true;
+          const e = r.error;
+          await dropEvents(cur.attemptId, (e.acked ?? []).concat((e.rejected ?? []).map((x) => x.seq)));
+          const kept: RemovedKept = { attemptId: cur.attemptId, token: cur.token, secret: computerSecret, removedAt: e.removedAt ?? null, removedLabel: e.removedLabel ?? null, kept: e.kept ?? 0, afterRemoval: e.afterRemoval ?? 0 };
+          putRemoved(hallKey, kept);
+          setResume(aRef.current);
+          lostComputer(removedText(kept, null), e.room);
+          void flushRemoved();
           break;
         }
         if (isComputerRefusal(r)) {
@@ -203,7 +284,21 @@ export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hall
       inflight.current = false;
       await refreshPending();
     }
-  }, [mutate, refreshPending, lostComputer]);
+  }, [mutate, refreshPending, lostComputer, flushRemoved, hallKey]);
+
+  // A removed computer keeps sending what it saved before the removal: every 10 s, and when the internet comes back.
+  useEffect(() => {
+    if (phase !== "setup" && phase !== "signin") return;
+    if (!getRemoved(hallKey)) return;
+    void flushRemoved();
+    const t = setInterval(() => void flushRemoved(), 10_000);
+    const on = () => void flushRemoved();
+    window.addEventListener("online", on);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("online", on);
+    };
+  }, [phase, hallKey, flushRemoved]);
 
   // ------------------------------------------------------------ start: the room and any attempt kept on this computer
   useEffect(() => {
@@ -351,6 +446,15 @@ export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hall
     const s = r.data;
     setOnline(true);
     const offset = Date.parse(s.serverTime) - Date.now();
+    removedRef.current = false;
+    // signed in again on this computer (set up again) before its removed changes were all sent: what was typed after the
+    // removal is dropped (the server refuses it), what was saved before it carries on below like any unsent change
+    const rm = getRemoved(hallKey);
+    if (rm && rm.attemptId === s.attemptId) {
+      const cut = rm.removedAt ? Date.parse(rm.removedAt) : NaN;
+      if (Number.isFinite(cut)) await dropEvents(s.attemptId, (await outbox(s.attemptId, 100_000)).filter((x) => Date.parse(x.at) > cut).map((x) => x.seq));
+      forgetRemoved(hallKey);
+    }
     const kept = (await getAttempts()).find((x) => x.attemptId === s.attemptId);
     const base: HallAttempt = kept ?? {
       attemptId: s.attemptId,
@@ -430,7 +534,7 @@ export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hall
   const answer = useCallback(
     (qid: string, value: unknown) => {
       const cur = aRef.current;
-      if (!cur || cur.final || !(cur.clock?.status === "RUNNING")) return;
+      if (!cur || cur.final || removedRef.current || !(cur.clock?.status === "RUNNING")) return;
       void mutate((x) => saveAnswer(x, qid, value, new Date(Date.now() + x.offsetMs).toISOString())).then(() => {
         void refreshPending();
         if (debounce.current) clearTimeout(debounce.current);
@@ -478,7 +582,7 @@ export function ExamHall({ tenant, hallKey, seat }: { tenant: PublicTenant; hall
   // A flag is a numbered change like an answer, so it reaches the server and follows her to another computer (never marked).
   const toggleFlag = (qid: string) => {
     const cur = aRef.current;
-    if (!cur || cur.final) return;
+    if (!cur || cur.final || removedRef.current) return;
     void mutate((x) => saveFlag(x, qid, x.flags.indexOf(qid) < 0, new Date(Date.now() + x.offsetMs).toISOString())).then(() => {
       void refreshPending();
       if (debounce.current) clearTimeout(debounce.current);

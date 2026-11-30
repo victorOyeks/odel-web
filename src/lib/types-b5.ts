@@ -525,6 +525,29 @@ export interface SessionReport {
   moves: unknown[];
   synced: boolean;
   message: string;
+  /** Changes a removed computer sent after its removal (owner decision of 30 Nov 2026): kept when made before it, refused after. */
+  removedComputers?: RemovedComputerCounts;
+}
+export interface RemovedComputerCounts {
+  arrived: number;
+  kept: number;
+  laterAnswer: number;
+  afterRemoval: number;
+  otherRefused: number;
+  message: string;
+}
+/** 401 computer_removed from a removed computer's sync: what became of the batch it sent (docs/api-b5-cbt.md §5). */
+export interface RemovedSync {
+  error: "computer_removed";
+  message?: string;
+  room?: { centre?: string; room?: string };
+  removedAt?: string;
+  removedLabel?: string;
+  acked?: number[];
+  rejected?: { seq: number; reason: string }[];
+  kept?: number;
+  afterRemoval?: number;
+  submitted?: boolean;
 }
 export interface ConsoleSittingRow {
   id: string;
