@@ -92,7 +92,7 @@ async function waitEmail(to, after, test = () => true, { timeout = 60_000, settl
 }
 
 // ---- reporting ----
-let n = 0; const results = []; let A0 = 20; // Adeola's answered count after the first answering step (group H)
+let n = 0; const results = []; let HX = { code: "CSC 201", dur: 90, fresh: false }; let RC = "MTH 211"; // the exam day room group H runs (R follows its slot) let A0 = 20; // Adeola's answered count after the first answering step (group H)
 // ---- API watcher: every /api call of every page, checked per step and summed up per group ----
 // A step fails on an unexpected 4xx/5xx (negative steps, titled "Negative", allow 4xx; `allow` lists more), a write without the
 // CSRF header, a code or password in a URL, an error body without {error, message}, or a response missing a contract field.
@@ -540,7 +540,7 @@ const fetchHead = (page, url) => page.evaluate(async (u) => { const r = await fe
 
 // ---- the exam hall: its own browser context (a centre computer), 1366×768; a fresh context is "another computer"
 const halls = [];
-async function hallComputer(label) {
+async function hallComputer(label, { manual = false } = {}) {
   const c = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true });
   watch(c, label); const h = await c.newPage(); h.setDefaultTimeout(30_000); halls.push(c);
   // Hall computers (30 Nov 2026): a fresh context is a computer that is not set up; opening a hall link sets it up first with a
@@ -549,7 +549,7 @@ async function hallComputer(label) {
   h.goto = async (url, opts) => {
     const res = await goto(url, opts);
     const u = new URL(url, UNI); const room = u.searchParams.get("room");
-    if (u.pathname !== "/exam-hall" || !room) return res;
+    if (manual || u.pathname !== "/exam-hall" || !room) return res; // a manual computer is set up by hand, as the invigilator would
     const notSetUp = h.getByRole("heading", { name: "This computer is not set up for this room" });
     const ready = h.getByRole("heading", { name: /Sign in to your exam|Welcome back/ });
     await notSetUp.or(ready).first().waitFor();
@@ -1204,35 +1204,145 @@ await group("Q", `The CSC 209 test sitting (15 min) at Lagos: Adeola gets five m
   await closeHalls();
 });
 
+
+// ---- a fresh test sitting today (once the day's main rooms have ended, H and R run on these), set up through the API
+const DAY_EXAM = "Test – exam day";
+async function testSitting({ code, title, minutes, objective, theory, startAt, centres }) {
+  await asStaff(ADMIN);
+  const crs = (await body("/academic/staffing")).courses.find((c) => c.course.code === code);
+  if (crs.examOfficer?.fullName !== KAYODE.name) await step(p, `Setup: Mr Ojo is ${code}'s exam officer (for the test)`, async () => {
+    const kid = (await people(KAYODE.email))[0].id;
+    const r = await apiSend(p, "PUT", `/academic/staffing/courses/${crs.course.id}`, { sessionId: null, lecturerId: crs.lecturer?.id ?? null, facilitators: (crs.facilitators ?? []).map((f) => ({ centreId: f.centreId, userId: f.user.id })), examOfficerId: kid, notify: false });
+    if (r.status !== 200) throw new Error(`${r.status} ${r.body?.message}`);
+  });
+  await asStaff(KAYODE);
+  let ex = await examOf(code);
+  if (!ex || ex.status === "DRAFT") await step(p, `Setup: the ${code} "${title}" (${objective} objective${theory ? ` + ${theory} theory, answer 2` : ""}, ${minutes} minutes), published`, async () => {
+    let b = await bankOf(code);
+    if (!b.bankId) { const r = await apiSend(p, "POST", "/exam/banks", { courseId: crs.course.id, topics: ["Walkthrough"], reviewRequired: false }); if (r.status !== 201) throw new Error(`bank ${r.status} ${r.body?.message}`); b = await bankOf(code); }
+    const bank = await body(`/exam/banks/${b.bankId}`); const topicId = bank.topics[0].id; const theoryIds = [];
+    for (let i = bank.counts.approved + 1; i <= objective; i++) {
+      const r = await apiSend(p, "POST", `/exam/banks/${b.bankId}/questions`, { type: "SINGLE", text: `Test question ${i}: which number is ${i} more than one?`, options: [{ id: null, text: `${i + 1}`, correct: true }, { id: null, text: `${i + 2}`, correct: false }, { id: null, text: `${i + 3}`, correct: false }, { id: null, text: `${i + 4}`, correct: false }], topicId, difficulty: "EASY", marks: 1, markingGuide: null, guideNote: null });
+      if (r.status !== 201) throw new Error(`question ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
+    }
+    for (let i = 1; i <= theory; i++) {
+      const r = await apiSend(p, "POST", `/exam/banks/${b.bankId}/questions`, { type: "THEORY", text: `Test theory question ${i}: explain one way to walk a list and what it costs.`, options: [], topicId, difficulty: "EASY", marks: 10, markingGuide: null, guideNote: null });
+      if (r.status !== 201) throw new Error(`theory ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`); theoryIds.push(r.body.id ?? r.body.question?.id);
+    }
+    if (bank.status !== "LOCKED") await apiSend(p, "POST", `/exam/banks/${b.bankId}/lock`, { until: null });
+    if (!ex) { const r = await apiSend(p, "POST", "/exam/exams", { courseId: crs.course.id, semesterId: null, mode: "CBT" }); if (r.status !== 201) throw new Error(`exam ${r.status} ${r.body?.message}`); ex = r.body; }
+    let r = await apiSend(p, "PUT", `/exam/exams/${ex.id}`, { title, durationMinutes: minutes, shuffleQuestions: true, shuffleOptions: true, instructions: "", rules: [{ topicId, type: null, easy: objective, medium: 0, hard: 0 }], theory: { questionIds: theoryIds, answerCount: theory ? 2 : 1 } });
+    if (r.status !== 200) throw new Error(`exam setup ${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
+    r = await apiSend(p, "POST", `/exam/exams/${ex.id}/publish`); if (r.status !== 200) throw new Error(`publish ${r.status} ${r.body?.message}`);
+  });
+  ex = await examOf(code);
+  const all = (await body("/academic/centres")).items; const ids = centres.map((n) => all.find((c) => c.name === n).id);
+  let sl = (await slotsOf(code)).filter(live).find((x) => x.date === lagos().date && x.kind === "REGULAR");
+  if (!sl) await step(p, `Setup: the ${code} test sitting today (${centres.map((c) => c.split(" ")[0]).join(", ")}), published`, async () => {
+    const t = lagos(Math.ceil(startAt / 300_000) * 300_000);
+    const r = await apiSend(p, "POST", "/cbt/slots", { examId: ex.id, date: t.date, startTime: t.hhmm, centreIds: ids, centreMoves: [], kind: "REGULAR" });
+    if (r.status !== 201) throw new Error(`slot ${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
+    const pb = await apiSend(p, "POST", `/cbt/slots/${r.body.slot.id}/publish`); if (pb.status !== 200) throw new Error(`publish ${pb.status} ${pb.body?.message}`);
+  });
+  sl = (await slotsOf(code)).filter(live).find((x) => x.date === lagos().date && x.kind === "REGULAR");
+  console.log(`      the ${code} test sitting: ${sl.label}`);
+  await asStaff(ADE);
+  for (const cid of ids) {
+    const v = await body(`/cbt/slots/${sl.id}/centres/${cid}`);
+    if (!v.seatsConfirmed) await step(p, `Setup: Mrs Ade seats the ${code} test at ${all.find((c) => c.id === cid).name} and sends the slips`, async () => {
+      if (v.unseated.length) await apiSend(p, "POST", `/cbt/slots/${sl.id}/centres/${cid}/seat`, { roomIds: null });
+      const r = await apiSend(p, "POST", `/cbt/slots/${sl.id}/centres/${cid}/confirm`); if (r.status !== 200) throw new Error(`${r.status} ${r.body?.message}`);
+    });
+  }
+  return { exam: ex, slot: sl };
+}
+
 // ================================================================== H · exam day for CSC 201 (QA 6)
-await group("H", "Exam day for CSC 201 (CO-04 … CO-06b, X-10 … X-16, E-25 … E-31, XO-10): the hall, wrong details, wrong centre, Adeola writes, goes offline and reloads, console actions, another computer, submit; the report; the absentee; the exam officer's view", async () => {
+await group("H", "Exam day for CSC 201, or a fresh test room once its room has ended (CO-04 … CO-06b, X-10 … X-16, E-25 … E-31, XO-10): the hall, wrong details, wrong centre, Adeola writes, goes offline and reloads, console actions, another computer, submit; the report; the absentee; the exam officer's view", async () => {
   await asStaff(SEGUN);
-  const sitM = (await body("/cbt/console/sittings")).items.find((x) => x.slot.course.code === "CSC 201");
-  if (!sitM) throw new Error("no CSC 201 sitting on Mr Adeyemi's console today");
-  if (sitM.status === "ENDED") { console.log("      (the CSC 201 room already ended)"); return; }
-  if (!codes[STU.matric]?.["CSC 201"]) codes[STU.matric] = await slipCodes(STU);
-  if (!codes[ESE.matric]) await step(s, "Eseosa Edet (Akure) reads his CSC 201 slip code on his Exams page", async () => { codes[ESE.matric] = await slipCodes(ESE); });
+  const lagosRoom = (code) => body("/cbt/console/sittings").then((d) => d.items.find((x) => x.slot.course.code === code && /Lagos/.test(JSON.stringify(x.centre ?? x.slot))) ?? d.items.find((x) => x.slot.course.code === code));
+  let sitM = await lagosRoom(HX.code);
+  if (!sitM || sitM.status === "ENDED") {
+    // The day's CSC 201 room has ended (it stays for B6): exam day runs again on a fresh test room - the same paper shape, 30 minutes.
+    console.log(`      (the ${HX.code} room ${sitM ? "has ended" : "is not on the console"}: a fresh "${DAY_EXAM}" room)`);
+    // Courses all three take with no exam of their own (CSC 203, then MTH 201 for a second run the same day)
+    for (const code of ["CSC 203", "MTH 201"]) { const x = await lagosRoom(code); if (!x || x.status !== "ENDED") { HX = { code, dur: 30, fresh: true }; break; } }
+    if (!HX.fresh) throw new Error("no course left for a fresh exam day room today");
+    await testSitting({ code: HX.code, title: DAY_EXAM, minutes: HX.dur, objective: 40, theory: 3, startAt: Date.now() + 35 * 60_000, centres: [LAGOS, AKURE] });
+    await asStaff(SEGUN); sitM = await lagosRoom(HX.code);
+    if (!sitM) throw new Error(`no ${HX.code} sitting on Mr Adeyemi's console today`);
+  }
+  if (!codes[STU.matric]?.[HX.code]) codes[STU.matric] = await slipCodes(STU);
+  if (!codes[ESE.matric]?.[HX.code]) await step(s, `Eseosa Edet (Akure) reads his ${HX.code} slip code on his Exams page`, async () => { codes[ESE.matric] = await slipCodes(ESE); });
   await asStaff(SEGUN);
   let con = await body(`/cbt/console/sittings/${sitM.id}`);
   const adSeat = con.seats.find((x) => x.fullName === STU.name).seat;
-  await step(p, "Mr Adeyemi → Exam day → the CSC 201 room → Hall link (Copy link)", async () => {
-    await p.goto(`${UNI}/staff/exam-day`); await p.getByRole("link", { name: /CSC 201/ }).first().click(); await p.getByRole("heading", { name: "Hall link" }).waitFor();
+  await step(p, `Mr Adeyemi → Exam day → the ${HX.code} room → Hall link (Copy link)`, async () => {
+    await p.goto(`${UNI}/staff/exam-day`); await p.getByRole("link", { name: new RegExp(HX.code) }).first().click(); await p.getByRole("heading", { name: "Hall link" }).waitFor();
     await p.getByRole("button", { name: /Copy link|Copied/ }).click(); await p.getByRole("button", { name: "Copied" }).waitFor().catch(() => console.log("      (the clipboard is not available to the test browser)"));
   });
-  let H1 = await hallComputer("hall CSC 201");
+  // Hall computers (owner decision, 30 Nov): the console's setup code, typed on a computer by hand; the computer list; removing one.
+  // Only before the room starts (a fresh room in a regression); Adeola then writes on the computer set up by hand.
+  let handSetUp = null;
+  if ((await body(`/cbt/console/sittings/${sitM.id}`)).status === "SCHEDULED") {
+    let typed = null;
+    await step(p, "Set up a computer → a setup code (K7Q 2MX) and its countdown; New code gives another", async () => {
+      await p.getByRole("button", { name: "Set up a computer" }).click(); const d = p.getByRole("dialog", { name: /^Set up a computer in / });
+      const codeEl = d.getByTestId("setup-code"); const status = d.getByText(/Works on any number of computers for \d+:\d\d more/);
+      await status.waitFor(); const first = (await codeEl.innerText()).trim();
+      if (!/^[2-9A-Z]{3} [2-9A-Z]{3}$/.test(first)) throw new Error(`the code reads "${first}"`);
+      const t1 = await status.innerText(); await p.waitForTimeout(2500); const t2 = await status.innerText(); if (t1 === t2) throw new Error("the countdown does not move");
+      await d.getByRole("button", { name: "New code" }).click();
+      for (let i = 0; i < 20 && (await codeEl.innerText()).trim() === first; i++) await p.waitForTimeout(300);
+      typed = (await codeEl.innerText()).trim(); if (typed === first || !/^[2-9A-Z]{3} [2-9A-Z]{3}$/.test(typed)) throw new Error("New code did not give another code");
+      console.log(`      two codes, ${t2.replace(/ \(until.*/, "")}`); await p.keyboard.press("Escape"); await d.waitFor({ state: "hidden" });
+    });
+    const bare = await hallComputer(`hall ${HX.code}`, { manual: true });
+    await step(bare.h, "Negative - a computer that is not set up opens the hall link: This computer is not set up for this room, no sign-in form; signing in with only the room link is refused (403 computer_not_set_up)", async () => {
+      await bare.h.goto(hallUrl(con.hallLink, adSeat)); await bare.h.getByRole("heading", { name: "This computer is not set up for this room" }).waitFor();
+      if (await bare.h.getByLabel("Matric number").count()) throw new Error("a sign-in form shows on a computer that is not set up");
+      const hallKey = new URL(hallUrl(con.hallLink)).searchParams.get("room");
+      const r = await bare.h.evaluate(async ([k, m, c]) => { const x = await fetch("/api/v1/cbt/hall/sign-in", { method: "POST", credentials: "omit", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hallKey: k, matricNumber: m, slipCode: c, seat: null, deviceId: "walkthrough" }) }); return { status: x.status, body: await x.json().catch(() => null) }; }, [hallKey, STU.matric, codes[STU.matric][HX.code]]);
+      console.log(`      sign-in without a set-up computer → ${r.status} ${r.body?.error}: ${r.body?.message}`);
+      if (r.status !== 403 || r.body?.error !== "computer_not_set_up") throw new Error(`${r.status} ${r.body?.error}`);
+    });
+    await step(bare.h, `Set up this computer by hand: the console's code and seat ${adSeat} → the sign-in form`, async () => {
+      await bare.h.getByLabel("Setup code").fill(typed); const seatBox = bare.h.getByLabel("Seat on this computer (optional)");
+      if (!(await seatBox.inputValue())) await seatBox.fill(adSeat);
+      await bare.h.getByRole("button", { name: "Set up this computer" }).click(); await bare.h.getByRole("heading", { name: "Sign in to your exam" }).waitFor();
+    });
+    handSetUp = bare;
+    const spare = await hallComputer("hall (spare computer)");
+    await step(spare.h, "A spare computer at A-20 is set up too (the dev code)", async () => {
+      await spare.h.goto(hallUrl(con.hallLink, "A-20")); await spare.h.getByRole("heading", { name: "Sign in to your exam" }).waitFor();
+    });
+    await step(p, `See computers → ${adSeat} and A-20, nobody writing; Remove A-20 (Screen flickering) → it leaves the list`, async () => {
+      await p.bringToFront(); await p.getByRole("button", { name: "See computers" }).click(); const d = p.getByRole("dialog", { name: /^Computers in / });
+      await d.getByText(adSeat, { exact: true }).first().waitFor(); const row = d.getByRole("listitem").filter({ hasText: "A-20" }).first(); await row.waitFor();
+      await row.getByRole("button", { name: "Remove" }).click(); await d.getByLabel("Why? (optional)").fill("Screen flickering");
+      await d.getByRole("button", { name: "Remove computer" }).click(); await d.getByRole("listitem").filter({ hasText: "A-20" }).waitFor({ state: "detached", timeout: 15_000 });
+      await p.keyboard.press("Escape"); await d.waitFor({ state: "hidden" });
+    });
+    await step(spare.h, "Negative - the removed computer, reloaded: the set-up screen with The invigilator removed this computer…", async () => {
+      await spare.h.bringToFront(); await spare.h.reload(); await spare.h.getByRole("heading", { name: "This computer is not set up for this room" }).waitFor({ timeout: 30_000 });
+      await spare.h.getByText(/The invigilator removed this computer from the room/).first().waitFor();
+    });
+    await spare.c.close(); halls.splice(halls.indexOf(spare.c), 1);
+  }
+  let H1 = handSetUp ?? await hallComputer(`hall ${HX.code}`);
   const h = () => H1.h;
-  await step(h(), "X-10 · the hall computer opens the link: CSC 201, Lagos (Ikeja) and the room, the sign-in form", async () => {
-    await h().goto(hallUrl(con.hallLink, adSeat)); await h().getByRole("heading", { name: "Sign in to your exam" }).waitFor(); await h().getByText(/CSC 201/).first().waitFor();
+  await step(h(), `X-10 · the hall computer opens the link: ${HX.code}, Lagos (Ikeja) and the room, the sign-in form`, async () => {
+    await h().goto(hallUrl(con.hallLink, adSeat)); await h().getByRole("heading", { name: "Sign in to your exam" }).waitFor(); await h().getByText(new RegExp(HX.code)).first().waitFor();
   });
   await step(h(), "Negative - a wrong slip code → That matric number and slip code do not match. Check your slip, or ask the invigilator.", async () => {
-    const wrong = codes[STU.matric]["CSC 201"].startsWith("Z") ? "Y22-222" : "Z22-222";
+    const wrong = codes[STU.matric][HX.code].startsWith("Z") ? "Y22-222" : "Z22-222";
     await hallSignIn(h(), STU.matric, wrong); await h().getByText("That matric number and slip code do not match. Check your slip, or ask the invigilator.").waitFor();
   });
-  if (codes[ESE.matric]?.["CSC 201"]) await step(h(), "Negative - E-29 · Eseosa (booked at Akure) at the Lagos hall → You are booked at Akure Study Centre … only the exams unit can move you.", async () => {
-    await hallSignIn(h(), ESE.matric, codes[ESE.matric]["CSC 201"]); await h().getByText(/You are booked at Akure Study Centre .+ only the exams unit can move you\./).waitFor();
+  if (codes[ESE.matric]?.[HX.code]) await step(h(), "Negative - E-29 · Eseosa (booked at Akure) at the Lagos hall → You are booked at Akure Study Centre … only the exams unit can move you.", async () => {
+    await hallSignIn(h(), ESE.matric, codes[ESE.matric][HX.code]); await h().getByText(/You are booked at Akure Study Centre .+ only the exams unit can move you\./).waitFor();
   });
-  await step(h(), "Adeola signs in with her CSC 201 slip code → You are signed in, Adeola · Your paper (43 questions: 40 + 3 theory shown) is downloaded and saved on this computer", async () => {
-    await h().getByLabel("Matric number").fill(""); await hallSignIn(h(), STU.matric, codes[STU.matric]["CSC 201"]);
+  await step(h(), `Adeola signs in with her ${HX.code} slip code → You are signed in, Adeola · Your paper (43 questions: 40 + 3 theory shown) is downloaded and saved on this computer`, async () => {
+    await h().getByLabel("Matric number").fill(""); await hallSignIn(h(), STU.matric, codes[STU.matric][HX.code]);
     await h().getByRole("heading", { name: "You are signed in, Adeola" }).or(h().getByRole("heading", { name: /^Question \d+$/ })).first().waitFor({ timeout: 30_000 });
     if (await h().getByRole("heading", { name: "You are signed in, Adeola" }).count()) await h().getByText(/Your paper \(43 questions\) is downloaded/).waitFor(); // 40 objective + the 3 theory questions shown (answer 2)
     else console.log("      (the room is already running: she carries on)");
@@ -1241,11 +1351,11 @@ await group("H", "Exam day for CSC 201 (CO-04 … CO-06b, X-10 … X-16, E-25 �
   if ((await body(`/cbt/console/sittings/${sitM.id}`)).status === "SCHEDULED") {
     await step(p, "CO-04 · the console: tiles and every seat; Adeola's seat Signed in; Start the exam → the confirm says who is not here → Start now", async () => {
       await p.bringToFront(); await p.reload(); await p.getByRole("button", { name: new RegExp(`^${adSeat}`) }).filter({ hasText: "Signed in" }).waitFor({ timeout: 20_000 });
-      await p.getByRole("button", { name: "Start the exam" }).click(); await p.getByRole("dialog").getByText(/not here/).waitFor(); await dialogOk(p, "Start CSC 201 with a candidate missing");
+      await p.getByRole("button", { name: "Start the exam" }).click(); await p.getByRole("dialog").getByText(/not here/).waitFor(); await dialogOk(p, `Start ${HX.code} with a candidate missing`);
       await p.getByRole("dialog").getByRole("button", { name: "Start now" }).click(); await p.getByText("Running").first().waitFor();
     });
     await step(h(), "Within seconds the hall shows Question 1 and the server's clock counts down", async () => {
-      await h().bringToFront(); await h().getByRole("heading", { name: "Question 1" }).waitFor({ timeout: 30_000 }); const t = await timeLeft(h()); console.log(`      ${t} s left`); if (t < 80 * 60) throw new Error("the clock is off");
+      await h().bringToFront(); await h().getByRole("heading", { name: "Question 1" }).waitFor({ timeout: 30_000 }); const t = await timeLeft(h()); console.log(`      ${t} s left`); if (t < (HX.dur - 10) * 60) throw new Error("the clock is off");
     });
   }
   const notAnswered = () => h().getByRole("complementary", { name: "Questions" }).getByRole("button", { name: /^Question ([1-9]|[1-3]\d|40), not answered/ }).first();
@@ -1282,7 +1392,7 @@ await group("H", "Exam day for CSC 201 (CO-04 … CO-06b, X-10 … X-16, E-25 �
     await h().bringToFront(); const before = (await navCounts(h())).answered;
     await h().reload().catch((e) => { throw new Error(`the reload while offline failed: ${String(e).split("\n")[0]}`); });
     await h().getByRole("heading", { name: "Welcome back, Adeola" }).waitFor({ timeout: 30_000 }); await shot(h(), "E-30 reload offline - Welcome back");
-    await hallSignIn(h(), STU.matric, codes[STU.matric]["CSC 201"], { carryOn: true }); await h().getByRole("heading", { name: /^Question \d+$/ }).waitFor({ timeout: 20_000 });
+    await hallSignIn(h(), STU.matric, codes[STU.matric][HX.code], { carryOn: true }); await h().getByRole("heading", { name: /^Question \d+$/ }).waitFor({ timeout: 20_000 });
     const n = await navCounts(h()); console.log(`      after the reload: ${n.answered} answered (before ${before}), ${n.flagged} flagged; on ${await h().getByRole("heading", { name: /^Question \d+$/ }).innerText()}`);
     if (n.answered !== before || n.flagged !== 2) throw new Error("answers or flags lost on the reload");
   });
@@ -1330,9 +1440,9 @@ await group("H", "Exam day for CSC 201 (CO-04 … CO-06b, X-10 … X-16, E-25 �
     await h().bringToFront(); await h().getByText(/You signed in on another computer/).waitFor({ timeout: 40_000 });
   }, { allow: [/^401 POST \/api\/v1\/cbt\/hall\/sync/] }); // the old computer's sync is refused with 401 token_revoked (contract): that is how it learns
   await H1.c.close(); halls.splice(halls.indexOf(H1.c), 1);
-  H1 = await hallComputer("hall CSC 201 (another computer)");
+  H1 = await hallComputer(`hall ${HX.code} (another computer)`);
   await step(h(), `Another computer at ${newSeat}: she signs in → her answers and both flags are back; her clock waited for her`, async () => {
-    await h().goto(hallUrl(con.hallLink, newSeat)); await hallSignIn(h(), STU.matric, codes[STU.matric]["CSC 201"]);
+    await h().goto(hallUrl(con.hallLink, newSeat)); await hallSignIn(h(), STU.matric, codes[STU.matric][HX.code]);
     await h().getByRole("heading", { name: /^Question \d+$/ }).waitFor({ timeout: 30_000 });
     const n = await navCounts(h()); console.log(`      another computer: ${n.answered} answered, ${n.flagged} flagged · ${(await hallText(h())).match(/Welcome back[^.]*\.[^.]*\./)?.[0] ?? ""}`);
     if (n.answered !== A0 + 5 || n.flagged !== 2) throw new Error(`${n.answered} answered and ${n.flagged} flagged on the other computer`);
@@ -1348,9 +1458,9 @@ await group("H", "Exam day for CSC 201 (CO-04 … CO-06b, X-10 … X-16, E-25 �
     await h().getByRole("heading", { name: "Exam submitted" }).waitFor({ timeout: 30_000 });
     const m = await waitEmail(STU.email, t0, (e) => /receipt|submitted/i.test(e.subject), { timeout: 90_000 }); console.log(`      "${m.subject}" (${m.status})`);
   });
-  await step(h(), "Negative - signing in again → You have already submitted CSC 201. Your receipt is CBT-…", async () => {
-    await h().reload(); await h().getByRole("heading", { name: "Sign in to your exam" }).waitFor(); await hallSignIn(h(), STU.matric, codes[STU.matric]["CSC 201"]);
-    await h().getByText(/You have already submitted CSC 201\. Your receipt is CBT-/).waitFor();
+  await step(h(), `Negative - signing in again → You have already submitted ${HX.code}. Your receipt is CBT-…`, async () => {
+    await h().reload(); await h().getByRole("heading", { name: "Sign in to your exam" }).waitFor(); await hallSignIn(h(), STU.matric, codes[STU.matric][HX.code]);
+    await h().getByText(new RegExp(`You have already submitted ${HX.code}\\. Your receipt is CBT-`)).waitFor();
   });
   await asStaff(KAYODE);
   await step(p, "XO-10 · Mr Ojo → Exam day: every centre's room live (writing, offline, submitted, last sync)", async () => {
@@ -1372,7 +1482,7 @@ await group("H", "Exam day for CSC 201 (CO-04 … CO-06b, X-10 … X-16, E-25 �
     if (!pdfH.head.startsWith("%PDF") || !/^seat,matric_number,name,state,answered/.test(csv.head)) throw new Error("the report files are not right");
   });
   await asStaff(ADE);
-  const akr = (await body("/cbt/console/sittings")).items.find((x) => x.slot.course.code === "CSC 201" && x.centre?.name === AKURE || (x.slot.course.code === "CSC 201" && /Akure/.test(JSON.stringify(x.centre))));
+  const akr = (await body("/cbt/console/sittings")).items.find((x) => x.slot.course.code === HX.code && x.centre?.name === AKURE || (x.slot.course.code === HX.code && /Akure/.test(JSON.stringify(x.centre))));
   if (akr && akr.status !== "ENDED") await step(p, "Mrs Ade (coordinator) runs the Akure room: start with Eseosa missing, end it → Eseosa Absent", async () => {
     await p.goto(`${UNI}/staff/exam-day/${akr.id}`);
     if (await p.getByRole("button", { name: "Start the exam" }).count()) { await p.getByRole("button", { name: "Start the exam" }).click(); await p.getByRole("dialog").getByRole("button", { name: "Start now" }).click(); await p.getByText("Running").first().waitFor(); }
@@ -1387,63 +1497,26 @@ await group("H", "Exam day for CSC 201 (CO-04 … CO-06b, X-10 … X-16, E-25 �
 // arrival is checked here on a 10-minute MTH 211 test exam at Lagos (set up through the API: the screens for that were checked above).
 const LATE_EXAM = "Test – late sync";
 await group("R", "Time up offline and the answers arriving afterwards (X-16b, CO-06b): a 10-minute MTH 211 test at Lagos; Tolu times up offline, the room ends with his answers waiting, they arrive", async () => {
-  await asStaff(ADMIN);
-  const mth = (await body("/academic/staffing")).courses.find((c) => c.course.code === "MTH 211");
-  if (mth.examOfficer?.fullName !== KAYODE.name) await step(p, "Setup: Mr Ojo is MTH 211's exam officer (for the test)", async () => {
-    const kid = (await people(KAYODE.email))[0].id;
-    const r = await apiSend(p, "PUT", `/academic/staffing/courses/${mth.course.id}`, { sessionId: null, lecturerId: mth.lecturer?.id ?? null, facilitators: (mth.facilitators ?? []).map((f) => ({ centreId: f.centreId, userId: f.user.id })), examOfficerId: kid, notify: false });
-    if (r.status !== 200) throw new Error(`${r.status} ${r.body?.message}`);
-  });
-  await asStaff(KAYODE);
-  let ex = await examOf("MTH 211");
-  if (!ex || ex.status === "DRAFT") await step(p, `Setup: the MTH 211 "${LATE_EXAM}" (a small locked bank, 3 questions, 10 minutes), published`, async () => {
-    let b = await bankOf("MTH 211");
-    if (!b.bankId) { const r = await apiSend(p, "POST", "/exam/banks", { courseId: mth.course.id, topics: ["Vectors"], reviewRequired: false }); if (r.status !== 201) throw new Error(`bank ${r.status} ${r.body?.message}`); b = await bankOf("MTH 211"); }
-    const bank = await body(`/exam/banks/${b.bankId}`);
-    if (bank.counts.approved < 3) for (let i = 1; i <= 3; i++) {
-      const r = await apiSend(p, "POST", `/exam/banks/${b.bankId}/questions`, { type: "SINGLE", text: `Test question ${i}: which vector has length ${i + 1}?`, options: [{ id: null, text: `(${i + 1}, 0)`, correct: true }, { id: null, text: `(${i}, ${i})`, correct: false }, { id: null, text: "(0, 0)", correct: false }], topicId: bank.topics[0].id, difficulty: "EASY", marks: 1, markingGuide: null, guideNote: null });
-      if (r.status !== 201) throw new Error(`question ${r.status} ${r.body?.message}`);
-    }
-    if (bank.status !== "LOCKED") await apiSend(p, "POST", `/exam/banks/${b.bankId}/lock`, { until: null });
-    if (!ex) { const r = await apiSend(p, "POST", "/exam/exams", { courseId: mth.course.id, semesterId: null, mode: "CBT" }); if (r.status !== 201) throw new Error(`exam ${r.status} ${r.body?.message}`); ex = r.body; }
-    let r = await apiSend(p, "PUT", `/exam/exams/${ex.id}`, { title: LATE_EXAM, durationMinutes: 10, shuffleQuestions: true, shuffleOptions: true, instructions: "", rules: [{ topicId: bank.topics[0].id, type: null, easy: 3, medium: 0, hard: 0 }], theory: { questionIds: [], answerCount: 1 } });
-    if (r.status !== 200) throw new Error(`exam setup ${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
-    r = await apiSend(p, "POST", `/exam/exams/${ex.id}/publish`); if (r.status !== 200) throw new Error(`publish ${r.status} ${r.body?.message}`);
-    await p.goto(`${UNI}/staff/exams/${ex.id}`);
-  });
-  ex = await examOf("MTH 211");
-  const lag = (await body("/academic/centres")).items.find((c) => c.name === LAGOS);
-  let sl = (await slotsOf("MTH 211")).filter(live).find((s) => s.date === lagos().date);
-  if (!sl) await step(p, "Setup: the MTH 211 test sitting today at Lagos after the CSC 201 room's slot, published", async () => {
-    const main = (await slotsOf("CSC 201")).filter(live).find((s) => s.kind === "REGULAR");
-    const at = Math.max(Date.parse(main.endsAt) + 5 * 60_000, Date.now() + 10 * 60_000); const t = { ...lagos(Math.ceil(at / 300_000) * 300_000) };
-    const r = await apiSend(p, "POST", "/cbt/slots", { examId: ex.id, date: t.date, startTime: t.hhmm, centreIds: [lag.id], centreMoves: [], kind: "REGULAR" });
-    if (r.status !== 201) throw new Error(`slot ${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
-    const pb = await apiSend(p, "POST", `/cbt/slots/${r.body.slot.id}/publish`); if (pb.status !== 200) throw new Error(`publish ${pb.status} ${pb.body?.message}`);
-    await p.goto(`${UNI}/staff/exam-timetable/${r.body.slot.id}`);
-  });
-  sl = (await slotsOf("MTH 211")).filter(live).find((s) => s.date === lagos().date);
-  console.log(`      the MTH 211 test sitting: ${sl.label}`);
-  await asStaff(ADE);
-  const v = await body(`/cbt/slots/${sl.id}/centres/${lag.id}`);
-  if (!v.seatsConfirmed) await step(p, "Setup: Mrs Ade seats the MTH 211 test and sends the slips", async () => {
-    if (v.unseated.length) await apiSend(p, "POST", `/cbt/slots/${sl.id}/centres/${lag.id}/seat`, { roomIds: null });
-    const r = await apiSend(p, "POST", `/cbt/slots/${sl.id}/centres/${lag.id}/confirm`); if (r.status !== 200) throw new Error(`${r.status} ${r.body?.message}`);
-    await p.goto(`${UNI}/staff/exam-seats/${sl.id}/${lag.id}`);
-  });
-  await step(s, "Tolu reads his MTH 211 slip code on his Exams page", async () => { codes[TOLU.matric] = await slipCodes(TOLU); if (!codes[TOLU.matric]["MTH 211"]) throw new Error("no MTH 211 slip code"); });
+  // MTH 211 while its test is still to come; once it has run, a fresh 10-minute test on CSC 205 starting 5 minutes after the exam day slot
   await asStaff(SEGUN);
-  const sit = (await body("/cbt/console/sittings")).items.find((x) => x.slot.course.code === "MTH 211");
-  if (sit.status === "ENDED") { console.log("      (the MTH 211 test already ran)"); return; }
+  const todays = (await body("/cbt/console/sittings")).items;
+  RC = ["MTH 211", "CSC 205"].find((c) => !todays.some((x) => x.slot.course.code === c && x.status === "ENDED")) ?? "MTH 211";
+  await asStaff(KAYODE);
+  const hs = (await slotsOf(HX.code)).filter(live).filter((x) => x.kind === "REGULAR").sort((x, y) => Date.parse(y.startsAt) - Date.parse(x.startsAt))[0];
+  const { slot: sl } = await testSitting({ code: RC, title: LATE_EXAM, minutes: 10, objective: 3, theory: 0, startAt: Math.max(hs ? Date.parse(hs.endsAt) + 5 * 60_000 : 0, Date.now() + 10 * 60_000), centres: [LAGOS] });
+  await step(s, `Tolu reads his ${RC} slip code on his Exams page`, async () => { codes[TOLU.matric] = await slipCodes(TOLU); if (!codes[TOLU.matric][RC]) throw new Error(`no ${RC} slip code`); });
+  await asStaff(SEGUN);
+  const sit = (await body("/cbt/console/sittings")).items.find((x) => x.slot.course.code === RC);
+  if (sit.status === "ENDED") { console.log(`      (the ${RC} test already ran)`); return; }
   const con = await body(`/cbt/console/sittings/${sit.id}`);
-  await step(p, "Mr Adeyemi opens the MTH 211 test room's console", async () => { await p.goto(`${UNI}/staff/exam-day/${sit.id}`); await p.getByRole("heading", { name: "Hall link" }).waitFor(); });
+  await step(p, `Mr Adeyemi opens the ${RC} test room's console`, async () => { await p.goto(`${UNI}/staff/exam-day/${sit.id}`); await p.getByRole("heading", { name: "Hall link" }).waitFor(); });
   const T = await hallComputer("hall late sync");
   { // Sign-in opens ODEL_CBT_SIGN_IN_OPENS_MINUTES (60) before the start: wait for it, as the candidate would
     const opens = Date.parse(sl.startsAt) - 60 * 60_000 + 20_000;
     if (Date.now() < opens) { console.log(`      waiting ${Math.ceil((opens - Date.now()) / 1000)} s for sign-in to open`); await T.h.waitForTimeout(opens - Date.now()); await T.h.reload(); }
   }
-  await step(T.h, "The hall computer: Tolu signs in to the MTH 211 test", async () => {
-    await T.h.goto(hallUrl(con.hallLink, con.seats.find((x) => x.fullName === TOLU.name).seat)); await hallSignIn(T.h, TOLU.matric, codes[TOLU.matric]["MTH 211"]);
+  await step(T.h, `The hall computer: Tolu signs in to the ${RC} test`, async () => {
+    await T.h.goto(hallUrl(con.hallLink, con.seats.find((x) => x.fullName === TOLU.name).seat)); await hallSignIn(T.h, TOLU.matric, codes[TOLU.matric][RC]);
     await T.h.getByText("Waiting for the invigilator to start…").waitFor({ timeout: 30_000 });
   });
   { const w = Date.parse(sl.startsAt) - 30 * 60_000 - Date.now(); if (w > 0) { await p.bringToFront(); await idle(w + 5000, "until the room may start (30 minutes before its time)"); } }
