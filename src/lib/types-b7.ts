@@ -275,7 +275,8 @@ export interface CbtCentre {
 export interface SeatFault {
   seat: string;
   note?: string | null;
-  reportedAt: string;
+  /** Absent for a seat put out of service before B7 (no fault record). */
+  reportedAt?: string;
   reportedBy?: string | null;
   backBy?: string | null;
   fixedOn?: string | null;

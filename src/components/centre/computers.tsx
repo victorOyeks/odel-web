@@ -205,7 +205,10 @@ export function ComputersView({ rooms, canWrite }: { rooms: RoomInfo[]; canWrite
             title={dlg?.kind === "fix" ? `Put ${dlg.seat} back in service` : "Back in service"}
             description={(() => {
               const f = dlg?.kind === "fix" ? cur.faults.find((x) => x.seat === dlg.seat) : null;
-              return f ? `${cur.room.name} · reported ${f.reportedAt.slice(0, 10)}${f.reportedBy ? ` by ${f.reportedBy}` : ""}${f.note ? ` · ${f.note}` : ""}` : cur.room.name;
+              if (!f) return cur.room.name;
+              // A seat put out of service before B7 kept no fault record: no date, no name.
+              const reported = f.reportedAt ? ` · reported ${f.reportedAt.slice(0, 10)}${f.reportedBy ? ` by ${f.reportedBy}` : ""}` : "";
+              return `${cur.room.name}${reported}${f.note ? ` · ${f.note}` : ""}`;
             })()}
             busy={act.busy === "fix"}
             onSubmit={async () => {
