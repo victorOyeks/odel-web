@@ -856,7 +856,9 @@ await group("T", "In-person sessions at Lagos (Ikeja) (CD-05 … CD-05c): Saturd
   await step(p, `CD-05b · Saturday's ${TUTORIAL} (${sat}, 10:00–12:00, Hall B, Mr Dele Ojo) is on In person (added now if there is none still to run): Tutorial added · n students told`, async () => {
     await p.goto(`${UNI}/staff/centre/sessions?${lag}`); await p.getByRole("heading", { name: /In person at Lagos/ }).waitFor();
     const t = await tutorial();
-    if (t && !t.saved && t.when !== "PAST") { console.log(`      kept: ${t.label} · ${t.expected} on the list`); return; }
+    if (t && !t.saved && t.when === "UPCOMING" && !t.checkIn.checkedIn) { console.log(`      kept: ${t.label} · ${t.expected} on the list`); return; }
+    // One a stopped run left half done (moved to now, check-in started, register not saved) is cancelled, quietly.
+    if (t && !t.saved && t.when !== "PAST") await apiSend(p, "POST", `/centre/sessions/${t.id}/cancel`, { reason: "Test – a walkthrough run stopped part-way", tellStudents: false });
     await p.getByRole("button", { name: "Add a session" }).click(); const d = p.getByRole("dialog", { name: "Add an in-person session" }); await d.waitFor();
     await sessionForm(d, { course: /^MTH 211/, title: TUTORIAL, room: /^Hall B/, date: sat, start: "10:00", end: "12:00", facilitator: "Mr Dele Ojo" });
     await dialogOk(p, "Add the MTH 211 revision tutorial");
