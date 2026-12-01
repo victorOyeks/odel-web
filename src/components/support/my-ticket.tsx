@@ -47,7 +47,7 @@ export function MyTicket({ initial, base, flash }: { initial: Ticket; base: stri
         <div className="flex flex-wrap items-center gap-3">
           <TicketStatusBadge t={t} />
           <ClockLabel t={t} />
-          {t.who ? <span className="text-body text-ink-2">{t.who}</span> : null}
+          {t.who && t.who !== t.statusLabel ? <span className="text-body text-ink-2">{t.who}</span> : null}
         </div>
       </div>
 

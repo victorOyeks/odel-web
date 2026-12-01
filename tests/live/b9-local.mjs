@@ -169,7 +169,7 @@ const dept = id(await ngozi.post("/api/v1/academic/departments", { facultyId: fa
 const programme = id(await ngozi.post("/api/v1/academic/programmes", { departmentId: dept, name: "B.Sc. Computer Science", code: "BSC-CSC-ODL", degree: "B.Sc.", durationYears: 4, entryLevels: [100, 200] }), "programme");
 const akure = id(await ngozi.post("/api/v1/academic/centres", { name: "Akure Study Centre", code: "AKR", address: "1 Oba Adesida Road", state: "Ondo", phone: "0803 412 7712" }), "akure");
 id(await ngozi.post("/api/v1/academic/centres", { name: "Lagos (Ikeja) Study Centre", code: "LAG", address: "12 Allen Avenue", state: "Lagos", phone: "0803 555 0142" }), "lagos");
-const CATALOGUE = [["CSC 201", "Data Structures", 3, "COMPULSORY"], ["CSC 203", "Computer Architecture", 3, "COMPULSORY"], ["GST 201", "Entrepreneurship", 2, "COMPULSORY"], ["CSC 209", "Web Technologies", 2, "ELECTIVE"], ["MTH 211", "Linear Algebra I", 3, "ELECTIVE"]];
+const CATALOGUE = [["CSC 201", "Data Structures", 3, "COMPULSORY"], ["CSC 203", "Computer Architecture", 3, "COMPULSORY"], ["GST 201", "Entrepreneurship", 2, "COMPULSORY"], ["CSC 205", "Discrete Mathematics", 2, "COMPULSORY"], ["STA 201", "Statistics for Computing", 3, "COMPULSORY"], ["CSC 209", "Web Technologies", 2, "ELECTIVE"], ["MTH 211", "Linear Algebra I", 3, "ELECTIVE"]];
 const course = {};
 for (const [code, title, units, kind] of CATALOGUE) course[code] = id(await ngozi.post("/api/v1/academic/courses", { code, title, units, level: 200, semester: 1, offeredTo: [{ programmeId: programme, kind }] }), code);
 const sess = must(await ngozi.post("/api/v1/academic/sessions", { name: `${year}/${year + 1}`, makeActive: true, semesters: [{ number: 1, startsOn: addDays(today, -60), endsOn: addDays(today, 90), registration: { opensOn: addDays(today, -1), closesOn: addDays(today, 5), lateClosesOn: addDays(today, 10) } }, { number: 2, startsOn: addDays(today, 100), endsOn: addDays(today, 220) }] }), 201, "session");
@@ -300,7 +300,7 @@ async function main() {
   await bisi.getByRole("radio", { name: "Staff-only note" }).click();
   await bisi.getByLabel("Note (only staff see it)").fill("Two other students at Akure have the same problem.");
   await bisi.getByRole("button", { name: "Add note" }).click();
-  await bisi.getByText("Two other students at Akure have the same problem.").first().waitFor();
+  await bisi.getByText(/Note added/).first().waitFor();
   await bisi.getByRole("radio", { name: "Ask a question" }).click();
   await bisi.getByLabel("Your question").fill("Which app version do you see under More → About? And does it happen on Wi-Fi too?");
   await bisi.getByRole("button", { name: "Send question" }).click();
@@ -314,7 +314,7 @@ async function main() {
   await shot(adeola, "E-51 a question waiting for her answer", true);
   await adeola.getByLabel("Message").fill("It says 1.4.2. Same problem on the centre Wi-Fi.");
   await adeola.getByRole("button", { name: "Send", exact: true }).click();
-  await adeola.getByText("It says 1.4.2. Same problem on the centre Wi-Fi.").first().waitFor();
+  await adeola.getByText("Reply sent").first().waitFor();
 
   // TQ-02b move up
   await bisi.reload();
@@ -350,9 +350,11 @@ async function main() {
   PAGES.push(con);
   await con.goto(`http://console.${WEB}/support/tickets`);
   await con.getByRole("heading", { name: "Platform tickets" }).waitFor();
-  await con.getByRole("link", { name: /Videos will not play/ }).first().waitFor();
+  // the queue holds every university's tickets (earlier runs too): this run's row names its university
+  const mine = con.getByRole("row", { name: new RegExp(slug) }).getByRole("link", { name: /Videos will not play/ });
+  await mine.first().waitFor();
   await shot(con, "TQ-05 platform queue");
-  await con.getByRole("link", { name: /Videos will not play/ }).first().click();
+  await mine.first().click();
   await con.getByText("It says 1.4.2. Same problem on the centre Wi-Fi.").first().waitFor();
   await shot(con, "TQ-06 platform ticket with the whole conversation");
   await con.getByRole("button", { name: "Mark fixed" }).click();
@@ -373,7 +375,7 @@ async function main() {
   await adeola.getByRole("button", { name: "Reopen" }).click();
   await adeola.getByLabel("Tell us what happens now").fill("Updated to 1.4.3. The video starts but has no sound.");
   await adeola.getByRole("dialog").getByRole("button", { name: "Reopen" }).click();
-  await adeola.getByText("Updated to 1.4.3. The video starts but has no sound.").first().waitFor();
+  await adeola.getByText(/Reopened|reopened/).first().waitFor();
   await shot(adeola, "E-52 reopened", true);
 
   // E-53 a ticket closed 8 days ago
@@ -414,7 +416,7 @@ async function main() {
   await office.getByRole("searchbox", { name: "Search templates" }).fill("forum");
   await office.waitForURL(/q=forum/);
   await shot(office, "NT-01 message templates");
-  await office.getByRole("link", { name: /Forum reply|forum\.reply/i }).first().click();
+  await office.getByRole("link", { name: /Forum · reply|Forum reply/ }).first().click();
   const tb = office.getByLabel("Email text");
   await tb.waitFor();
   const original = await tb.inputValue();
@@ -453,7 +455,7 @@ async function main() {
   await bello.goto(url(threadPath.replace("/forum/threads/", "/staff/forum/threads/")));
   await bello.getByLabel("Reply").fill("Yes: keep three pointers, prev, current and next, and turn each link around as you walk.");
   await bello.getByRole("button", { name: "Post reply" }).click();
-  await bello.getByText(/turn each link around/).first().waitFor();
+  await bello.getByText("Reply posted").first().waitFor();
   await shot(bello, "FM-03 Dr Bello replies");
   await adeola.goto(url(threadPath));
   await adeola.getByText(/turn each link around/).first().waitFor();

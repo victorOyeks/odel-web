@@ -73,7 +73,7 @@ export function StaffTicket({ initial, api, categories, people, meId }: { initia
           <div className="flex flex-wrap items-center gap-3">
             <TicketStatusBadge t={t} />
             <ClockLabel t={t} />
-            {t.who ? <span className="text-body text-ink-2">{t.who}</span> : null}
+            {t.who && t.who !== t.statusLabel ? <span className="text-body text-ink-2">{t.who}</span> : null}
           </div>
         </div>
         <div className="flex flex-wrap gap-3">
