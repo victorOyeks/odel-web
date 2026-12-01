@@ -7,7 +7,7 @@ import { Banner } from "@/components/ui/banner";
 import { Icon } from "@/components/ui/icon";
 import { TabLinks } from "@/components/ui/nav-bits";
 
-export function StudentResultsTabs({ active }: { active: "semester" | "history" | "progress" }) {
+export function StudentResultsTabs({ active }: { active: "semester" | "history" | "progress" | "transcripts" }) {
   return (
     <TabLinks
       label="Results"
@@ -16,6 +16,7 @@ export function StudentResultsTabs({ active }: { active: "semester" | "history" 
         { key: "semester", label: "This semester", href: "/results" },
         { key: "history", label: "CGPA history", href: "/results/history" },
         { key: "progress", label: "Progress", href: "/results/progress" },
+        { key: "transcripts", label: "Transcripts", href: "/results/transcripts" },
       ]}
     />
   );

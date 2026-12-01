@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { apiGet } from "@/lib/api/server";
 import { expectSession } from "@/lib/guard";
 import type { Broadsheet, Inbox, ResultsSettings, SheetList } from "@/lib/types-b6";
+import type { Structure } from "@/lib/types-b1";
+import { DownloadButton } from "@/components/b7/client-bits";
 import { gp, GRADE_TONE, SHEET_TONE } from "@/lib/b6";
 import { activeRole } from "@/components/staff-b2/reg-tabs";
 import { PageHeader } from "@/components/shell/page-header";
@@ -19,20 +21,24 @@ import { Flash } from "@/components/results/flash";
 export const metadata: Metadata = { title: "Broadsheet" };
 const SIZE = 25;
 
-/** RS-09 department broadsheet (HOD: approve or return the department) · RS-09c final level with graduation · RS-09d read-only. */
+/** RS-09 department broadsheet (HOD: approve or return the department) · RS-09c final level with graduation · RS-09d read-only · B10: one programme, as Excel and PDF. */
 export default async function BroadsheetPage({ searchParams }: PageProps<"/staff/results/broadsheet">) {
   const sp = await searchParams;
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
   const role = await activeRole();
-  const sheets = await apiGet<SheetList>("/results/sheets").then(expectSession);
+  const [sheets, structure] = await Promise.all([apiGet<SheetList>("/results/sheets").then(expectSession), apiGet<Structure>("/academic/structure")]);
   const depts = sheets.ok ? [...new Map(sheets.data.items.filter((s) => s.department).map((s) => [s.department!.id, s.department!])).values()] : [];
   const departmentId = one("departmentId") || depts[0]?.id || "";
   const level = one("level") || "200";
+  const deptProgrammes = structure.ok ? structure.data.faculties.flatMap((f) => f.departments.filter((dp) => dp.id === departmentId).flatMap((dp) => dp.programmes)) : [];
+  const programmeId = deptProgrammes.some((p) => p.id === one("programmeId")) ? one("programmeId") : "";
+  const programme = deptProgrammes.find((p) => p.id === programmeId);
+  const which = programmeId ? `programmeId=${programmeId}&level=${level}` : `departmentId=${departmentId}&level=${level}`;
   const q = one("q").trim().toLowerCase();
   const page = Number(one("page")) || 0;
   if (!departmentId) return <EmptyCard title="No departments with results yet" icon="article">Broadsheets appear when result sheets exist this semester.</EmptyCard>;
   const [r, inbox, settings] = await Promise.all([
-    apiGet<Broadsheet>(`/results/broadsheet?departmentId=${departmentId}&level=${level}`).then(expectSession),
+    apiGet<Broadsheet>(`/results/broadsheet?${which}`).then(expectSession),
     role === "HOD" || role === "DEAN" ? apiGet<Inbox>("/results/approvals") : null,
     apiGet<ResultsSettings>("/results/settings"),
   ]);
@@ -41,7 +47,7 @@ export default async function BroadsheetPage({ searchParams }: PageProps<"/staff
   const group = inbox?.ok ? inbox.data.groups.find((g) => g.department?.id === departmentId) : undefined;
   const rows = d.students.filter((s) => !q || `${s.fullName} ${s.matricNumber} ${s.centre ?? ""} ${s.flags.join(" ")}`.toLowerCase().includes(q));
   const shown = rows.slice(page * SIZE, page * SIZE + SIZE);
-  const qs = (p: number) => `/staff/results/broadsheet?${new URLSearchParams({ departmentId, level, ...(one("q") ? { q: one("q") } : {}), ...(p ? { page: String(p) } : {}) })}`;
+  const qs = (p: number) => `/staff/results/broadsheet?${new URLSearchParams({ departmentId, level, ...(programmeId ? { programmeId } : {}), ...(one("q") ? { q: one("q") } : {}), ...(p ? { page: String(p) } : {}) })}`;
   const c = d.cards;
   const cards: [string, string, string][] = [
     ["Students", c.students.toLocaleString("en-NG"), `${d.level ?? level}L`],
@@ -53,10 +59,12 @@ export default async function BroadsheetPage({ searchParams }: PageProps<"/staff
   return (
     <>
       <PageHeader
-        title={`Broadsheet · ${d.department?.name ?? ""} ${d.level ?? level}L`}
+        title={`Broadsheet · ${programme?.name ?? d.department?.name ?? ""} ${d.level ?? level}L`}
         subtitle={`${d.semester?.label ?? ""}${d.students.some((s) => s.provisional) ? " · GPA and CGPA are provisional until results are published" : ""}`}
         actions={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-start gap-2">
+            <DownloadButton path={`/results/broadsheet.xlsx?${which}`} label="Excel" />
+            <DownloadButton path={`/results/broadsheet.pdf?${which}`} label="PDF" icon="picture_as_pdf" />
             <a href={`/api/v1/results/broadsheet.csv?departmentId=${departmentId}&level=${level}`} className="inline-flex min-h-12 items-center gap-1 px-2 text-label text-brand hover:underline md:min-h-10">
               <Icon name="download" size={20} /> Export (CSV)
             </a>
@@ -79,6 +87,16 @@ export default async function BroadsheetPage({ searchParams }: PageProps<"/staff
             </option>
           ))}
         </FilterSelect>
+        {deptProgrammes.length ? (
+          <FilterSelect label="Programme" name="programmeId" defaultValue={programmeId}>
+            <option value="">Whole department</option>
+            {deptProgrammes.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </FilterSelect>
+        ) : null}
         <FilterSelect label="Level" name="level" defaultValue={level}>
           {["100", "200", "300", "400"].map((l) => (
             <option key={l} value={l}>{`${l}L`}</option>

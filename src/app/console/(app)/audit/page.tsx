@@ -22,7 +22,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/console/au
   if (tenantId) q.set("tenantId", tenantId);
   const [res, tenants] = await Promise.all([
     apiGet<Page<AuditItem>>(`/platform/audit?${q}`).then(expectSession),
-    apiGet<Page<TenantListItem>>("/platform/tenants"),
+    apiGet<Page<TenantListItem>>("/platform/tenants?size=200"),
   ]);
   const items = res.ok ? res.data.items : [];
   const size = res.ok ? res.data.size ?? 20 : 20;

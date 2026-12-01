@@ -96,9 +96,13 @@ export function ScoreSheet({ initial, nextStep }: { initial: Sheet; nextStep: st
                   <span className="text-label text-ink">{r.fullName}</span> <span className="font-mono text-body-sm text-ink-2">{r.matricNumber}</span>
                   <span className="block text-body-sm text-danger">{r.flag}</span>
                 </span>
-                <Button size="sm" variant="secondary" onClick={() => setDeciding(r)}>
-                  {`Decide for ${r.fullName.split(" ")[0]}`}
-                </Button>
+                {r.examStatus === "HELD" ? (
+                  <Badge tone="warning">Waits for the proctoring review</Badge>
+                ) : (
+                  <Button size="sm" variant="secondary" onClick={() => setDeciding(r)}>
+                    {`Decide for ${r.fullName.split(" ")[0]}`}
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
@@ -317,7 +321,7 @@ function Notes({ r, editable, sheet, onDecide, onChange }: { r: SheetRow; editab
       {r.decision === "INCOMPLETE" ? <Badge tone="neutral">Incomplete</Badge> : null}
       {r.decision === "ABSENT" ? <Badge tone="warning">Absent</Badge> : null}
       {r.flag && !r.decision ? <span className="text-body-sm text-danger">{r.flag}</span> : null}
-      {editable && r.missing.length ? (
+      {editable && r.missing.length && r.examStatus !== "HELD" ? (
         <Button size="sm" variant="ghost" onClick={onDecide}>
           {r.decision ? "Change" : "Decide"}
         </Button>
@@ -346,7 +350,7 @@ function RowLine({ sheet, r, editable, onSaved, onDecide, onChange }: { sheet: S
           <ScoreInput label={`Exam for ${r.fullName}`} h={b.ex} />
         ) : (
           <span className="inline-flex items-center gap-1 font-mono text-body" title={b.examLocked ? "From the exam marking: the exam officer corrects it there" : undefined}>
-            {sc(r.exam)}
+            {r.examStatus === "HELD" ? <Badge tone="warning">Held</Badge> : sc(r.exam)}
             {b.examLocked && editable ? <Icon name="lock" size={16} className="text-icon-2" /> : null}
             {r.examSource === "TYPED" ? <span className="text-body-sm text-ink-2">typed</span> : null}
           </span>
@@ -379,7 +383,7 @@ function RowCard({ sheet, r, editable, onSaved, onDecide, onChange }: { sheet: S
         </span>
         <span className="flex flex-col gap-1">
           <span className="text-body-sm text-ink-2">{`Exam / ${sheet.weights.exam}`}</span>
-          {editable && !b.examLocked ? <ScoreInput compact label={`Exam for ${r.fullName}`} h={b.ex} /> : <span className="font-mono text-body">{`${sc(r.exam)}${b.examLocked ? " · from the marking" : r.examSource === "TYPED" ? " · typed" : ""}`}</span>}
+          {editable && !b.examLocked ? <ScoreInput compact label={`Exam for ${r.fullName}`} h={b.ex} /> : <span className="font-mono text-body">{r.examStatus === "HELD" ? "Held for a proctoring review" : `${sc(r.exam)}${b.examLocked ? " · from the marking" : r.examSource === "TYPED" ? " · typed" : ""}`}</span>}
         </span>
       </div>
       <Notes r={r} editable={editable} sheet={sheet} onDecide={onDecide} onChange={onChange} />

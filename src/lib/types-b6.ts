@@ -53,7 +53,7 @@ export interface SheetRow {
   exam?: number;
   examMax: number;
   examSource: "EXAM" | "TYPED" | "NONE";
-  examStatus: "SCORED" | "ABSENT" | "INCOMPLETE" | "AWAITING_THEORY" | "MARKING" | "NONE";
+  examStatus: "SCORED" | "ABSENT" | "INCOMPLETE" | "AWAITING_THEORY" | "MARKING" | "HELD" | "NONE";
   total?: number;
   grade?: string;
   point?: number;

@@ -80,7 +80,7 @@ export function CentreHeader({ c, title, subtitle, path, actions }: { c: CentreC
 }
 
 /** CD-05 / CD-06 tabs are separate pages; this keeps the coordinator's centre pages one place. */
-export function CentreTabs({ c, active }: { c: CentreCtx; active: "dashboard" | "students" | "sessions" | "computers" | "messages" | "profile" | "reports" | "payments" }) {
+export function CentreTabs({ c, active }: { c: CentreCtx; active: "dashboard" | "students" | "sessions" | "timetable" | "computers" | "messages" | "profile" | "reports" | "payments" }) {
   if (c.role === "CENTRE_COORDINATOR") return null; // her menu has these pages
   const t = (key: typeof active, label: string, href: string) => ({ key, label, href: withCentre(c, href) });
   return (
@@ -91,6 +91,7 @@ export function CentreTabs({ c, active }: { c: CentreCtx; active: "dashboard" | 
         t("dashboard", "Dashboard", "/staff/centre"),
         t("students", "Students", "/staff/centre/students"),
         t("sessions", "In person", "/staff/centre/sessions"),
+        t("timetable", "Room timetable", "/staff/centre/timetable"),
         t("computers", "Computers", "/staff/centre/computers"),
         t("messages", "Messages", "/staff/centre/messages"),
         t("profile", "Centre profile", "/staff/centre/profile"),
