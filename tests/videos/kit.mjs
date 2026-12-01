@@ -170,9 +170,9 @@ function overlayInPage() {
 
 /**
  * Starts a recording: one browser window, one page, recorded from its first frame. `name` is the file name without extension
- * (e.g. "01 Your first sign-in and the setup checklist"); `title` the title card's lines.
+ * (e.g. "01 Your first sign-in and the setup checklist"). `storageState`: a session signed in off camera (backstage.mjs state()).
  */
-export async function startVideo({ name }) {
+export async function startVideo({ name, storageState }) {
   const videoFolder = `${tmpdir()}/odel-training-video-${process.pid}`;
   mkdirSync(videoFolder, { recursive: true });
   const browser = await chromium.launch({
@@ -181,6 +181,7 @@ export async function startVideo({ name }) {
   const context = await browser.newContext({
     viewport: { width: WIDTH, height: HEIGHT },
     deviceScaleFactor: 1,
+    storageState, // a browser session signed in off camera (backstage.mjs), or none
     recordVideo: { dir: videoFolder, size: { width: WIDTH, height: HEIGHT } },
     locale: "en-GB",
     timezoneId: "Africa/Lagos",
@@ -360,8 +361,22 @@ export async function totpCode(secret) {
 
 // ---------------------------------------------------------------- the dev server (ssh): emails and the MP4
 
+/** Runs a program, trying again up to 5 times (15 s apart) when the connection to the dev server drops (exit code 255 or 1 from scp). */
+function withRetry(program, args, options = {}) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return execFileSync(program, args, options);
+    } catch (error) {
+      const dropped = error.status === 255 || (program === "scp" && /Connection|unreachable|lost/i.test(String(error.stderr ?? error.message)));
+      if (!dropped || attempt >= 5) throw error;
+      console.log(`   (${program}: the connection dropped, trying again in 15 s)`);
+      execFileSync("sleep", ["15"]);
+    }
+  }
+}
+
 function ssh(command, input) {
-  return execFileSync("ssh", ["-i", SSH_KEY, "-o", "ConnectTimeout=15", "-o", "BatchMode=yes", SSH_TARGET, command], { input }).toString();
+  return withRetry("ssh", ["-i", SSH_KEY, "-o", "ConnectTimeout=15", "-o", "BatchMode=yes", SSH_TARGET, command], { input }).toString();
 }
 
 /**
@@ -399,23 +414,25 @@ export async function finishVideo(video, { heading }) {
   const webm = `${video.videoFolder}/${video.name.replace(/\W+/g, "-")}.webm`;
   renameSync(recorded, webm);
   const mp4 = `${OUTPUT_FOLDER}/${video.name}.mp4`;
-  toMp4(webm, mp4);
 
+  // The caption script first, so a failed conversion loses nothing (convert the kept WebM again with toMp4).
   const lines = [heading, `Wesley University ODeL training video · on-screen captions with their start times (mm:ss)`, `Length: ${clock(length)}`, ""];
   for (const line of video.captions) lines.push(`${clock(line.at)}  ${line.text}`);
   const script = `${OUTPUT_FOLDER}/${video.name} - captions.txt`;
   writeFileSync(script, `${lines.join("\n")}\n`);
+  console.log(`   WebM kept at ${webm} until converted`);
+  toMp4(webm, mp4);
   return { mp4, script, webm, length: clock(length) };
 }
 
 /** Uploads the WebM to the dev server's /tmp, converts it with ffmpeg, downloads the MP4 and deletes the server copies. */
 export function toMp4(webm, mp4) {
   const remoteName = `/tmp/odel-video-${process.pid}`;
-  execFileSync("scp", ["-q", "-i", SSH_KEY, "-o", "BatchMode=yes", webm, `${SSH_TARGET}:${remoteName}.webm`]);
+  withRetry("scp", ["-q", "-i", SSH_KEY, "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", webm, `${SSH_TARGET}:${remoteName}.webm`]);
   try {
     // Constant 30 fps, H.264 (yuv420p plays everywhere), the moov atom first so it starts playing at once.
     ssh(`ffmpeg -y -loglevel error -i ${remoteName}.webm -vf fps=30 -c:v libx264 -preset slow -crf 18 -tune stillimage -pix_fmt yuv420p -movflags +faststart -an ${remoteName}.mp4`);
-    execFileSync("scp", ["-q", "-i", SSH_KEY, "-o", "BatchMode=yes", `${SSH_TARGET}:${remoteName}.mp4`, mp4]);
+    withRetry("scp", ["-q", "-i", SSH_KEY, "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", `${SSH_TARGET}:${remoteName}.mp4`, mp4]);
   } finally {
     ssh(`rm -f ${remoteName}.webm ${remoteName}.mp4`);
   }
@@ -438,4 +455,60 @@ export function cardPage({ eyebrow, title, sub, crestUrl }) {
     ${crestUrl ? `<div class="crest"><img src="${escape(crestUrl)}" alt=""></div>` : ""}
     <div class="eyebrow">${escape(eyebrow)}</div><h1>${escape(title)}</h1><div class="bar"></div>${sub ? `<div class="sub">${escape(sub)}</div>` : ""}
   </div></body></html>`;
+}
+
+/**
+ * A plain inbox (no product branding) with one opened message: the real email's HTML in the reading pane. `to` is the
+ * person's address (top right), `subject` the message's subject, `html` the email from latestEmailHtml().
+ */
+export function inboxPage({ to, initials, from, subject, html, others = [] }) {
+  const escape = (text) => String(text).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
+  const srcdoc = html.replace("<head>", "<head><base target=\"_top\">").replace("<html>", "<html><head><base target=\"_top\"></head>")
+    .replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  const older = (others.length ? others : [["Mon", "Registry", "Senate meeting: agenda for Thursday"], ["Fri", "Bursary", "Distance learning budget, second quarter"]])
+    .map(([when, sender, line]) => `<div class="item old"><span class="when">${escape(when)}</span><div class="from">${escape(sender)}</div><div class="sub">${escape(line)}</div></div>`).join("");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Inbox</title><style>
+    *{box-sizing:border-box}body{margin:0;height:100vh;display:flex;flex-direction:column;font-family:"Segoe UI",Roboto,Arial,sans-serif;color:#1d1d24;background:#f3f4f7}
+    .top{height:64px;display:flex;align-items:center;gap:18px;padding:0 24px;background:#fff;border-bottom:1px solid #e3e5eb}
+    .top b{font-size:20px;color:#3a3f4f}.search{flex:0 1 560px;height:40px;border-radius:20px;background:#f0f1f5;display:flex;align-items:center;padding:0 18px;color:#8a90a0;font-size:15px}
+    .me{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:14px;color:#525a6c}
+    .av{width:36px;height:36px;border-radius:50%;background:#dfe3f3;color:#1A2368;display:flex;align-items:center;justify-content:center;font-weight:700}
+    .main{flex:1;display:flex;min-height:0}
+    .folders{width:210px;padding:18px 12px;display:flex;flex-direction:column;gap:4px;font-size:15px;color:#525a6c}
+    .folders div{padding:9px 14px;border-radius:18px}.folders .on{background:#e3e7f6;color:#1A2368;font-weight:600}
+    .list{width:400px;background:#fff;border-right:1px solid #e3e5eb;border-left:1px solid #e3e5eb}
+    .item{padding:16px 20px;border-bottom:1px solid #eef0f4;font-size:14px}.item.on{background:#eef1fb;border-left:4px solid #1A2368}
+    .item .from{font-weight:700;font-size:15px}.item .sub{margin-top:4px;color:#1d1d24}.item .when{float:right;color:#8a90a0;font-size:13px}
+    .item.old .from{font-weight:400}.item.old{color:#6e7689}
+    .read{flex:1;display:flex;flex-direction:column;background:#fff;min-width:0}
+    .head{padding:22px 32px 14px;border-bottom:1px solid #eef0f4}
+    .subject{font-size:24px;font-weight:600;margin:0 0 12px;display:inline-block}
+    .meta{display:flex;align-items:center;gap:12px;font-size:14px;color:#525a6c}.meta b{color:#1d1d24}
+    iframe{flex:1;border:0;width:100%}
+  </style></head><body>
+    <div class="top"><b>Mail</b><div class="search">Search mail</div><div class="me">${escape(to)}<span class="av">${escape(initials)}</span></div></div>
+    <div class="main">
+      <div class="folders"><div class="on">Inbox</div><div>Starred</div><div>Sent</div><div>Drafts</div></div>
+      <div class="list">
+        <div class="item on"><span class="when">Today</span><div class="from">${escape(from)}</div><div class="sub">${escape(subject)}</div></div>
+        ${older}
+      </div>
+      <div class="read">
+        <div class="head"><h1 class="subject">${escape(subject)}</h1>
+          <div class="meta"><span class="av">W</span><span><b>${escape(from)}</b><br>to me</span></div></div>
+        <iframe srcdoc="${srcdoc}" title="Message"></iframe>
+      </div>
+    </div>
+  </body></html>`;
+}
+
+/** The subject of the newest email to `to` on the demo university whose subject matches `subject` (read-only). */
+export function latestEmailSubject(to, subject) {
+  const sql = `set default_transaction_read_only = on;
+    select m.subject from notification.outbound_messages m join tenant.tenants t on t.id = m.tenant_id
+    where t.slug = 'wesley-demo' and m.channel = 'EMAIL' and lower(m.to_address) = lower('${to.replace(/'/g, "")}')
+      and m.subject ilike '%${subject.replace(/'/g, "")}%'
+    order by m.created_at desc limit 1;`;
+  const psql = `set -a; . /opt/odel-dev/.env.dev 2>/dev/null; set +a; PGPASSWORD="$ODEL_DB_PASSWORD" psql -h "$ODEL_DB_HOST" -p "$ODEL_DB_PORT" -U "$ODEL_DB_USER" -d "$ODEL_DB_NAME" -At -q -v ON_ERROR_STOP=1 -f -`;
+  return ssh(psql, sql).trim();
 }
