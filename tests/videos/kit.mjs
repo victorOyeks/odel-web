@@ -208,10 +208,12 @@ function overlayInPage() {
  * Starts a recording: one browser window, one page, recorded from its first frame. `name` is the file name without extension
  * (e.g. "01 Your first sign-in and the setup checklist"). `storageState`: a session signed in off camera (backstage.mjs state()).
  */
-export async function startVideo({ name, storageState }) {
+export async function startVideo({ name, storageState, headed = false }) {
   const videoFolder = `${tmpdir()}/odel-training-video-${process.pid}`;
   mkdirSync(videoFolder, { recursive: true });
+  // headed: a visible window (Cloudflare in front of Paystack's checkout stops a headless browser). The recording is the same.
   const browser = await chromium.launch({
+    headless: !headed,
     args: [`--host-resolver-rules=MAP *.odel-dev.oyeksglobal.com ${DEV_SERVER_IP}, MAP odel-dev.oyeksglobal.com ${DEV_SERVER_IP}`],
   });
   const context = await browser.newContext({

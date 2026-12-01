@@ -174,7 +174,12 @@ export async function activateStudent(student, password) {
  * checkout (Success). Waits until the portal says Payment received. `shot(name, page)` (optional) takes screenshots.
  */
 export async function payFee(student, password, shot = async () => {}) {
-  const context = await newContext();
+  // Cloudflare in front of Paystack's checkout stops a headless browser: payments run in a visible window of their own.
+  const visible = await chromium.launch({
+    headless: false,
+    args: [`--host-resolver-rules=MAP *.odel-dev.oyeksglobal.com ${DEV_SERVER_IP}, MAP odel-dev.oyeksglobal.com ${DEV_SERVER_IP}`],
+  });
+  const context = await visible.newContext({ viewport: { width: 1600, height: 900 }, locale: "en-GB", timezoneId: "Africa/Lagos" });
   const page = await context.newPage();
   try {
     await page.goto(`${DEMO}/sign-in`);
@@ -206,5 +211,6 @@ export async function payFee(student, password, shot = async () => {}) {
     await shot("received", page);
   } finally {
     await context.close();
+    await visible.close();
   }
 }
