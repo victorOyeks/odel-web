@@ -281,7 +281,7 @@ export function EffectsView({ e, past }: { e: CloseEffects; past: boolean }) {
         </li>
         <li className="flex items-start gap-2">
           <Icon name="replay" className="mt-0.5 text-icon-2" />
-          {count(e.carryOverStudents, "student")} {will("get", "got")} carry-overs for failed courses and open Incomplete grades. They are ticked and locked when the student registers next.
+          {count(e.carryOverStudents, "student")} {will("get", "got")} carry-overs for failed courses and open Incomplete grades. They are ticked and locked when the student registers for a semester the course runs in.
         </li>
         <li className="flex items-start gap-2">
           <Icon name="mail" className="mt-0.5 text-icon-2" />
@@ -297,7 +297,7 @@ function NextStep({ number, secondSemesterId }: { number: number; secondSemester
     <Card title="Next step">
       {number === 1 && secondSemesterId ? (
         <>
-          <p className="text-body text-ink-2">Open the 2nd semester: set its dates and registration window. Students who failed a course find it ticked and locked when they register.</p>
+          <p className="text-body text-ink-2">Open the 2nd semester: set its dates and registration window. Students who failed a course find it ticked and locked when they register for a semester it runs in.</p>
           <ButtonLink href={openHref(secondSemesterId)} className="w-full sm:w-fit" leadingIcon="lock_open">
             Open the 2nd semester
           </ButtonLink>

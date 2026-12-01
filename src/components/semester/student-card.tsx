@@ -51,7 +51,7 @@ export function SemesterClosedCard({ s }: { s: SemesterSummary }) {
                   {" "}· platform fee <strong>{s.next.feeLabel}</strong>
                 </>
               ) : null}
-              .{s.carryOvers.length ? ` Your carry-over${s.carryOvers.length === 1 ? " is" : "s are"} already on your list.` : ""}
+              .{s.carryOvers.length ? ` Your carry-over${s.carryOvers.length === 1 ? " is" : "s are"} ticked and locked on your list in the semester the course runs again.` : ""}
             </>
           ) : (
             "We email you when registration for the next semester opens."

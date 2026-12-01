@@ -111,7 +111,7 @@ export function OpenSecondView({ form, canAct, justOpened }: { form: OpenForm; c
       />
       {justOpened ? (
         <Banner tone="success" title={`${sem.label} is open`}>
-          Registration opens on {formatDate(form.registration?.opensOn)}. Students have been told by email and in the portal, with the dates and the fee. Each student&apos;s carry-overs are on her list, ticked and locked.
+          Registration opens on {formatDate(form.registration?.opensOn)}. Students have been told by email and in the portal, with the dates and the fee. Carry-overs for courses that run this semester are on each student&apos;s list, ticked and locked.
         </Banner>
       ) : opened ? (
         <Banner tone="info" title={`Opened ${formatWhen(form.openedAt!, true)}${form.openedByName ? ` by ${form.openedByName}` : ""}`}>
@@ -140,7 +140,7 @@ export function OpenSecondView({ form, canAct, justOpened }: { form: OpenForm; c
             <TextField label="Registration closes" type="date" value={d.closesOn} onChange={set("closesOn")} error={f["registration.closesOn"]} hint="Late registration needs coordinator approval after this date." />
             <TextField label="Late registration closes (optional)" type="date" value={d.lateClosesOn} onChange={set("lateClosesOn")} error={f["registration.lateClosesOn"]} />
           </div>
-          <p className="text-body-sm text-ink-2">Registration opens on its own on the first day. Carry-overs from the 1st semester are on each student&apos;s list, ticked and locked.</p>
+          <p className="text-body-sm text-ink-2">Registration opens on its own on the first day. Carry-overs for courses that run in the 2nd semester are on each student&apos;s list, ticked and locked; a 1st-semester course waits for the next 1st semester.</p>
         </Card>
         <Card title="Fee">
           <FeeLine label={form.fee?.amountLabel} note={feeNote} />

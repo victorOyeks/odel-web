@@ -99,8 +99,8 @@ undone). Run this on a university the project owner sets aside for it, or agree 
 ## 4. What students and staff see
 
 1. **Adeola** (Home, phone 390×844 too): *2026/2027 · 1st semester is closed*: GPA, CGPA, *Good standing*, Carry-overs *STA 201*,
-   "Registration for 2026/2027 · 2nd semester opens … · platform fee ₦15,000. Your carry-over is already on your list."
-2. On registration day, **Registration**: STA 201 is ticked and locked.
+   "Registration for 2026/2027 · 2nd semester opens … · platform fee ₦15,000. Your carry-over is ticked and locked on your list in the semester the course runs again."
+2. STA 201 is a 1st-semester course, so it is not on her 2nd-semester list; in the next session's 1st semester **Registration** it is ticked and locked.
 3. **My courses**: the **Semester** picker lists *2026/2027 · 1st semester · archived*. Pick it: *Archived* badge, "Its courses are kept
    as a read-only archive", grey course headers; the courses open and play.
 4. **Mrs Ade** and **Dr Bello**: a banner *2026/2027 · 1st semester is closed · read-only* on every page; the cross hides it (it comes

@@ -24,7 +24,7 @@ function greetingName(fullName: string) {
 /** W-10 Setup checklist from real data (day one looks like D10 SA-05c). */
 export default async function SetupPage() {
   const [res, session, ctx] = await Promise.all([apiGet<ChecklistB1>("/setup/checklist").then(expectSession), getSession(), getContext()]);
-  const uni = ctx.ok ? ctx.data.tenant.name.split(" ")[0] : "The university";
+  const uni = ctx.ok ? ctx.data.tenant.shortName || ctx.data.tenant.name : "The university";
   const header = (
     <PageHeader
       title={`Set up ${(res.ok && res.data.sessionName) || sessionLabel()}`}
