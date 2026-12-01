@@ -7,7 +7,7 @@ import { Icon } from "./icon";
 /**
  * Form dialogs of the staff web. `sheet` slides in from the right (W-11b, W-14b, W-22b); `modal` sits in the
  * middle (W-12c, W-13b, W-15b). Below 768 px both become full-screen so forms are not squeezed. Built on the
- * native <dialog>: focus is trapped, Esc closes it, the page behind is inert.
+ * native <dialog>: focus is trapped, Esc or a click on the dimmed page outside closes it, the page behind is inert.
  */
 export function Panel({
   open,
@@ -35,6 +35,9 @@ export function Panel({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  // A click on the dimmed page lands on the <dialog> itself (its content fills the box). Only a press that both
+  // starts and ends there closes it, so selecting text and letting go outside the panel does not.
+  const pressStartedOutside = useRef(false);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -70,6 +73,16 @@ export function Panel({
       onCancel={(e) => {
         e.preventDefault();
         onClose();
+      }}
+      onMouseDown={(e) => {
+        pressStartedOutside.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const clickedOutside = e.target === e.currentTarget && pressStartedOutside.current;
+        pressStartedOutside.current = false;
+        if (clickedOutside && !busy) {
+          onClose();
+        }
       }}
       className={cn(
         "m-0 h-dvh max-h-none w-full max-w-none bg-surface p-0 text-ink md:shadow-pop",
