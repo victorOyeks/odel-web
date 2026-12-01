@@ -2,10 +2,15 @@ import type { ReactNode } from "react";
 import type { ApiResult } from "@/lib/api/result";
 import { PageState } from "@/components/ui/page-state";
 import { RetryButton } from "@/components/states/retry-button";
+import { ButtonLink } from "@/components/ui/button";
 
 /** The no-access or error state for a page whose data call failed (after expectSession has handled 401). */
 export function LoadFailed({ result, what }: { result: ApiResult<unknown>; what: string }) {
   if (result.ok) return null;
+  // A new university has no academic session yet: that is a step to do, not a failure.
+  if (result.error.error === "no_session") {
+    return <NoSessionYet />;
+  }
   return (
     <section className="rounded-lg border border-line bg-surface">
       {result.status === 403 ? (
@@ -22,6 +27,26 @@ export function LoadFailed({ result, what }: { result: ApiResult<unknown>; what:
           We could not load {what}. Check your connection and try again. Your work is safe.
         </PageState>
       )}
+    </section>
+  );
+}
+
+/** Shown instead of an error while the university has no academic session (pages that depend on one). */
+export function NoSessionYet() {
+  return (
+    <section className="rounded-lg border border-line bg-surface">
+      <PageState
+        kind="empty"
+        icon="calendar_today"
+        title="No academic session yet"
+        action={
+          <ButtonLink href="/staff/academic-setup/sessions" variant="secondary">
+            Go to Sessions & semesters
+          </ButtonLink>
+        }
+      >
+        This page fills up once the session and its semesters are set up. The ODeL admin does that in Academic setup → Sessions & semesters.
+      </PageState>
     </section>
   );
 }
