@@ -49,6 +49,11 @@ const ADMIN_NAV: NavItem[] = [
   { label: "Transcripts", href: "/staff/transcripts", icon: "description" },
   { label: "Centres", href: "/staff/centres", icon: "location_on" },
   { label: "Centre issues", href: "/staff/issues", icon: "construction" },
+  { label: "Support tickets", href: "/staff/support/tickets", icon: "support_agent" },
+  { label: "Help articles", href: "/staff/support/articles", icon: "article" },
+  { label: "Course forums", href: "/staff/forum", icon: "forum" },
+  { label: "Facilitator groups", href: "/staff/groups", icon: "groups" },
+  { label: "Message templates", href: "/staff/templates", icon: "mail" },
   { label: "People & roles", href: "/staff/people", icon: "groups" },
   { label: "Academic setup", href: "/staff/academic-setup", icon: "account_tree" },
   { label: "Dashboards", href: "/staff/dashboard", icon: "dashboard" },
@@ -62,6 +67,7 @@ const HOME_NAV: NavItem[] = [{ label: "Home", href: "/staff", icon: "home" }];
 const LECTURER_NAV: NavItem[] = [
   { label: "Home", href: "/staff", icon: "home" },
   { label: "My courses", href: "/staff/teaching", icon: "menu_book" },
+  { label: "Course forums", href: "/staff/forum", icon: "forum" },
   { label: "Live classes", href: "/staff/live-classes", icon: "videocam" },
   { label: "Question banks", href: "/staff/question-banks", icon: "quiz" },
   { label: "My exams", href: "/staff/exams", icon: "assignment" },
@@ -97,6 +103,7 @@ const COORDINATOR_NAV: NavItem[] = [
   { label: "Centre issues", href: "/staff/issues", icon: "construction" },
   { label: "Computers", href: "/staff/centre/computers", icon: "computer" },
   { label: "Messages", href: "/staff/centre/messages", icon: "mail" },
+  { label: "Support tickets", href: "/staff/support/tickets", icon: "support_agent" },
   { label: "Centre profile", href: "/staff/centre/profile", icon: "location_on" },
   { label: "Centre reports", href: "/staff/centre/reports", icon: "bar_chart" },
   { label: "Payments", href: "/staff/centre/payments", icon: "payments" },
@@ -127,6 +134,11 @@ const DIRECTOR_NAV: NavItem[] = [
   { label: "Transcripts", href: "/staff/transcripts", icon: "description" },
   { label: "Centre issues", href: "/staff/issues", icon: "construction" },
   { label: "Profile requests", href: "/staff/students/profile-requests", icon: "badge" },
+  { label: "Support tickets", href: "/staff/support/tickets", icon: "support_agent" },
+  { label: "Help articles", href: "/staff/support/articles", icon: "article" },
+  { label: "Course forums", href: "/staff/forum", icon: "forum" },
+  { label: "Facilitator groups", href: "/staff/groups", icon: "groups" },
+  { label: "Message templates", href: "/staff/templates", icon: "mail" },
 ];
 const MANAGEMENT_NAV: NavItem[] = [
   { label: "Overview", href: "/staff/dashboard", icon: "dashboard", also: ["/staff/dashboard/students"] },
@@ -141,6 +153,8 @@ const MANAGEMENT_NAV: NavItem[] = [
   { label: "Results", href: "/staff/results", icon: "task_alt" },
   { label: "Sessions & semesters", href: "/staff/academic-setup/sessions", icon: "calendar_today" },
   { label: "Transcripts", href: "/staff/transcripts", icon: "description" },
+  { label: "Support tickets", href: "/staff/support/tickets", icon: "support_agent" },
+  { label: "Course forums", href: "/staff/forum", icon: "forum" },
 ];
 
 /** B6: the HOD, the dean (faculty board) and the Registry (Senate's decisions) work in Results. */
@@ -159,6 +173,8 @@ const REGISTRY_NAV: NavItem[] = [
 /** B4: facilitators see their courses' live classes (read only). */
 const FACILITATOR_NAV: NavItem[] = [
   { label: "Home", href: "/staff", icon: "home" },
+  { label: "My groups", href: "/staff/groups", icon: "groups" },
+  { label: "Course forums", href: "/staff/forum", icon: "forum" },
   { label: "Live classes", href: "/staff/live-classes", icon: "videocam" },
 ];
 
@@ -193,6 +209,8 @@ export const CONSOLE_NAV: NavItem[] = [
   { label: "Platform health", href: "/health", icon: "monitor_heart" },
   { label: "Feature switches", href: "/features", icon: "toggle_on" },
   { label: "Support view", href: "/support", icon: "support_agent" },
+  { label: "Platform tickets", href: "/support/tickets", icon: "support_agent" },
+  { label: "Help articles", href: "/support/articles", icon: "article" },
   { label: "Audit trail", href: "/audit", icon: "history" },
   { label: "Releases", href: "/releases", icon: "rocket_launch" },
 ];

@@ -1,5 +1,6 @@
 # Routes (B0 Platform base, B1 Set up a session and let students in, B2 Pay and register, B3 Teach and learn, B4 Live classes, B5 Exams and CBT, B6 Results, B7 Centres and dashboards, B11 Close the semester)
 # Routes (B0 Platform base, B1 Set up a session and let students in, B2 Pay and register, B3 Teach and learn, B4 Live classes, B5 Exams and CBT, B6 Results, B7 Centres and dashboards, B10 Full operations)
+# Routes (B0 Platform base, B1 Set up a session and let students in, B2 Pay and register, B3 Teach and learn, B4 Live classes, B5 Exams and CBT, B6 Results, B7 Centres and dashboards, B9 Support and community)
 
 Figma files: **03 Staff Web** `JTrDKm6sW4Zc3xLtiF5Abn`, **02 Student Web** `oYPXI3kMCgPu5ZKDhehy7J`, **01 Student Mobile** `BdgcGOz6MmsQAdQ3JcOiwK`, **00 Design System** `JS7iHUa012ezAnsVeuQKjd`.
 
@@ -269,3 +270,32 @@ Contract: `docs/api-b10-operations.md` (odel-backend). Figma: pages **D10 …** 
 | `/support` | SA-08 find an account, SA-08b start with reason and ticket, past views | 03 · D10 148:381, 148:635 | Built |
 | `/support/{id}` | SA-08c read-only view with banner and timer, End view; SA-08d ended | 03 · D10 148:791 | Built |
 | `/audit?tenantId=` | SA-09 now carries support-view and feature-switch entries | 03 · D10 148:993 | Built (no new filters) |
+## B9 Support and community (university host and console)
+
+Contract: `docs/api-b9-support.md` (support-service, with notification preferences and templates in notification-service). The `can`
+flags on a ticket decide its buttons; toasts are the API's `message`. The links in emails and the bell land on these routes.
+
+| Route | Screen | Figma | Status |
+|---|---|---|---|
+| `/help` · `/staff/help` | H-01 / SH-01 help centre: search as you type (300 ms; `record=true` once on Enter or leaving the box), articles, My tickets (open ones, See all tickets, Raise a ticket); E-49 no answer → Raise a ticket with the words as the subject | 02 · D9 H-01, H-02, E-49; 03 · SH-01 | Built |
+| `/help/articles/{id}` · `/staff/help/articles/{id}` | H-03 article, Was this helpful (Yes / No, changes the vote), Still stuck → Raise a ticket | 02 · D9 H-03 | Adapted: one text body (the editor has no step list) |
+| `/help/tickets/new` (`?subject=`) · `/staff/help/tickets/new` | H-04 / SH-02 raise a ticket: category, course (optional, registered courses), subject, details, up to 3 files (PDF/JPG/PNG, 5 MB); H-05 / E-50 ticket sent (who, clock) | 02 · D9 H-04, H-05, E-50; 03 · SH-02 | Built |
+| `/help/tickets` · `/staff/help/tickets` | H-06 my tickets: Open and Closed groups | 02 · D9 H-06 | Built (two groups, no chips, as fixed) |
+| `/help/tickets/{id}` · `/staff/help/tickets/{id}` | H-07 conversation (status, clock, who has it, history), E-51 we need your answer, H-08 is it fixed (Yes / Still not working), H-08b rating, E-52 reopen, H-06b closed, E-53 too late | 02 · D9 H-06b … H-08b, E-51 … E-53, E-57 | Built |
+| `/staff/support/tickets` (`?level=&status=&centreId=&category=&q=&mine=&overdue=&page=`) | TQ-01 centre queue (coordinator), TQ-03 ODeL office queue (admin; director and management read): cards, status chips with counts, Past 48 hours and Mine, Level / Centre / About filters, live search, oldest clock first | 03 · D9 TQ-01, TQ-01b, TQ-01d, TQ-03 | Built |
+| `/staff/support/tickets/{id}` | TQ-02 / TQ-04: conversation with staff-only notes, Reply / Staff-only note / Ask a question (clock pauses), Move up (TQ-02b, TQ-04b), Send back (TQ-04c), Mark fixed, Assigned to (TQ-04d), Category; TQ-02c moved up · note only | 03 · D9 TQ-02 … TQ-04d | Built |
+| console `/support/tickets` · `/support/tickets/{id}` | TQ-05 platform queue (University column), TQ-06 ticket with the whole conversation and clock, TQ-06b mark fixed, TQ-06c send back | 03 · D9 TQ-05 … TQ-07 | Adapted: linked tickets not built; assign offers "Me" only (no console staff list in the API) |
+| `/staff/support/articles` (`?tab=no-answer&status=&q=&new=`) · console `/support/articles` | FQ-01 help articles (status, shown to, helpful, Publish / Unpublish / Delete), FQ-02 edit, FQ-02b new (Save draft / Publish), Searches with no answer → Write an article; the console's are platform-wide | 03 · D9 FQ-01 … FQ-02b | Built; FQ-03 categories not built (fixed list) |
+| `/forum` · `/forum/{forumId}` · `/courses/{offeringId}?tab=forum` | F-01 the forums of her courses and a course forum: pinned first, chips All / Unanswered / Pinned / Mine, live search, Ask a question (F-03) | 02 · D9 F-01, F-03 | Built |
+| `/forum/threads/{threadId}` · `/forum/{forumId}/rules` | F-02 thread: replies, Follow, Report (F-04), locked (E-55); F-02b the rules (the pinned locked thread). Staff who open a student link are sent to `/staff/forum/threads/{id}` | 02 · D9 F-02, F-02b, F-04, E-54, E-55 | Built |
+| `/staff/forum` · `/staff/forum/{forumId}` · `/staff/forum/threads/{threadId}` | FM-00 forums the lecturer or facilitator moderates (every one for the ODeL office), FM-00b new post with Pin / Lock, FM-03 thread: reply as moderator, Pin, Lock, Hide, Restore, Warn | 03 · D9 FM-00, FM-00b, FM-03 | Built |
+| `/staff/forum/{forumId}/reports` (`?status=DONE`) | FM-01 reported posts (Waiting / Dealt with), FM-02 Hide with a reason, Dismiss, Warn | 03 · D9 FM-01, FM-02 | Built |
+| `/staff/forum/conduct` | FM-04 forum conduct (hides and warnings, 30 days, times this month) | 03 · D9 FM-04 | Built |
+| `/staff/groups` · `/staff/groups/{courseId}/{centreId}` (`?activity=INACTIVE&q=`) | FG-01 my groups, FG-01b all students, FG-02 inactive, FG-02b nobody inactive; FG-03 Message the n inactive / the group / n selected | 03 · D9 FG-01 … FG-03 | Built |
+| `/staff/groups/messages` · `/staff/groups/messages/{id}` | FG-04 sent messages, FG-03b delivery per student | 03 · D9 FG-03b, FG-04 | Built (no reply thread: H-11 not in B9) |
+| `/staff/templates` · `/staff/templates/{key}` | NT-01 templates (live search, area), NT-02 Email and Bell tabs, placeholders, Preview with sample data, Save (unknown placeholder refused), Reset to default | 03 · D9 NT-01, NT-02 … NT-02e | Adapted: email and bell only |
+| `/settings` · `/staff/settings` | N-01 notification settings: bell always on, email switch per kind, payment and security emails locked with the reason | 02 · D9 N-01, N-01b | Adapted: no SMS, WhatsApp or quiet hours (N-02, N-02b, N-03, N-01d not built) |
+
+Owner decisions over the design: email and the bell only; web only; management read only everywhere; lists paginated with live search.
+Not in B9: counselling (H-09, H-10, E-56), the facilitator's message thread (H-11), linked tickets.
+

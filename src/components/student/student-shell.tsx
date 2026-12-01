@@ -21,7 +21,8 @@ const SIDE: Item[] = [
   { key: "exams", label: "Exams", href: "/exams", icon: "assignment" },
   { key: "results", label: "Results", href: "/results", icon: "grading" },
   { key: "payments", label: "Payments", href: "/payments", icon: "payments" },
-  { key: "messages", label: "Messages", href: "/messages", icon: "forum" },
+  { key: "forum", label: "Course forums", href: "/forum", icon: "forum" },
+  { key: "messages", label: "Messages", href: "/messages", icon: "mail" },
   { key: "downloads", label: "Downloads", href: "/downloads", icon: "download" },
 ];
 const SIDE_FOOTER: Item[] = [

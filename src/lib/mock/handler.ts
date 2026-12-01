@@ -37,6 +37,7 @@ import { b6Route } from "./b6";
 import { b7Route } from "./b7";
 import { b11Route } from "./b11";
 import { b10PlatformRoute, b10Route } from "./b10";
+import { b9Route, type B9Who } from "./b9";
 
 interface MockSession {
   id: string;
@@ -475,6 +476,23 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
       st.remembered.set(session.persona, r.id);
       if (switching) audit(session, "ROLE_SWITCHED", `${sessionBody(session).user.fullName} switched to ${r.roleLabel}`, tenantForHost(host));
       return json(200, sessionBody(session));
+    }
+
+    // ---- B9 support and community (help, tickets, forums, groups; notification settings and templates)
+    if (session && session.stage === "SIGNED_IN") {
+      let who: B9Who | null = null;
+      if (session.studentId) {
+        const u = uniFor(host);
+        const stu = u.students.find((x) => x.id === session.studentId);
+        const centre = u.centres.find((c) => c.code === stu?.centreCode);
+        if (stu) who = { role: "STUDENT", userId: stu.userId, name: `${stu.firstName} ${stu.surname}`, student: { id: stu.id, matricNumber: stu.matricNumber, centreId: centre?.id ?? "ce-akr", centreName: centre?.name ?? "Akure Study Centre" } };
+      } else {
+        const b = sessionBody(session);
+        const r = activeRole();
+        if (r) who = { role: r.role, userId: b.user.id, name: b.user.fullName };
+      }
+      const b9 = await b9Route({ req, url, path, method, who });
+      if (b9) return b9;
     }
 
     // ---- notifications
