@@ -972,6 +972,19 @@ export async function b8Route(ctx: B1Ctx, opts: { demo: boolean }): Promise<Resp
     b8For(ctx.uni, opts.demo);
     return json(200, { reset: true });
   }
+  if (path === "/dev/assessments/mock/sign-in-student" && method === "POST") {
+    // mock only (specs): signs a student in without an emailed code, so specs do not use up her 5 codes an hour
+    const x = await body<{ matric?: string }>(ctx.req);
+    const who = ctx.uni.students.find((st) => st.matricNumber === x.matric);
+    if (!who) return notFound("that student");
+    if (who.status !== "ACTIVE") {
+      who.status = "ACTIVE";
+      who.activatedAt = iso(Date.now());
+      who.consent = { version: "2026-11", at: iso(Date.now()) };
+      who.password = who.password ?? "Password1";
+    }
+    return json(200, ctx.signInStudent(who.id, false));
+  }
   if ((m = path.match(/^\/dev\/assessments\/attempts\/([^/]+)\/shift$/)) && method === "POST") {
     const at = b.attempts.find((x) => x.id === m![1]);
     if (!at) return notFound("that attempt");

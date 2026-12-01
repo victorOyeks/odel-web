@@ -49,35 +49,21 @@ async function staff(page: Page, persona: RegExp, role?: RegExp) {
   await page.waitForLoadState("networkidle").catch(() => undefined);
 }
 
-/** Adeola Okafor on her phone: activates her account the first time, or resets her password when another spec already did. */
+/**
+ * Adeola Okafor on her phone, signed in through the mock's dev sign-in (no emailed code: other specs already use up her
+ * 5 codes an hour). One sign-in serves both student tests.
+ */
+let adeolaPage: Page | null = null;
 async function adeola(browser: Browser) {
+  if (adeolaPage && !adeolaPage.isClosed()) return adeolaPage;
+  adeolaPage = await signInAdeola(browser);
+  return adeolaPage;
+}
+async function signInAdeola(browser: Browser) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
-  await page.goto(wesley(`/activate?matric=${encodeURIComponent("WU/ODL/24/0153")}`));
-  await page.getByRole("button", { name: "Send my code" }).click();
-  const first = await Promise.race([
-    page.getByRole("heading", { name: "Enter the 6-digit code" }).waitFor().then(() => "code" as const),
-    page.getByText("This account is already active").waitFor().then(() => "active" as const),
-  ]);
-  if (first === "code") {
-    await enterCode(page, "472913");
-    await page.getByRole("button", { name: "Verify" }).click();
-    await page.getByLabel("New password", { exact: true }).fill("Adeola2026");
-    await page.getByLabel("Confirm password", { exact: true }).fill("Adeola2026");
-    await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByLabel("I have read and accept the privacy notice").check();
-    await page.getByRole("button", { name: "Accept and continue" }).click();
-    await page.getByRole("button", { name: "Save and go to my dashboard" }).click();
-  } else {
-    await page.goto(wesley(`/reset-password?login=${encodeURIComponent("WU/ODL/24/0153")}`));
-    await page.getByRole("button", { name: "Continue" }).click();
-    await enterCode(page, "246810");
-    await page.getByRole("button", { name: "Verify" }).click();
-    await page.getByLabel("New password", { exact: true }).fill("Adeola2029");
-    await page.getByLabel("Confirm password", { exact: true }).fill("Adeola2029");
-    await page.getByRole("button", { name: "Save and sign in" }).click();
-  }
-  await page.waitForURL((u) => u.pathname === "/" || u.pathname.startsWith("/registration") || u.pathname.startsWith("/payments"));
+  await page.goto(wesley("/sign-in"));
+  expect((await call(page, "POST", "/dev/assessments/mock/sign-in-student", { matric: "WU/ODL/24/0153" })).status).toBe(200);
   return page;
 }
 
@@ -253,7 +239,6 @@ test("AS-01 … AS-07 Adeola takes Quiz 2 on her phone: autosave, a second tab, 
   await expect(page.getByText("You have used both attempts.")).toBeVisible();
   // a refused start through the API too
   expect((await call(page, "POST", "/assessments/me/as-q2/attempts")).body.error).toBe("no_attempts_left");
-  await page.context().close();
 });
 
 test("AS-09 … AS-16 Adeola uploads Assignment 2 (too large, wrong type, receipt, version 2), asks for more time, reads feedback and coursework", async ({ browser }) => {
@@ -297,7 +282,6 @@ test("AS-09 … AS-16 Adeola uploads Assignment 2 (too large, wrong type, receip
   await page.goto(wesley("/assessments/coursework"));
   await expect(page.getByRole("heading", { name: "CSC 201 · Data Structures and Algorithms" })).toBeVisible();
   await shot(page, "19-coursework", true);
-  await page.context().close();
 });
 
 test("MK-00 … MK-02 Mr Dele Ojo marks the Akure group with the rubric; another centre's work is not his", async ({ page }) => {

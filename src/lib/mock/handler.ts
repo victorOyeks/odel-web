@@ -298,7 +298,8 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
     setCookies.forEach((c) => res.headers.append("set-cookie", c));
     return res;
   };
-  const isBrowserNav = path.startsWith("/auth/google") || path.startsWith("/auth/microsoft") || path.startsWith("/dev/");
+  // (the B8 specs' dev sign-in is a plain call that sets the session cookie)
+  const isBrowserNav = path.startsWith("/auth/google") || path.startsWith("/auth/microsoft") || (path.startsWith("/dev/") && path !== "/dev/assessments/mock/sign-in-student");
   // The exam hall (no session, the attempt token in X-Cbt-Token) and the mock's CBT dev calls need no CSRF header.
   if (method !== "GET" && method !== "HEAD" && !path.startsWith("/dev/storage/") && !path.startsWith("/cbt/hall/") && !path.startsWith("/dev/cbt/") && !path.startsWith("/dev/results/mock/")) {
     if (!jar["XSRF-TOKEN"] || req.headers.get("x-xsrf-token") !== jar["XSRF-TOKEN"]) {
