@@ -93,7 +93,8 @@ export function SessionForm({ centreId, courses, rooms, session, label, variant 
           </>
         }
       >
-        {act.error && !Object.keys(act.fields).length ? <Banner tone="danger" title={act.error.message ?? "Not saved. Try again."} /> : null}
+        {/* A busy room also marks the Room field; the banner says what is there and which rooms are free. */}
+        {act.error && (!Object.keys(act.fields).length || act.error.error === "room_busy") ? <Banner tone="danger" title={act.error.message ?? "Not saved. Try again."} /> : null}
         {cancelling ? (
           <>
             <TextArea label="Why is it cancelled?" value={reason} onChange={(e) => setReason(e.target.value)} error={act.fields.reason} rows={3} required hint="Students see this reason." />
