@@ -114,6 +114,7 @@ const DIRECTOR_NAV: NavItem[] = [
   { label: "Exam day", href: "/staff/exam-day", icon: "monitor_heart" },
   { label: "Marking", href: "/staff/marking", icon: "grading" },
   { label: "Results", href: "/staff/results", icon: "task_alt" },
+  { label: "Sessions & semesters", href: "/staff/academic-setup/sessions", icon: "calendar_today", also: ["/staff/academic-setup"] },
   { label: "Profile requests", href: "/staff/students/profile-requests", icon: "badge" },
 ];
 const MANAGEMENT_NAV: NavItem[] = [
@@ -126,6 +127,7 @@ const MANAGEMENT_NAV: NavItem[] = [
   { label: "Course content", href: "/staff/teaching", icon: "play_circle" },
   { label: "Live classes", href: "/staff/live-classes", icon: "videocam" },
   { label: "Results", href: "/staff/results", icon: "task_alt" },
+  { label: "Sessions & semesters", href: "/staff/academic-setup/sessions", icon: "calendar_today" },
 ];
 
 /** B6: the HOD, the dean (faculty board) and the Registry (Senate's decisions) work in Results. */

@@ -11,7 +11,9 @@ export const metadata: Metadata = { title: "Staffing" };
 export default async function StaffingPage({ searchParams }: PageProps<"/staff/academic-setup/staffing">) {
   const sp = await searchParams;
   const tab = sp.tab === "centres" ? "centres" : "courses";
-  const res = await apiGet<Staffing>("/academic/staffing").then(expectSession);
+  // B11: "Fix" on the next session's copy review opens that draft session (?sessionId=).
+  const sessionId = typeof sp.sessionId === "string" ? sp.sessionId : null;
+  const res = await apiGet<Staffing>(`/academic/staffing${sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : ""}`).then(expectSession);
   if (!res.ok) return <LoadFailed result={res} what="staffing" />;
   return <StaffingView staffing={res.data} tab={tab} />;
 }

@@ -4,6 +4,8 @@ import { AppShell } from "@/components/shell/app-shell";
 import { STAFF_FOOTER, staffNav, withCounts } from "@/components/shell/roles";
 import { apiGet } from "@/lib/api/server";
 import type { ProfileRequestList } from "@/lib/types-b3";
+import type { CloseNotice } from "@/lib/types-b11";
+import { CloseNoticeBanner } from "@/components/semester/notice";
 
 /** Staff web shell for every signed-in staff page on a university host. */
 export default async function StaffLayout({ children }: LayoutProps<"/staff">) {
@@ -14,7 +16,12 @@ export default async function StaffLayout({ children }: LayoutProps<"/staff">) {
   if (active?.role === "STUDENT") redirect("/");
   // B3: the ODeL office sees how many profile requests are waiting beside the menu item.
   const reviewer = active?.role === "ODEL_ADMIN" || active?.role === "ODEL_DIRECTOR";
-  const reqs = reviewer ? await apiGet<ProfileRequestList>("/students/profile-requests?status=PENDING&size=1") : null;
+  // B11: coordinators, lecturers and other staff see a read-only notice once a semester of the active session is closed.
+  const others = !reviewer && active?.role !== "MANAGEMENT";
+  const [reqs, notice] = await Promise.all([
+    reviewer ? apiGet<ProfileRequestList>("/students/profile-requests?status=PENDING&size=1") : null,
+    others ? apiGet<CloseNotice>("/academic/close-notice") : null,
+  ]);
   const pending = reqs?.ok ? reqs.data.counts?.pending : undefined;
   return (
     <AppShell
@@ -27,6 +34,7 @@ export default async function StaffLayout({ children }: LayoutProps<"/staff">) {
       footer={STAFF_FOOTER}
       idleTimeoutSeconds={session.idleTimeoutSeconds}
     >
+      {notice?.ok && notice.data.message ? <CloseNoticeBanner notice={notice.data} /> : null}
       {children}
     </AppShell>
   );

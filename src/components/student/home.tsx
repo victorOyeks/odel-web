@@ -9,6 +9,8 @@ import type { MyResults } from "@/lib/types-b6";
 import { ResultsHomeCard } from "@/components/results/home-card";
 import type { MySessions } from "@/lib/types-b7";
 import { CheckInHomeCard } from "@/components/centre/home-card";
+import type { SemesterSummary } from "@/lib/types-b11";
+import { SemesterClosedCard } from "@/components/semester/student-card";
 import Link from "next/link";
 import { formatDate } from "@/lib/format";
 import { FeeCard } from "@/components/payments/fee-card";
@@ -46,7 +48,10 @@ export function StudentFrame({ tenant, profile, idleSeconds, active, title, chil
 }
 
 /** Home (P-01 … E-08): greeting, the semester's fee card and what the fee unlocks, then the student's details. */
-export function StudentHome({ tenant, profile, idleSeconds, justActivated, fee, reg, cont, live, results, checkIn }: { tenant: PublicTenant; profile: StudentProfile; idleSeconds: number; justActivated: boolean; fee: Fee | null; reg: RegMe | null; cont?: ContinueItem | null; live?: LiveSummary | null; results?: MyResults | null; checkIn?: MySessions | null }) {
+export function StudentHome({ tenant, profile, idleSeconds, justActivated, fee, reg, cont, live, results, checkIn, semester }: { tenant: PublicTenant; profile: StudentProfile; idleSeconds: number; justActivated: boolean; fee: Fee | null; reg: RegMe | null; cont?: ContinueItem | null; live?: LiveSummary | null; results?: MyResults | null; checkIn?: MySessions | null; semester?: SemesterSummary | null }) {
+  // B11: a graduate has nothing more to pay or register; the closed-semester card already gives her results
+  const graduated = semester?.state === "GRADUATED";
+  const gpaShown = (semester?.state === "CLOSED" || graduated) && !!semester?.results;
   const registered = !!reg?.registration;
   const registerHref = fee?.status === "PAID" && !registered && reg?.canRegister ? "/registration" : null;
   return (
@@ -61,11 +66,12 @@ export function StudentHome({ tenant, profile, idleSeconds, justActivated, fee, 
       </div>
       {justActivated ? <Banner tone="success" title="Your account is active">Next time, sign in with your matric number and password.</Banner> : null}
       <FreshProgress />
+      {semester ? <SemesterClosedCard s={semester} /> : null}
       {checkIn ? <CheckInHomeCard s={checkIn} /> : null}
-      {results ? <ResultsHomeCard r={results} /> : null}
+      {results && !gpaShown ? <ResultsHomeCard r={results} /> : null}
       {live ? <LiveHomeCard s={live} /> : null}
       {cont ? <ContinueCard c={cont} /> : null}
-      {fee ? (
+      {graduated ? null : fee ? (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:items-start">
           <FeeCard fee={fee} registerHref={registerHref} />
           <SemesterPanel fee={fee} reg={reg} />

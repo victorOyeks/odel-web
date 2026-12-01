@@ -38,6 +38,10 @@ export interface Semester {
   startsOn: string | null;
   endsOn: string | null;
   registration: RegistrationWindow | null;
+  /** B11: OPEN until the director closes it; then CLOSED with when and by whom. */
+  status?: "OPEN" | "CLOSED";
+  closedAt?: string | null;
+  closedByName?: string | null;
 }
 
 export type SessionStatus = "DRAFT" | "ACTIVE" | "ARCHIVED";

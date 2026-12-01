@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { apiGet } from "@/lib/api/server";
 import { requireStudent } from "@/lib/student";
 import { formatDate } from "@/lib/format";
@@ -16,7 +17,8 @@ export const metadata: Metadata = { title: "Registration" };
 
 /**
  * Course registration: R-01 not open, R-08 fee not paid, fee confirming, R-06 late request needed or waiting, B10 late
- * request approved, R-02 … R-04 choose and submit, R-05b registered with the slip, and the student's own requests.
+ * request approved, R-02 … R-04 choose and submit, R-05b registered with the slip, and the student's own requests. B11: a closed
+ * semester, a graduate, and an earlier semester's fee not paid (with Pay).
  */
 export default async function RegistrationPage({ searchParams }: PageProps<"/registration">) {
   const sp = await searchParams;
@@ -51,7 +53,12 @@ export default async function RegistrationPage({ searchParams }: PageProps<"/reg
 
   let body: React.ReactNode;
   if (m.registration) {
-    body = <RegisteredView reg={full?.ok ? full.data : m.registration} justDone={sp.done === "1"} />;
+    body = (
+      <>
+        {code === "semester_closed" ? <Banner tone="info" icon="lock" title={`${label} is closed`}>{m.blocked?.message}</Banner> : null}
+        <RegisteredView reg={full?.ok ? full.data : m.registration} justDone={sp.done === "1"} />
+      </>
+    );
   } else if (m.canRegister && courses?.ok) {
     body = (
       <>
@@ -82,6 +89,20 @@ export default async function RegistrationPage({ searchParams }: PageProps<"/reg
         {m.window?.label ? <p className="text-body text-ink-2">Registration: {m.window.label}.</p> : null}
       </div>
     );
+  } else if (code === "earlier_fee_not_paid") {
+    // B11: she registered for an earlier semester whose fee is still not paid (a reversed payment)
+    body = (
+      <div className="flex max-w-xl flex-col gap-4">
+        <h1 className="text-h2 text-ink">Course registration · {label}</h1>
+        <Banner tone="warning" title="Pay your earlier semester's fee first" action={<Link href={m.fee?.payPath ?? "/payments"} className="underline-offset-4 hover:underline">Go to payments</Link>}>
+          {m.blocked?.message}
+        </Banner>
+        <ButtonLink href={m.fee?.payPath ?? "/payments"} size="lg" leadingIcon="payments" className="w-full sm:w-fit">
+          Pay the earlier fee
+        </ButtonLink>
+        {m.window?.label ? <p className="text-body text-ink-2">Registration for {label}: {m.window.label}.</p> : null}
+      </div>
+    );
   } else {
     const st = {
       not_set: { icon: "event" as const, title: "Registration is not set up yet" },
@@ -90,6 +111,8 @@ export default async function RegistrationPage({ searchParams }: PageProps<"/reg
       late_request_pending: { icon: "hourglass_empty" as const, title: "Your late registration request is waiting" },
       closed: { icon: "lock" as const, title: "Registration is closed" },
       suspended: { icon: "block" as const, title: "Your account is suspended" },
+      semester_closed: { icon: "lock" as const, title: `${label} is closed` },
+      graduated: { icon: "school" as const, title: "You have graduated" },
     }[code ?? ""] ?? { icon: "info" as const, title: "You cannot register just now" };
     body = (
       <section className="rounded-lg border border-line bg-surface">
@@ -103,6 +126,10 @@ export default async function RegistrationPage({ searchParams }: PageProps<"/reg
               <ButtonLink href="/registration/late" size="lg">
                 Ask for late registration
               </ButtonLink>
+            ) : code === "graduated" ? (
+              <ButtonLink href="/results">See my results</ButtonLink>
+            ) : code === "semester_closed" ? (
+              <ButtonLink href="/courses" variant="secondary">See my courses</ButtonLink>
             ) : code === "fee_not_paid" || (code === "not_open" && m.fee?.required && !m.fee.paid && m.fee.status !== "CONFIRMING") ? (
               <ButtonLink href="/payments/pay">Pay the platform fee</ButtonLink>
             ) : undefined
