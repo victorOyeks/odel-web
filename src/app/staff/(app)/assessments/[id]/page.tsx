@@ -37,9 +37,9 @@ export default async function AssessmentBuilder({ params, searchParams }: PagePr
       {one(sp, "published") ? <Banner tone="success" title={`Published · opens ${a.opensAtLabel ?? ""}`}>Students registered for {a.course.code} are told when it opens.</Banner> : null}
       {one(sp, "copied") ? <Banner tone="info" title="This is a copy, saved as a draft">Change the dates before you publish it.</Banner> : null}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start">
-        <SettingsForm key={`${a.id}-${a.status}-${a.title}-${a.closesAt}`} a={a} />
+        <SettingsForm a={a} />
         <div className="flex flex-col gap-6">
-          {a.kind === "QUIZ" ? <QuizQuestions key={(a.quiz?.questions ?? []).map((q) => `${q.id}${q.answer ?? ""}${q.text}`).join("|")} a={a} focus={one(sp, "question") || undefined} /> : null}
+          {a.kind === "QUIZ" ? <QuizQuestions a={a} focus={one(sp, "question") || undefined} /> : null}
           {a.kind === "ASSIGNMENT" ? (
             <>
               <BriefUpload a={a} />

@@ -229,15 +229,17 @@ export function QuizPlayer({ assessmentId, title, courseCode }: { assessmentId: 
               ))}
             </fieldset>
           ) : (
-            <label className="flex flex-col gap-1">
-              <span className="text-label text-ink">Your answer</span>
+            <div className="flex flex-col gap-1">
+              <label htmlFor={`answer-${q.id}`} className="text-label text-ink">
+                Your answer
+              </label>
               {q.type === "FILL_IN" ? (
-                <input key={`${q.id}-${attempt.token}`} defaultValue={answers[q.id] ?? ""} onChange={(e) => answer(q.id, e.target.value, true)} onBlur={() => void flush()} autoComplete="off" autoCapitalize="off" spellCheck={false} className="h-12 rounded-md border border-line-strong bg-surface px-3.5 text-body-lg outline-none focus:outline-2 focus:outline-focus" />
+                <input id={`answer-${q.id}`} aria-describedby={`hint-${q.id}`} key={`${q.id}-${attempt.token}`} defaultValue={answers[q.id] ?? ""} onChange={(e) => answer(q.id, e.target.value, true)} onBlur={() => void flush()} autoComplete="off" autoCapitalize="off" spellCheck={false} className="h-12 rounded-md border border-line-strong bg-surface px-3.5 text-body-lg outline-none focus:outline-2 focus:outline-focus" />
               ) : (
-                <textarea key={`${q.id}-${attempt.token}`} defaultValue={answers[q.id] ?? ""} onChange={(e) => answer(q.id, e.target.value, true)} onBlur={() => void flush()} rows={6} className="rounded-md border border-line-strong bg-surface px-3.5 py-3 text-body-lg outline-none focus:outline-2 focus:outline-focus" />
+                <textarea id={`answer-${q.id}`} aria-describedby={`hint-${q.id}`} key={`${q.id}-${attempt.token}`} defaultValue={answers[q.id] ?? ""} onChange={(e) => answer(q.id, e.target.value, true)} onBlur={() => void flush()} rows={6} className="rounded-md border border-line-strong bg-surface px-3.5 py-3 text-body-lg outline-none focus:outline-2 focus:outline-focus" />
               )}
-              <span className="text-body-sm text-ink-2">{q.type === "FILL_IN" ? "One or two words. Capital letters do not matter. Spelling must match one of the accepted answers." : "Write in full sentences. Your lecturer marks this by hand."}</span>
-            </label>
+              <span id={`hint-${q.id}`} className="text-body-sm text-ink-2">{q.type === "FILL_IN" ? "One or two words. Capital letters do not matter. Spelling must match one of the accepted answers." : "Write in full sentences. Your lecturer marks this by hand."}</span>
+            </div>
           )}
           <p className="flex items-center gap-1 text-body-sm text-ink-2" role="status">
             {saveState === "saving" ? (

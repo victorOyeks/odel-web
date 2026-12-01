@@ -14,7 +14,7 @@ export default async function Weights({ params }: PageProps<"/staff/assessments/
   return (
     <>
       <CourseHeader c={c} tab="weights" title="Coursework weighting" />
-      {c.items.some((a) => a.state !== "DRAFT") ? <WeightsForm key={c.items.map((a) => `${a.id}${a.weight}`).join("|")} c={c} /> : <EmptyCard title="Nothing to weigh yet">Publish a quiz or an assignment first; drafts get a weight once published.</EmptyCard>}
+      {c.items.some((a) => a.state !== "DRAFT") ? <WeightsForm c={c} /> : <EmptyCard title="Nothing to weigh yet">Publish a quiz or an assignment first; drafts get a weight once published.</EmptyCard>}
     </>
   );
 }

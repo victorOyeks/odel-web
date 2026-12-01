@@ -18,7 +18,7 @@ export default async function ExtensionsPage({ params }: PageProps<"/staff/asses
   return (
     <>
       <AssessmentHeader a={a} tab="extensions" marker={a.can.mark && !a.can.release} />
-      {list.ok ? <Extensions key={list.data.items.map((e) => e.id + e.status).join("|")} assessmentId={id} items={list.data.items} canDecide={a.can.release} /> : <LoadFailed result={list} what="the requests for more time" />}
+      {list.ok ? <Extensions assessmentId={id} items={list.data.items} canDecide={a.can.release} /> : <LoadFailed result={list} what="the requests for more time" />}
     </>
   );
 }

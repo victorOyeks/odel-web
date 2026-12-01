@@ -1,4 +1,4 @@
-# Routes (B0 Platform base, B1 Set up a session and let students in, B2 Pay and register, B3 Teach and learn, B4 Live classes, B5 Exams and CBT, B6 Results, B7 Centres and dashboards)
+# Routes (B0 Platform base, B1 Set up a session and let students in, B2 Pay and register, B3 Teach and learn, B4 Live classes, B5 Exams and CBT, B6 Results, B7 Centres and dashboards, B8 Assessments)
 
 Figma files: **03 Staff Web** `JTrDKm6sW4Zc3xLtiF5Abn`, **02 Student Web** `oYPXI3kMCgPu5ZKDhehy7J`, **01 Student Mobile** `BdgcGOz6MmsQAdQ3JcOiwK`, **00 Design System** `JS7iHUa012ezAnsVeuQKjd`.
 
@@ -209,3 +209,28 @@ centre switcher in the header); another centre is refused plainly (`not_your_cen
 
 Owner decisions over the design: email and the in-app bell only (the design's "In-app and SMS" reads "Sent by email and in the portal's
 bell"); web only; management has no write buttons anywhere; fees are paid / not paid only.
+
+## B8 Assessments (university host)
+
+| Route | Screen | Figma | Status |
+|---|---|---|---|
+| `/staff/assessments` | Courses with assessments, to mark and on hold (lecturer, facilitator, HOD, director, admin, management) | 03 · D8 | Adapted: a course list before AB-01 (the design opens AB-01 from My courses) |
+| `/staff/assessments/courses/{courseId}` | AB-01 course assessments, AB-01b empty, AB-01d row menu (edit, results or marking, duplicate, close early, delete draft), on-hold and weighting banners | 03 · D8 AB-01 121:460 | Built (no "3 students asked for more time" banner: the course view has no count) |
+| `…/courses/{courseId}/bank` | Question bank: search, kind filter, new, edit (AB-03b, AB-03f), remove; AB-03i empty | 03 · D8 AB-03b/f/i | Adapted: no difficulty (the API has none) |
+| `…/courses/{courseId}/weights` | AB-06 / AB-06b weighting with the field outlined | 03 · D8 AB-06 121:3608 | Built |
+| `…/courses/{courseId}/gradebook` | MK-06 gradebook (search, centre, tags, Excel), MK-07 send, MK-06d after sending | 03 · D8 MK-06 123:4886 | Adapted: a cell opens the quiz results or the submissions (MK-06c's change is the marking screen; the gradebook has no submission id) |
+| `…/courses/{courseId}/on-hold` | MK-03b on hold for originality | 03 · D8 MK-03b 248:11594 | Adapted: To review / Held only (no student replies or HOD referral in the API) |
+| `/staff/assessments/{id}` | AB-02 / AB-02b quiz settings, AB-03 questions (reorder, edit, remove), AB-03h bank picker, AB-04 / AB-04b publish; AB-05 assignment builder, brief PDF, rubric, AB-05c who marks, AB-05b publish | 03 · D8 AB-02 … AB-05c | Built |
+| `/staff/assessments/{id}/results` (`?tab=questions`) | AB-07 by student, AB-07a by question, AB-07b another attempt | 03 · D8 AB-07 245:4279 | Adapted: Export is the page on screen (CSV) |
+| `/staff/assessments/{id}/short-answers` | MK-05 short answers, MK-05b finish | 03 · D8 MK-05 123:4545 | Built |
+| `/staff/assessments/{id}/groups` | MK-08 marking by centre | 03 · D8 MK-08 246:13272 | Adapted: no "Remind facilitators" (not in the API) |
+| `/staff/assessments/{id}/submissions` (`?filter=&centreId=`) | MK-01 submissions with filters, MK-08a one group, MK-01c release preview and confirm | 03 · D8 MK-01 123:1935 | Adapted: no ZIP download, no Queries chip |
+| `/staff/assessments/submissions/{id}` | MK-02 / MK-02b marking, MK-08b change a mark (reason after release), MK-03 originality (clear or hold) | 03 · D8 MK-02 123:2777, MK-03 123:3583 | Adapted: the file opens in a new tab (10-minute link); no "Ask for a new file", no pinned comments |
+| `/staff/assessments/{id}/extensions` | MK-04 requests, MK-04b decide, give more time | 03 · D8 MK-04 123:3946 | Built |
+| `/staff/assessments/marking` | MK-00 marking list, MK-00b nothing to mark | 03 · D8 MK-00 247:11281 | Built |
+| `/assessments` | AS-01 list by due date (All / To do / Done), AS-00 nothing yet | 02 · D8 AS-01 101:689 | Built |
+| `/assessments/{id}` | AS-02 / AS-02b quiz intro, E-36b closed not attempted; AS-08 brief, AS-09 … AS-13 upload, receipt, version 2, E-40 … E-44 late and closed, AS-14 / AS-15 more time, E-45 / E-46, AS-16 / AS-16c feedback | 02 · D8 | Adapted: no "Ask about this mark" (AS-18 not in the API) |
+| `/assessments/{id}/quiz` | AS-03 … AS-06 player (server timer, autosave, resume, Resume here, time up), E-35 … E-39 | 02 · D8 AS-04 101:2190 | Built (full screen, 390×844) |
+| `/assessments/attempts/{attemptId}` | AS-07 / AS-07b result, E-39 time up | 02 · D8 AS-07 101:3247 | Built |
+| `/assessments/coursework` | AS-17 / AS-17b my coursework | 02 · D8 AS-17 103:4205 | Built |
+| `/staff/results/sheets/{id}` (B6) | RS-02 "From assessments", typing refused, change the source to Typed | 03 · D6 | Built |

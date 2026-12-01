@@ -65,7 +65,7 @@ export default async function MarkSubmission({ params }: PageProps<"/staff/asses
           </Card>
           {report.ok ? <OriginalityCard submissionId={s.id} report={report.data} canDecide={lecturer} /> : null}
         </div>
-        <RubricMarking key={`${s.id}-${s.finalMark ?? "x"}-${s.status}`} s={s} canMark={canMark} nextHref={listHref} />
+        <RubricMarking s={s} canMark={canMark} nextHref={listHref} />
       </div>
     </>
   );
