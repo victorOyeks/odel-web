@@ -109,6 +109,7 @@ test("B1-007 and B1-011: Add a student needs an email, and the new student shows
   await sheet.getByRole("button", { name: "Add student" }).click();
   await expect(page.getByText("Added Late2 Qastudent.")).toBeVisible();
   await expect(page.getByRole("table", { name: "Students" }).getByText("Late2 Qastudent")).toBeVisible();
+  await expect(page).toHaveURL(/q=WU%2FODL%2F25%2F0399/);
 });
 
 test("B1-001 and B1-003: names need letters; invite refuses 123455", async ({ page }) => {

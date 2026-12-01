@@ -119,7 +119,12 @@ export function StudentsView({ data, f, filters, openId }: { data: Paged<Student
           onSaved={(s, sent) => {
             setAdding(false);
             setNotice(`Added ${s.fullName}${sent ? " and sent the welcome email" : ""}.`);
-            router.refresh();
+            // The list is sorted by surname and paged, so the new row may be on another page: search for the new student.
+            const box = document.querySelector<HTMLInputElement>('form[role="search"] input[name="q"]');
+            if (box) {
+              box.value = s.matricNumber;
+              box.form?.requestSubmit();
+            } else router.refresh();
           }}
         />
       ) : null}
