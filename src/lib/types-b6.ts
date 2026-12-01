@@ -94,6 +94,8 @@ export interface Sheet {
   statusLabel: string;
   step?: { index: number; kind: StepKind; label: string };
   caSource: CaSource;
+  /** "Typed" | "Uploaded" | "From assessments" (B8). */
+  caSourceLabel?: string;
   weights: { ca: number; exam: number; label: string };
   rows: SheetRow[];
   stats: SheetStats;
