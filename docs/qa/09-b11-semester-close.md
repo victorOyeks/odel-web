@@ -126,8 +126,8 @@ As in section 2 (the 2nd semester's own checklist; the 1st must already be close
    *Start 2027/2028?* → **Start the session**.
 6. *2027/2028 has started* · "You can undo until … · 23 h 59 min left". Sessions & semesters shows 2027/2028 *Active*, 2026/2027
    *Archived* and a banner with **Review or undo the promotion**.
-7. **Undo the promotion** → dialog → *The promotion is undone*; Adeola is 200L again. **Preview and apply the promotion again** → the
-   preview says it was undone → confirm → started again.
+7. **Undo the promotion** → dialog → the promotion preview opens with *The promotion was undone*; Adeola is 200L again. Continue to
+   confirm → started again.
 8. After 24 hours (or the dev backdate): *The 24 hours to undo ended …*, no Undo button; Swagger answers *A promotion can only be undone
    within 24 hours …*.
 9. Emails and bell: *session.started* ("You are now in 300L.") and *session.graduated*.

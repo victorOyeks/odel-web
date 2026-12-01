@@ -232,5 +232,6 @@ API gaps (the web works around them): checklist links and the copy review's `edi
 and `/staff/live`, which the web maps to its routes; the promotion exceptions have no search parameter (a search reads every page,
 100 at a time); the student's semesters for the archive picker come from `GET /registration/me/registrations`, and nothing says
 which of them are closed (an earlier semester is shown as archived); the copy review's needs-attention rows do not open the course or
-centre directly on Staffing.
+centre directly on Staffing; after an undo, `GET …/promotion` answers `applied: null` (the undone promotion, who undid it and when are not
+reported), so the web says "The promotion was undone" from the address.
 
