@@ -324,7 +324,12 @@ export function ReportsQueue({ items, done, readOnly, threadBase }: { items: Rep
   const [text, setText] = useState("");
   const act = useAction();
   if (!items.length)
-    return <p className="rounded-lg border border-line bg-surface p-5 text-body text-ink-2">{done ? "Nothing dealt with yet." : "No reported posts waiting. Reports appear here and in your bell."}</p>;
+    return (
+      <>
+        <Toast text={toast} onClose={() => setToast(null)} />
+        <p className="rounded-lg border border-line bg-surface p-5 text-body text-ink-2">{done ? "Nothing dealt with yet." : "No reported posts waiting. Reports appear here and in your bell."}</p>
+      </>
+    );
   return (
     <>
       <Toast text={toast} onClose={() => setToast(null)} />

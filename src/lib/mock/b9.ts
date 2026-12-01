@@ -667,7 +667,7 @@ function votes(a: MArticle) {
 // ---------------------------------------------------------------- tickets: the person
 
 async function myTickets({ path, method, url, req }: B9Ctx, who: B9Who, s: B9): Promise<Response> {
-  const mine = s.tickets.filter((t) => t.raiser.userId === who.userId);
+  const mine = s.tickets.filter((t) => t.raiser.userId === who.userId || (!!who.student && t.raiser.matricNumber === who.student.matricNumber));
   if (path === "/support/my/tickets" && method === "GET") {
     const status = url.searchParams.get("status");
     const list = mine.filter((t) => (status === "CLOSED" ? t.status === "CLOSED" : status === "OPEN" ? t.status !== "CLOSED" : true)).sort((a, b) => b.updatedAt - a.updatedAt);
