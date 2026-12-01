@@ -15,7 +15,7 @@ export function TicketStatusBadge({ t }: { t: Pick<TicketRow, "status" | "status
 /** "41 h left", "Overdue 1 h" or "Paused · waiting for the student", coloured when it matters. */
 export function ClockLabel({ t }: { t: Pick<TicketRow, "clock" | "status"> }) {
   const c = t.clock;
-  if (!c?.label || t.status === "CLOSED") return null;
+  if (!c?.label || t.status === "CLOSED" || t.status === "RESOLVED") return null;
   return (
     <span className={cn("inline-flex items-center gap-1 text-body-sm", c.overdue ? "font-semibold text-danger" : c.paused ? "text-warning-ink" : c.hoursLeft != null && c.hoursLeft <= 6 ? "text-warning-ink" : "text-ink-2")}>
       <Icon name={c.paused ? "pause_circle" : "timer"} size={16} />
