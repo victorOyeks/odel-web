@@ -104,6 +104,8 @@ function overlayInPage() {
 
   function render() {
     if (!document.documentElement) return;
+    // Inside a frame (an email in the inbox, a payment page's parts) only the masks apply: the top page draws the overlay.
+    if (window !== window.top) return;
     const state = readState();
     const style = element("odel-video-style", "style");
     style.textContent = css;
@@ -159,7 +161,27 @@ function overlayInPage() {
     ring.classList.add("on");
   }
 
-  window.odelVideoRender = render;
+  // Masked text (e.g. a settlement account's name): every text node that contains one is rewritten before it is painted.
+  function maskTextNodes(root) {
+    const masks = readState().masks ?? [];
+    if (!masks.length || !root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      let text = node.nodeValue;
+      for (const m of masks) if (m.text && text.toLowerCase().includes(m.text.toLowerCase())) text = text.replace(new RegExp(m.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), m.with);
+      if (text !== node.nodeValue) node.nodeValue = text;
+    }
+    for (const el of root.querySelectorAll ? root.querySelectorAll("input") : []) {
+      for (const m of masks) if (m.text && el.value && el.value.toLowerCase().includes(m.text.toLowerCase())) el.style.color = "transparent";
+    }
+  }
+  new MutationObserver(() => maskTextNodes(document.body)).observe(document, { childList: true, subtree: true, characterData: true });
+  window.odelVideoMask = () => maskTextNodes(document.body);
+
+  window.odelVideoRender = () => {
+    render();
+    maskTextNodes(document.body);
+  };
   render();
   document.addEventListener("DOMContentLoaded", render);
   window.addEventListener("mousemove", saveMouse, true);
@@ -240,6 +262,20 @@ export async function caption(video, text, { place = "bottom", extra = 0 } = {})
   video.captions.push({ at: Date.now() - video.startedAt, text });
   console.log(`   ${clock(Date.now() - video.startedAt)}  ${text}`);
   await wait(video, readingTime(text) + extra);
+}
+
+/**
+ * Hides a piece of text wherever it appears from now on (pages and frames of this recording), e.g. the owner's name as the
+ * settlement account's name: `mask(video, name, "Account name hidden")`. The text itself is never logged.
+ */
+export async function mask(video, text, replacement) {
+  video.state.masks = [...(video.state.masks ?? []), { text, with: replacement }];
+  await syncOverlay(video);
+  for (const frame of video.page.frames()) await frame.evaluate((masks) => {
+    const saved = JSON.parse(sessionStorage.getItem("odel-video-state") ?? "{}");
+    sessionStorage.setItem("odel-video-state", JSON.stringify({ ...saved, masks }));
+    if (window.odelVideoMask) window.odelVideoMask();
+  }, video.state.masks).catch(() => {});
 }
 
 export async function clearCaption(video) {

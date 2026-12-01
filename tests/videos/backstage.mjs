@@ -8,7 +8,7 @@
 // typed in a recorded browser and never written in this file). Students sign in with matric number and password.
 
 import { chromium } from "playwright";
-import { DEMO, DEV_SERVER_IP } from "./kit.mjs";
+import { DEMO, DEV_SERVER_IP, latestEmailHtml, latestEmailSubject } from "./kit.mjs";
 
 const devCode = () => {
   const value = process.env.ODEL_DEV_CODE ?? "";
@@ -131,4 +131,40 @@ export async function closeBackstage() {
   contexts.clear();
   await browser?.close();
   browser = null;
+}
+
+/**
+ * Activates a student off camera the way a student does: the welcome email's link, the emailed code (read from the dev
+ * email log), a password, the privacy notice, the details check. Afterwards `as({ matric, password })` signs them in.
+ */
+export async function activateStudent(student, password) {
+  const html = latestEmailHtml(student.email, "activate");
+  const link = (html.match(/https?:\/\/[^"'\s<>]+activate\?matric=[^"'\s<>]+/) ?? [])[0];
+  if (!link) throw new Error(`no activation link for ${student.matric}`);
+  const context = await newContext();
+  const page = await context.newPage();
+  await page.goto(link.replace(/&amp;/g, "&"));
+  const before = latestEmailSubject(student.email, "activation code");
+  await page.getByRole("button", { name: "Send my code" }).click();
+  await page.getByRole("heading", { name: "Enter the 6-digit code" }).waitFor();
+  let code = null;
+  for (let i = 0; i < 30 && !code; i++) {
+    const subject = latestEmailSubject(student.email, "activation code");
+    if (subject && subject !== before) code = (subject.match(/\b(\d{6})\b/) ?? [])[1];
+    if (!code) await page.waitForTimeout(2000);
+  }
+  if (!code) throw new Error(`no activation code for ${student.matric}`);
+  await page.locator('input[inputmode="numeric"]').first().click();
+  await page.keyboard.type(code);
+  await page.getByRole("button", { name: "Verify" }).click();
+  await page.getByRole("heading", { name: "Create a password" }).waitFor();
+  await page.getByLabel("New password", { exact: true }).fill(password);
+  await page.getByLabel("Confirm password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("I have read and accept the privacy notice").check();
+  await page.getByRole("button", { name: "Accept and continue" }).click();
+  await page.getByRole("heading", { name: "Check your details" }).waitFor();
+  await page.getByRole("button", { name: "Save and go to my dashboard" }).click();
+  await page.waitForURL((u) => !/activate|welcome/.test(u.pathname));
+  await context.close();
 }
