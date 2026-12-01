@@ -35,6 +35,8 @@ async function staffSignIn(email, role) {
   await page.goto(`${DEMO}/staff/sign-in`);
   await page.getByText("Continue with university Google account").click();
   await page.waitForURL(/auth\/dev\/google/);
+  await page.waitForLoadState("load");
+  await page.locator("button, #email").first().waitFor();
   const known = page.getByRole("button", { name: new RegExp(email.replace(/[.]/g, "\\."), "i") });
   if (await known.count()) await known.first().click();
   else {

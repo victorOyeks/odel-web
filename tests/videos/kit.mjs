@@ -570,3 +570,22 @@ export function latestEmailSubject(to, subject) {
   const psql = `set -a; . /opt/odel-dev/.env.dev 2>/dev/null; set +a; PGPASSWORD="$ODEL_DB_PASSWORD" psql -h "$ODEL_DB_HOST" -p "$ODEL_DB_PORT" -U "$ODEL_DB_USER" -d "$ODEL_DB_NAME" -At -q -v ON_ERROR_STOP=1 -f -`;
   return ssh(psql, sql).trim();
 }
+
+/**
+ * A phone (390 × 844, the student's view) standing on the page, showing `src` (a path on the university's address) in its
+ * screen. The phone's screen is a frame of the same site, so it uses the browser's current sign-in.
+ */
+export function phonePage({ src, side = "" }) {
+  const escape = (text) => String(text).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Phone</title><style>
+    body{margin:0;height:100vh;display:flex;align-items:flex-start;justify-content:center;gap:70px;padding-top:24px;box-sizing:border-box;font-family:"Segoe UI",Roboto,Arial,sans-serif;
+      background:radial-gradient(70% 70% at 30% 20%,#eef1fb 0,#dfe3f3 60%,#cfd5ec 100%)}
+    .phone{width:414px;height:868px;border-radius:52px;background:#101322;padding:12px;box-sizing:border-box;box-shadow:0 30px 60px rgba(16,19,34,.35);transform:scale(.8);transform-origin:center top;margin-bottom:-174px}
+    .screen{width:390px;height:844px;border-radius:40px;overflow:hidden;background:#fff}
+    iframe{width:390px;height:844px;border:0;display:block}
+    .side{max-width:420px;color:#1A2368;font-size:28px;line-height:1.35;font-weight:600;margin-top:300px}
+  </style></head><body>
+    <div class="phone"><div class="screen"><iframe src="${escape(src)}" title="Phone screen"></iframe></div></div>
+    ${side ? `<div class="side">${escape(side)}</div>` : ""}
+  </body></html>`;
+}
