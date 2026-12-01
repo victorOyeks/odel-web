@@ -52,6 +52,7 @@ const endsAt = Date.parse(welcome.endsAt);
 if (Date.now() < endsAt + 60_000) {
   console.log(`   waiting for the welcome class to end (${Math.round((endsAt + 60_000 - Date.now()) / 60000)} min)`);
   await new Promise((r) => setTimeout(r, endsAt + 60_000 - Date.now()));
+  await backstage.forget(lecturer); // a staff session ends after 30 idle minutes: sign in again for the take
 }
 // Zoom's participant list for the welcome class: names with the matric number at the end; one joined from a phone.
 const start = Date.parse(welcome.startsAt);
