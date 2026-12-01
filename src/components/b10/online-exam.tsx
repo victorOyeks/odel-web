@@ -383,7 +383,7 @@ function ExamRunner({ exam, started, stream, onDone }: { exam: MyOnlineExam; sta
       void send(type);
     };
     const back = () => {
-      if (document.visibilityState === "visible" && document.hasFocus()) away.current = false;
+      if (document.visibilityState === "visible") away.current = false;
     };
     const onVisibility = () => (document.visibilityState === "hidden" ? leave("TAB_SWITCH") : back());
     const onBlur = () => window.setTimeout(() => (document.visibilityState === "hidden" ? leave("TAB_SWITCH") : leave("BLUR")), 300);

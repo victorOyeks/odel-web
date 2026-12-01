@@ -155,7 +155,7 @@ export default async function UniversityPage({ params, searchParams }: PageProps
           Back to universities
         </ButtonLink>
         <ButtonLink href={`/audit?tenantId=${t.id}`} variant="secondary" leadingIcon="history">
-          Audit trail
+          Activity log
         </ButtonLink>
         <ButtonLink href={`/features?tenant=${t.id}`} variant="secondary" leadingIcon="toggle_on">
           Feature switches

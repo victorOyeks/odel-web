@@ -100,7 +100,6 @@ export function DecideSitting({ d, kind }: { d: SittingDetail; kind: "decision" 
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState(kind === "decision" ? "CLEARED" : "CLEARED");
   const [note, setNote] = useState("");
-  const [toast, setToast] = useState<string | null>(null);
   const options =
     kind === "decision"
       ? [
@@ -113,7 +112,6 @@ export function DecideSitting({ d, kind }: { d: SittingDetail; kind: "decision" 
         ];
   return (
     <>
-      <Toast text={toast} onClose={() => setToast(null)} />
       <Button leadingIcon={kind === "decision" ? "fact_check" : "edit_note"} onClick={() => { act.reset(); setNote(""); setOpen(true); }}>
         {kind === "decision" ? "Decide" : "Record the panel's outcome"}
       </Button>
@@ -127,7 +125,9 @@ export function DecideSitting({ d, kind }: { d: SittingDetail; kind: "decision" 
           const r = await act.run<SittingDetail>("save", "POST", `/exam/proctoring/sittings/${d.id}/${kind}`, kind === "decision" ? { decision: choice, note } : { outcome: choice, note });
           if (r.ok) {
             setOpen(false);
-            setToast(kind === "decision" ? (choice === "CLEARED" ? "Cleared · the student is told and the score is released" : "Referred to the panel · the score stays held") : "Outcome saved · the student is told in the app");
+            // the button goes once decided, so the message rides in the address (?done=)
+            const msg = kind === "decision" ? (choice === "CLEARED" ? "Cleared · the student is told and the score is released" : "Referred to the panel · the score stays held") : "Outcome saved · the student is told in the app";
+            router.replace(`${window.location.pathname}?done=${encodeURIComponent(msg)}`, { scroll: false });
             router.refresh();
           }
         }}

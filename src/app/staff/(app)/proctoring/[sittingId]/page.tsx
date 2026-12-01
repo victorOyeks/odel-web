@@ -17,8 +17,9 @@ export const metadata: Metadata = { title: "Online sitting" };
 const WARN = new Set(["TAB_SWITCH", "BLUR", "COPY", "PASTE", "OTHER_DEVICE", "NO_SNAPSHOT", "FLAGGED"]);
 
 /** PR-02 one sitting: flags, the check, the timeline of events, the photos (PR-02d), Decide (PR-02b), the panel outcome (PR-04b). */
-export default async function SittingPage({ params }: PageProps<"/staff/proctoring/[sittingId]">) {
+export default async function SittingPage({ params, searchParams }: PageProps<"/staff/proctoring/[sittingId]">) {
   const { sittingId } = await params;
+  const done = (await searchParams).done;
   const r = await apiGet<SittingDetail>(`/exam/proctoring/sittings/${encodeURIComponent(sittingId)}`).then(expectSession);
   if (!r.ok) return <LoadFailed result={r} what="the sitting" />;
   const d = r.data;
@@ -39,6 +40,7 @@ export default async function SittingPage({ params }: PageProps<"/staff/proctori
           }
         />
       </div>
+      {typeof done === "string" ? <Banner tone="success" title={done} /> : null}
       {d.flags.length ? (
         <Banner tone="warning" title={`${d.flags.length} flag${d.flags.length === 1 ? "" : "s"}`} icon="flag">
           <ul className="list-disc pl-5">

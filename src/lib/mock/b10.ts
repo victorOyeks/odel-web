@@ -525,7 +525,7 @@ export async function b10Route(ctx: B1Ctx, opts: { demo: boolean; tenantId: stri
   if (path === "/dev/b10/held-exam" && method === "POST") {
     // a CSC 201 row whose online exam waits for a proctoring review (the score sheet shows it held)
     const sheet = b6For(u, opts.demo).sheets.find((s) => s.code === "CSC 201");
-    const row = sheet?.rows.find((r) => r.sid === "st-5");
+    const row = sheet?.rows.find((r) => r.sid === "rs-5");
     if (row) Object.assign(row, { exam: null, examSource: "EXAM", examStatus: "HELD" });
     return json(200, { held: !!row });
   }

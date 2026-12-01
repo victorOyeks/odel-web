@@ -1,4 +1,4 @@
-# Routes (B0 Platform base, B1 Set up a session and let students in, B2 Pay and register, B3 Teach and learn, B4 Live classes, B5 Exams and CBT, B6 Results, B7 Centres and dashboards)
+# Routes (B0 Platform base, B1 Set up a session and let students in, B2 Pay and register, B3 Teach and learn, B4 Live classes, B5 Exams and CBT, B6 Results, B7 Centres and dashboards, B10 Full operations)
 
 Figma files: **03 Staff Web** `JTrDKm6sW4Zc3xLtiF5Abn`, **02 Student Web** `oYPXI3kMCgPu5ZKDhehy7J`, **01 Student Mobile** `BdgcGOz6MmsQAdQ3JcOiwK`, **00 Design System** `JS7iHUa012ezAnsVeuQKjd`.
 
@@ -209,3 +209,37 @@ centre switcher in the header); another centre is refused plainly (`not_your_cen
 
 Owner decisions over the design: email and the in-app bell only (the design's "In-app and SMS" reads "Sent by email and in the portal's
 bell"); web only; management has no write buttons anywhere; fees are paid / not paid only.
+
+## B10 Full operations
+
+Contract: `docs/api-b10-operations.md` (odel-backend). Figma: pages **D10 …** in 03 Staff Web and 02 Student Web.
+
+| Route | Screen | Figma | Status |
+|---|---|---|---|
+| `/exams` (student) | Online exams (from home) cards above the timetable | 02 · D10 PX | Built |
+| `/exams/online/{examId}` | PX-01 check, PX-01b camera refused, PX-02 consent, WAIT, PX-04 the exam (camera, a photo every N s, autosave, warnings, timer), PX-04c/d submit, PX-05 back, PX-06 submitted, PX-07 result; a second device refused | 02 · D10 112:374 … 173:1201 | Adapted: no ID/face check (PX-03), no centre-seat request (PX-02b/c), no appeal (PX-08); the exam covers the page instead of a separate layout |
+| `/results/transcripts` | TR-00 my transcripts, TR-01 / TR-01b request | 02 · D10 173:1172, 113:1046 | Adapted: no payment step (the fee is shown; the Registry confirms payment) |
+| `/results/transcripts/{id}` | TR-02 status (on hold, not issued), TR-03 signed with code and download | 02 · D10 113:1406, 113:1743 | Built |
+| `/verify-results` | TR-04 the public check: TRANSCRIPT or STATEMENT OF RESULT | 02 · D10 | Built |
+| `/staff/exams/{examId}/online` | PR-03 online exam rules | 03 · D10 242:10552 | Adapted: the rules the API has (window, photos, gap, size, warnings, tab switches, keep days); no centre-seat cut-off or ID check |
+| `/staff/proctoring` | PR-01 review queue with exam picker, chips (To review, Flagged, Reviewed, Panel cases = PR-04) | 03 · D10 135:392, 244:12041 | Built |
+| `/staff/proctoring/{sittingId}` | PR-02 sitting (flags, check, timeline, photos), PR-02d photo viewer, PR-02b decide, PR-04b panel outcome | 03 · D10 135:819, 290:6814, 135:1149, 244:12205 | Adapted: clear or refer only (no re-sit, PR-02c); no Previous/Next sitting |
+| `/staff/results/sheets/{id}` | the exam column shows *Held* for a sitting under review | 03 · D6 RS-02 | Built |
+| `/staff/transcripts` | RX-01 Registry list (chips with counts, live search, paged) | 03 · D10 135:1353 | Built |
+| `/staff/transcripts/{id}` | RX-02 check, RX-02b hold, release, reject, RX-02d signed with code and PDF | 03 · D10 135:1709, 135:1965 | Adapted: no "Mark dispatched" (no waybill) and no RX-04 settings |
+| `/staff/results/broadsheet` | RS-09d broadsheet per programme; Excel and PDF | 03 · D6 | Built |
+| `/staff/dashboard/reports` | RP-01/RP-02 … RP-02e reports (assessment completion added; results by centre and programme), RP-04 NUC pack, RP-06 past packs | 03 · D10 137:1705, 246:12199, 139:738 | Adapted: no scheduled reports (RP-05) or Support report (RP-02f) |
+| `/staff/centre/timetable` | CT-01 room timetable (week), CT-01b out of use, CT-02 book (once or weekly), move, cancel (series), CT-02b clash with free rooms | 03 · D10 CT-01 … 141:1003 | Adapted: no exam-week locked view (CT-01c); free rooms only (no "Room 2 from 12:00") |
+| `/staff/issues` | CT-03 a centre's issues (coordinator), CT-05 every centre (office, director, exam officer), CT-04 log | 03 · D10 141:1729, 247:10776 | Adapted: one page for both, with a centre filter; menu item "Centre issues" for every role that sees issues |
+| `/staff/issues/{id}` | CT-03b issue with history, CT-03c / CT-05b add an update | 03 · D10 286:6747, 247:10996 | Adapted: no "switch the mock CBT to offline mode" |
+
+## B10 Provider console (console host)
+
+| Route | Screen | Figma | Status |
+|---|---|---|---|
+| `/` | SA-01 universities: live search, status chips with counts, paged | 03 · D10 143:375 | Adapted: no suspend (SA-01c) |
+| `/features` | SA-07 feature switches per university, SA-07b reason dialog | 03 · D10 147:1371, 286:6351 | Adapted: no impact count when switching off |
+| `/health` | SA-06 platform health (uptime 24 h / 30 days, video, payments, email; no SMS) | 03 · D10 147:1031 | Adapted: no incidents (SA-06b … e) |
+| `/support` | SA-08 find an account, SA-08b start with reason and ticket, past views | 03 · D10 148:381, 148:635 | Built |
+| `/support/{id}` | SA-08c read-only view with banner and timer, End view; SA-08d ended | 03 · D10 148:791 | Built |
+| `/audit?tenantId=` | SA-09 now carries support-view and feature-switch entries | 03 · D10 148:993 | Built (no new filters) |

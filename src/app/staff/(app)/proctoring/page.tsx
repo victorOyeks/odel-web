@@ -114,7 +114,7 @@ export default async function ProctoringQueue({ searchParams }: PageProps<"/staf
             )}
           />
           <p className="text-body-sm text-ink-2">{`${r.data.showingLabel}${filter === "TO_REVIEW" ? " flagged sittings, most serious first." : "."}`}</p>
-          <Pager page={page} size={r.data.size} total={r.data.total} href={(p) => href(filter, p)} noun="sittings" />
+          {r.data.total > r.data.size ? <Pager page={page} size={r.data.size} total={r.data.total} href={(p) => href(filter, p)} noun="sittings" /> : null}
         </>
       ) : (
         <EmptyCard title={filter === "TO_REVIEW" ? "Nothing to review" : "No sittings here"} icon="task_alt">
