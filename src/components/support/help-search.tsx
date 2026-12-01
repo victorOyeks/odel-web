@@ -24,7 +24,8 @@ export function HelpSearch({ base, initial }: { base: string; initial: ArticleRo
 
   async function search(text: string, record: boolean) {
     const n = ++seq.current;
-    setLoading(true);
+    // The recorded search repeats the one on screen: keep its result showing, so a tap on "Raise a ticket" (which blurs the box) still lands.
+    if (!record) setLoading(true);
     setFailed(false);
     const r = await api<ArticleSearch>("GET", `/support/help/articles?q=${encodeURIComponent(text)}&size=20${record ? "&record=true" : ""}`);
     if (n !== seq.current) return;
