@@ -197,11 +197,14 @@ export function CarryOvers({ items: all, names, canEdit }: { items: Row[] | null
           ]}
           rowAction={
             canEdit
-              ? (r) => (
-                  <Button variant="ghost" size="sm" className="text-danger" onClick={() => setRemoving(r)}>
-                    Remove
-                  </Button>
-                )
+              ? (r) =>
+                  r.onRegistration ? (
+                    <span className="text-body-sm text-ink-2">On the registration</span>
+                  ) : (
+                    <Button variant="ghost" size="sm" className="text-danger" onClick={() => setRemoving(r)}>
+                      Remove
+                    </Button>
+                  )
               : undefined
           }
         />

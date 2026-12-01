@@ -182,6 +182,9 @@ dashboard.
 3. A late request shows the attachment: opening it shows the file. **Decline** opens its own box (*Decline Adeola's late
    registration?* / *… course change?*, B11); the note is required (*Write a short note (5 to 500 characters)…*).
 4. Approving something already decided in another tab → *This request was already approved by …*, and the page shows the decision.
+   The coordinator's bell and email for a new request open that request on Approvals (A-03c). The ODeL admin is not told about a
+   request from a centre that has a coordinator (the coordinator decides it); for a centre with no coordinator every ODeL admin
+   gets the bell and the email.
 5. Sign in as Ngozi: Registration → **Approvals** shows every centre; **Queue: ODeL office (no coordinator)** lists only centres with
    no coordinator this session (A-03e) with *No coordinator at this centre* on each. The director can read but has no
    Approve/Decline.
@@ -212,8 +215,10 @@ dashboard.
    limits again** removes them.
 4. **Carry-overs**: find a student (live search by name or matric), **Add a carry-over** (CSC 103, 2025/2026). `CSC 999` → *CSC 999
    is not in the catalogue.*; adding it twice → refused. The student sees it pinned as a carry-over. **Remove** asks first; once on a
-   submitted registration it cannot be removed. **Template** and **Import CSV** with one unknown matric number → *Imported … · Row
-   n: Matric number … not found*.
+   submitted registration it cannot be removed: the row says *On the registration* and has no Remove. (A carry-over added after the
+   student submitted is not on that registration, so it can still be removed.) **Template** and **Import CSV** with one unknown
+   matric number → *Imported … · Row n: Matric number … not found*; a row for a carry-over the student already has → *1 skipped ·
+   Row n: carry-over already exists*.
 
 ## 14. Move a student to another centre (A-06)
 
@@ -223,7 +228,7 @@ dashboard.
    coordinator) and **Not told** (e.g. *Lagos (Ikeja) has no coordinator in 2026/2027: the ODeL office covers it.*). The emails
    arrived. The record lists the move under **Centre moves**.
 3. A future date → the move is **scheduled** (*moves on …*), with **Cancel this move** until then; a second move while one is
-   scheduled → *A move to … is already scheduled. Cancel it first.* A date more than 30 days back → refused.
+   scheduled for the **same** student → *A move to … is already scheduled. Cancel it first.* A date more than 30 days back → refused.
 4. Changing the centre in the record's edit form asks *Why is the student moving?* (required) and goes through the same flow.
 5. The student's pending requests now appear in the new centre's queue; Home and the slip show the new centre.
 
@@ -241,6 +246,7 @@ dashboard.
   always visible; nothing scrolls sideways. Laptop 1440×900: no dialog runs off the bottom.
 - The university's crest is there as the page appears (not after).
 - Keyboard: every choice (payment method, electives, approvals) works with Tab, Space and Enter; dialogs close with Esc.
-- Roles: a lecturer has none of these pages; management sees Payments only; the coordinator cannot open Rules or Carry-overs.
+- Roles: a lecturer has none of these pages; **management** (the University management role, not the ODeL director) sees Payments
+  only; the ODeL director reads Registration, Rules and Carry-overs without changing them; the coordinator cannot open Rules or Carry-overs.
 - On the console address, `/staff/sign-in` goes to the console's own sign-in (`/sign-in`), and after signing in you land on `/`,
   never on an address with `/console` in it.

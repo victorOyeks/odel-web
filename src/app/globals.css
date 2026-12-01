@@ -201,4 +201,19 @@ dialog::backdrop {
   .no-print {
     display: none !important;
   }
+  /* A page with a .print-alone block (the receipt) prints only that block: no menus, header, bell or buttons. */
+  body:has(.print-alone) * {
+    visibility: hidden;
+  }
+  body:has(.print-alone) .print-alone,
+  body:has(.print-alone) .print-alone * {
+    visibility: visible;
+  }
+  body:has(.print-alone) .print-alone {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    max-width: none;
+  }
 }

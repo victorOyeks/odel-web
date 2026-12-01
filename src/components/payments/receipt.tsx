@@ -43,7 +43,7 @@ export function Receipt({ tenant, profile, p }: { tenant: PublicTenant; profile:
           Print
         </Button>
       </div>
-      <article aria-label="Receipt" className="flex w-full max-w-[600px] flex-col gap-5 rounded-lg border border-line bg-surface p-5 sm:p-8 print:border-0">
+      <article aria-label="Receipt" className="print-alone flex w-full max-w-[600px] flex-col gap-5 rounded-lg border border-line bg-surface p-5 sm:p-8 print:border-0">
         <header className="flex items-center gap-3 border-b-2 border-brand pb-4">
           <Logo name={tenant.name} logoUrl={tenant.logoUrl} className="h-11 w-12" />
           <div className="flex flex-col">

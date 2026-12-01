@@ -195,7 +195,7 @@ function AddStudent({ filters, onClose, onSaved }: { filters: StudentFilters; on
           </option>
         ))}
       </SelectField>
-      <TextField label="Email (for the welcome email)" type="email" value={v.email} onChange={set("email")} placeholder="name@example.com" error={f.email} hint="Every activation and reset code goes to this address." autoComplete="off" />
+      <TextField label="Email (for the welcome email)" type="email" value={v.email} onChange={set("email")} placeholder="name@example.com" error={f.email} hint="Needed: the welcome email and every activation and reset code go to this address." autoComplete="off" />
       <TextField label="Phone (optional)" type="tel" value={v.phone} onChange={set("phone")} placeholder="e.g. 0806 555 0191" error={f.phone} autoComplete="off" />
       <Checkbox label="Send the welcome email now" hint={v.email ? undefined : "Add an email to send it."} checked={send && !!v.email} disabled={!v.email} onChange={(e) => setSend(e.target.checked)} />
     </Panel>

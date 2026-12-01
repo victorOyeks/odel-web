@@ -358,6 +358,8 @@ export interface CarryOver {
   status: "OPEN" | "CLEARED";
   createdAt: string;
   createdBy: string | null;
+  /** On a submitted registration: it cannot be removed. */
+  onRegistration?: boolean;
   studentName?: string;
   matricNumber?: string;
 }

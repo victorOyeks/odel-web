@@ -15,6 +15,8 @@ import { Panel } from "@/components/ui/panel";
 import { TextField } from "@/components/ui/text-field";
 
 type BandDraft = { grade: string; from: string; to: string; point: string; remark: string };
+/** Grey hints for an empty band (a new band starts empty; editing keeps the band's values). */
+const BAND_HINT: Record<keyof BandDraft, string> = { grade: "B", from: "60", to: "69", point: "4", remark: "Very good" };
 const num = (s: string) => (s.trim() === "" ? NaN : Number(s));
 
 /** The same checks as the API (W-17c), so mistakes show while typing. Returns messages and the cells to mark. */
@@ -193,7 +195,7 @@ export function GradingView({ rules, programmes, programmeId }: { rules: Grading
           className="sm:max-w-sm"
           label="Rules for"
           value={programmeId}
-          onChange={(e) => router.push(`/staff/academic-setup/grading${e.target.value ? `?programmeId=${e.target.value}` : ""}`)}
+          onChange={(e) => router.push(`/staff/academic-setup/grading${e.target.value ? `?programmeId=${e.target.value}` : ""}`, { scroll: false })}
         >
           <option value="">Default · all ODeL programmes</option>
           {programmes.map((p) => (
@@ -245,7 +247,7 @@ export function GradingView({ rules, programmes, programmeId }: { rules: Grading
               Grade bands
             </h2>
             {editBands ? (
-              <Button variant="ghost" size="sm" leadingIcon="add" onClick={() => setBands((b) => [...b, { grade: "", from: "", to: "", point: "0", remark: "" }])}>
+              <Button variant="ghost" size="sm" leadingIcon="add" onClick={() => setBands((b) => [...b, { grade: "", from: "", to: "", point: "", remark: "" }])}>
                 Add a band
               </Button>
             ) : (
@@ -272,10 +274,11 @@ export function GradingView({ rules, programmes, programmeId }: { rules: Grading
                       <span className="text-label-sm text-ink-2 md:sr-only">{k === "point" ? "Grade point" : k[0].toUpperCase() + k.slice(1)}</span>
                       <input
                         value={b[k]}
+                        placeholder={BAND_HINT[k]}
                         onChange={setBand(i, k)}
                         inputMode={k === "grade" || k === "remark" ? "text" : "numeric"}
                         aria-invalid={bad.has(`${i}.${k}`) || undefined}
-                        className={cn("h-12 w-full rounded-md bg-surface px-3 text-body-lg text-ink outline-none focus:outline-2 focus:outline-focus", bad.has(`${i}.${k}`) ? "border-2 border-danger-line" : "border border-line-strong")}
+                        className={cn("h-12 w-full rounded-md bg-surface px-3 text-body-lg text-ink outline-none placeholder:text-ink-3 focus:outline-2 focus:outline-focus", bad.has(`${i}.${k}`) ? "border-2 border-danger-line" : "border border-line-strong")}
                       />
                     </label>
                   ))}
@@ -389,7 +392,7 @@ function StandingDialog({ standing, scale, busy, error, fields, onClose, onSave 
       }
     >
       {error && !Object.keys(fields).length ? <Banner tone="danger" title="Not saved">{error}</Banner> : null}
-      <TextField label="Probation when CGPA falls below" inputMode="decimal" value={prob} onChange={(e) => setProb(e.target.value)} hint="The student sees the probation notice and is pointed to counselling." error={probBad ? `Use a number from 0.00 to ${scale}.00.` : fields["standing.probationBelow"]} />
+      <TextField label="Probation when CGPA falls below" inputMode="decimal" placeholder="1.50" value={prob} onChange={(e) => setProb(e.target.value)} hint="The student sees the probation notice and is pointed to counselling." error={probBad ? `Use a number from 0.00 to ${scale}.00.` : fields["standing.probationBelow"]} />
       <SelectField label="Asked to withdraw after" value={withdraw} onChange={(e) => setWithdraw(e.target.value)} error={fields["standing.withdrawAfterProbationSemesters"]}>
         {[1, 2, 3, 4, 5, 6].map((n) => (
           <option key={n} value={n}>
@@ -403,6 +406,7 @@ function StandingDialog({ standing, scale, busy, error, fields, onClose, onSave 
             key={c.name}
             label={`${c.name === "Pass" ? "Pass degree" : c.name} from`}
             inputMode="decimal"
+            placeholder="0.00"
             value={c.from}
             onChange={(e) => setClasses((cs) => cs.map((x, j) => (j === i ? { ...x, from: e.target.value } : x)))}
             error={order === i ? `Must be below ${classes[i - 1].name}.` : undefined}

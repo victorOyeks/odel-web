@@ -412,7 +412,7 @@ function StructureForm({ state, faculties, onClose }: { state: FormState; facult
         autoFocus
       />
       <div className="grid gap-3 sm:grid-cols-2">
-        <TextField label="Code" value={v.code} onChange={set("code")} error={f.code} hint="Letters, digits and hyphens. Used in CSV files." placeholder={state.kind === "faculty" ? "SCI" : state.kind === "department" ? "CSC" : "BSC-CSC"} />
+        <TextField label="Code" value={v.code} onChange={set("code")} error={f.code} hint={state.kind === "programme" ? "Letters, digits and hyphens. Used in CSV files." : "2 to 6 letters. Used in CSV files."} placeholder={state.kind === "faculty" ? "SCI" : state.kind === "department" ? "CSC" : "BSC-CSC"} />
         {state.kind === "programme" ? <TextField label="Degree" value={v.degree} onChange={set("degree")} error={f.degree} placeholder="B.Sc." /> : null}
       </div>
       {state.kind === "programme" ? (

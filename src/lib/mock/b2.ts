@@ -1192,7 +1192,8 @@ export async function b2Route(ctx: B1Ctx, opts: { demo: boolean; tenantId: strin
       if (method !== "GET" && !isAdmin(ctx)) return forbidden();
       const decorate = (c: B2["carry"][number]) => {
         const s = u.students.find((x) => x.id === c.studentId);
-        return { ...c, studentName: s ? fullName(s) : "", matricNumber: s?.matricNumber ?? "" };
+        const onRegistration = b.regs.some((r) => r.studentId === c.studentId && r.courseIds.includes(c.courseId));
+        return { ...c, onRegistration, studentName: s ? fullName(s) : "", matricNumber: s?.matricNumber ?? "" };
       };
       if (method === "GET" && path === "/registration/carry-overs") {
         const sid = url.searchParams.get("studentId");
@@ -1233,18 +1234,17 @@ export async function b2Route(ctx: B1Ctx, opts: { demo: boolean; tenantId: strin
         const rows = text.split(/\r?\n/).filter((l) => l.trim());
         const problems: { row: number; message: string }[] = [];
         let added = 0;
-        let skipped = 0;
         rows.slice(1).forEach((line, i) => {
           const [matric, code, from] = line.split(",").map((x) => x.trim());
           const s = u.students.find((x) => x.matricNumber === matric);
           const c = courseCatalogue(u, b).find((x) => x.code === (code ?? "").toUpperCase());
           if (!s) return problems.push({ row: i + 2, message: `Matric number ${matric} not found` });
           if (!c) return problems.push({ row: i + 2, message: `${code} is not in the catalogue` });
-          if (b.carry.some((x) => x.studentId === s.id && x.courseId === c.id && x.status === "OPEN")) return void skipped++;
+          if (b.carry.some((x) => x.studentId === s.id && x.courseId === c.id && x.status === "OPEN")) return problems.push({ row: i + 2, message: "carry-over already exists" });
           b.carry.push({ id: uid(), studentId: s.id, courseId: c.id, code: c.code, title: c.title, units: c.units, semester: c.semester, fromSession: from || "2025/2026", source: "IMPORT", status: "OPEN", createdAt: now(), createdBy: ctx.staff!.fullName });
           added++;
         });
-        return json(200, { totalRows: rows.length - 1, added, skipped: skipped + problems.length, problems });
+        return json(200, { totalRows: rows.length - 1, added, skipped: problems.length, problems });
       }
     }
     return null;

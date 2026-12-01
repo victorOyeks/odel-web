@@ -48,6 +48,8 @@ Best done on a **new test university** (script 01, section 2) so the checklist s
 1. Add faculty *Faculty of Science* `SCI` → department *Computer Science* `CSC` → programme *B.Sc. Computer Science* `BSC-CSC`, 4 years,
    entry 100L and 200L. The tree and the right panel show it (duration, entry levels, graduation units, grading rules, courses by level).
 2. Reuse a code: *SCI is already used by Faculty of Science.* Edit names and codes; move a department to another faculty.
+   A name, title or degree with no letters (`123455`) → *Not a valid name: it must have letters…* on the field; a faculty or
+   department code that is not 2 to 6 letters (`123455`, `C5C`) → *Use 2 to 6 letters, for example SCI.* The CSV import refuses the same rows.
 3. **Import from CSV**: Download template, fill two good rows and one bad (duration 9, or a department code under two faculties).
    The dialog says **N rows need fixing** with each row's problem; nothing is in the tree yet. Download problem rows; **Import the
    rest** adds only the good rows. Wrong columns: *The columns do not match the template…*; header only: *The file has no rows…*.
@@ -56,15 +58,17 @@ Best done on a **new test university** (script 01, section 2) so the checklist s
 ## 4. Course catalogue (W-13 … W-13e)
 
 1. Add a course: `csc201` is saved as **CSC 201**. Choose programmes (core or elective), level, semester, units (1–12).
-2. A level the programme does not have, a duplicate code (*CSC 201 is already in the catalogue (…)*), no title: each refused clearly.
+2. A level the programme does not have, a duplicate code (*CSC 201 is already in the catalogue (…)*), no title, a title with no
+   letters (`123455` → *Not a valid title: it must have letters…*): each refused clearly. Clicking a filter's arrow opens its list.
 3. Optional lecturer (only staff with the Lecturer role are listed). Edit the course. Filters (programme, level, semester, lecturer
    *No lecturer yet*) and search; pages of 25; Export downloads the rows shown.
 4. **Import CSV** with one bad row (unknown programme code) → row report, import the rest.
 
 ## 5. Study centres and rooms (W-14 … W-14d)
 
-1. Add centre *Akure Study Centre* `AKR`, Ondo, phone `0803 555 0117`. A bad phone and a 7-letter code are refused.
-2. The centre sheet opens: no rooms yet. Add room *Room 1*, 30 seats, **40 computers** → *A room cannot have more computers than
+1. Add centre *Akure Study Centre* `AKR`, Ondo, an address, phone `0803 555 0117`. A bad phone, a 7-letter code, a code with digits
+   (`12345` → *Use 2 to 6 letters, for example AKR.*), a name with no letters and an empty address (*Enter the centre's address…*) are refused.
+2. The centre sheet opens: no rooms yet. **Add room**: Seats and Computers start empty with grey hints. Room *Room 1*, 30 seats, **40 computers** → *A room cannot have more computers than
    seats.* Fix to 30. Edit and remove a room.
 3. Status in the list: *No rooms* → *No coordinator* → *Ready* once a coordinator is chosen (section 7).
 
@@ -135,7 +139,9 @@ Best done on a **new test university** (script 01, section 2) so the checklist s
 
 1. Search by name, matric number or email; filter by programme, level, centre, status.
 2. A student's record: activation sent / activated dates, consent date, history. Edit the phone or email and save.
-3. **Add a student** (late admission): duplicate matric refused; "Send the welcome email now" sends it.
+3. **Add a student** (late admission): duplicate matric refused; no email → *Enter the student's email. It is needed to send the
+   welcome email.*; "Send the welcome email now" sends it; the new student is in the list at once, without a reload.
+   (The CSV import still accepts a row with no email, with a warning: that student gets no welcome email until one is added.)
 
 ## 13. Audit log
 

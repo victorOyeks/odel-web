@@ -125,7 +125,7 @@ export function RulesForm({ rules, programmes, canEdit }: { rules: RegRules; pro
             label="Limits for"
             value={progId}
             className="md:max-w-sm"
-            onChange={(e) => router.push(`/staff/registration/rules${e.target.value ? `?programmeId=${e.target.value}` : ""}`)}
+            onChange={(e) => router.push(`/staff/registration/rules${e.target.value ? `?programmeId=${e.target.value}` : ""}`, { scroll: false })}
           >
             <option value="">Every programme (default)</option>
             {programmes.map((p) => (

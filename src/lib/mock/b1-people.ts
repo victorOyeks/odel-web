@@ -134,6 +134,7 @@ export async function peopleRoute(ctx: B1Ctx): Promise<Response | null> {
     const b = await body<{ fullName?: string; email?: string; roles?: { role?: string; scopeType?: string; scopeId?: string | null }[] }>(ctx.req);
     const fields: Record<string, string> = {};
     if (!b.fullName?.trim()) fields.fullName = "Enter their full name.";
+    else if (!/\p{L}/u.test(b.fullName)) fields.fullName = "Not a valid name: type their real full name, for example Funmi Bello.";
     const email = (b.email ?? "").trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fields.email = "Enter their work email.";
     else if (!email.endsWith(`@${domain}`)) fields.email = `Use their @${domain} work email: staff sign in with an address on the staff email domain.`;

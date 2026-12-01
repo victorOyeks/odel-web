@@ -140,7 +140,7 @@ function CentreForm({ centre, onClose, onSaved }: { centre?: CentreDetail; onClo
       {act.error && !Object.keys(f).length ? <Banner tone="danger" title="Not saved">{act.error.message}</Banner> : null}
       <TextField label="Centre name" value={v.name} onChange={set("name")} placeholder="Akure Study Centre" error={f.name} autoFocus />
       <div className="grid gap-3 sm:grid-cols-2">
-        <TextField label="Code" value={v.code} onChange={set("code")} placeholder="AKR" hint="2 to 6 letters or digits. Used in the student import file." error={f.code} />
+        <TextField label="Code" value={v.code} onChange={set("code")} placeholder="AKR" hint="2 to 6 letters, for example AKR. Used in the student import file." error={f.code} />
         <SelectField label="State" value={v.state} onChange={set("state")} error={f.state}>
           <option value="">Choose a state</option>
           {NG_STATES.map((s) => (
@@ -346,10 +346,12 @@ function CentreProfile({ id, onClose, onSaved }: { id: string; onClose: () => vo
 
 function RoomForm({ centreId, room, onClose, onSaved }: { centreId: string; room: Room | null; onClose: () => void; onSaved: (name: string) => void }) {
   const act = useAction();
-  const [v, setV] = useState({ name: room?.name ?? "", seats: room ? String(room.seats) : "", computers: room ? String(room.computers) : "0" });
+  // A new room starts empty (grey hints only); editing keeps the room's numbers.
+  const [v, setV] = useState({ name: room?.name ?? "", seats: room ? String(room.seats) : "", computers: room ? String(room.computers) : "" });
   const f = act.fields;
+  const count = (text: string) => (text.trim() === "" ? null : Number(text));
   async function save() {
-    const body = { name: v.name, seats: Number(v.seats), computers: Number(v.computers || 0) };
+    const body = { name: v.name, seats: count(v.seats), computers: count(v.computers) };
     const r = room ? await act.run<Room>("save", "PUT", `/academic/rooms/${room.id}`, body) : await act.run<Room>("save", "POST", `/academic/centres/${centreId}/rooms`, body);
     if (r.ok) onSaved(r.data.name);
   }
@@ -374,8 +376,8 @@ function RoomForm({ centreId, room, onClose, onSaved }: { centreId: string; room
       {act.error && !Object.keys(f).length ? <Banner tone="danger" title="Not saved">{act.error.message}</Banner> : null}
       <TextField label="Room name" value={v.name} onChange={(e) => setV((x) => ({ ...x, name: e.target.value }))} placeholder="CBT Lab 1" error={f.name} autoFocus />
       <div className="grid grid-cols-2 gap-3">
-        <TextField label="Seats" inputMode="numeric" value={v.seats} onChange={(e) => setV((x) => ({ ...x, seats: e.target.value }))} error={f.seats} />
-        <TextField label="Computers" inputMode="numeric" value={v.computers} onChange={(e) => setV((x) => ({ ...x, computers: e.target.value }))} error={f.computers} hint="0 for a tutorial room" />
+        <TextField label="Seats" inputMode="numeric" value={v.seats} onChange={(e) => setV((x) => ({ ...x, seats: e.target.value }))} placeholder="30" error={f.seats} />
+        <TextField label="Computers" inputMode="numeric" value={v.computers} onChange={(e) => setV((x) => ({ ...x, computers: e.target.value }))} placeholder="30" error={f.computers} hint="0 for a tutorial room" />
       </div>
     </Panel>
   );

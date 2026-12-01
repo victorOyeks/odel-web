@@ -14,6 +14,10 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // Older notification emails and bells link to /staff/registration/approvals: the page is /staff/registration/requests.
+  async redirects() {
+    return [{ source: "/staff/registration/approvals", destination: "/staff/registration/requests", permanent: false }];
+  },
   async headers() {
     return [
       {

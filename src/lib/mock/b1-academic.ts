@@ -363,6 +363,10 @@ function checkSession(u: Uni, b: SessionBody, selfId: string | null): Response |
 }
 
 const codeOk = (c: string) => /^[A-Za-z0-9-]{1,20}$/.test(c);
+/** Names, titles and degrees need at least one letter ("123455" is refused), as the API does. */
+const hasLetter = (text: string) => /\p{L}/u.test(text);
+/** Faculty, department and centre codes: 2 to 6 letters. */
+const lettersCode = (code: string | undefined) => /^[A-Za-z]{2,6}$/.test((code ?? "").trim());
 
 function checkBands(b: { caWeight?: number; examWeight?: number; passMark?: number; scale?: number; bands?: GradeBand[]; standing?: Standing }): Record<string, string> {
   const f: Record<string, string> = {};
@@ -690,8 +694,9 @@ export async function academicRoute(ctx: B1Ctx): Promise<Response | null> {
     if (id && !f) return notFound("that faculty");
     const b = await body<{ name?: string; code?: string }>(ctx.req);
     const fields: Record<string, string> = {};
-    if (!b.name?.trim()) fields.name = "Enter the faculty's name.";
-    if (!b.code?.trim() || !codeOk(b.code)) fields.code = "Use letters, digits and hyphens, like SCI.";
+    if (!b.name?.trim()) fields.name = "Enter the faculty's name, for example Faculty of Science.";
+    else if (!hasLetter(b.name)) fields.name = "Not a valid name: it must have letters, for example Faculty of Science.";
+    if (!lettersCode(b.code)) fields.code = "Use 2 to 6 letters, for example SCI.";
     if (Object.keys(fields).length) return invalid(fields);
     const code = b.code!.trim().toUpperCase();
     const clash = u.faculties.find((x) => x.code === code && x.id !== id);
@@ -717,7 +722,8 @@ export async function academicRoute(ctx: B1Ctx): Promise<Response | null> {
     const fields: Record<string, string> = {};
     if (!u.faculties.some((f) => f.id === b.facultyId)) fields.facultyId = "Choose a faculty.";
     if (!b.name?.trim()) fields.name = "Enter the department's name.";
-    if (!b.code?.trim() || !codeOk(b.code)) fields.code = "Use letters, digits and hyphens, like CSC.";
+    else if (!hasLetter(b.name)) fields.name = "Not a valid name: it must have letters, for example Department of Computer Science.";
+    if (!lettersCode(b.code)) fields.code = "Use 2 to 6 letters, for example CSC.";
     if (Object.keys(fields).length) return invalid(fields);
     const code = b.code!.trim().toUpperCase();
     const clash = u.departments.find((x) => x.code === code && x.id !== id);
@@ -782,8 +788,10 @@ export async function academicRoute(ctx: B1Ctx): Promise<Response | null> {
       const fields: Record<string, string> = {};
       if (!u.departments.some((d) => d.id === b.departmentId)) fields.departmentId = "Choose a department.";
       if (!b.name?.trim()) fields.name = "Enter the programme's name.";
+      else if (!hasLetter(b.name)) fields.name = "Not a valid name: it must have letters, for example B.Sc. Computer Science.";
       if (!b.code?.trim() || !codeOk(b.code)) fields.code = "Use letters, digits and hyphens, like BSC-CSC.";
       if (!b.degree?.trim()) fields.degree = "Enter the degree, like B.Sc.";
+      else if (!hasLetter(b.degree)) fields.degree = "Not a valid degree: it must have letters, for example B.Sc.";
       const yrs = Number(b.durationYears);
       if (!(Number.isInteger(yrs) && yrs >= 1 && yrs <= 7)) fields.durationYears = "Duration must be 1 to 7 years.";
       const entry = b.entryLevels?.length ? b.entryLevels : [100];
@@ -876,6 +884,7 @@ export async function academicRoute(ctx: B1Ctx): Promise<Response | null> {
       const code = normaliseCourseCode(b.code ?? "");
       if (!code) fields.code = "Write the code like CSC 201.";
       if (!b.title?.trim()) fields.title = "Enter the course title.";
+      else if (!hasLetter(b.title)) fields.title = "Not a valid title: it must have letters, for example Data Structures.";
       const units = Number(b.units);
       if (!(Number.isInteger(units) && units >= 1 && units <= 12)) fields.units = "Units must be 1 to 12.";
       const level = Number(b.level);
@@ -930,7 +939,9 @@ export async function academicRoute(ctx: B1Ctx): Promise<Response | null> {
       }
       const fields: Record<string, string> = {};
       if (!b.name?.trim()) fields.name = "Enter the centre's name.";
-      if (!/^[A-Za-z0-9]{2,6}$/.test(b.code ?? "")) fields.code = "Use 2 to 6 letters or digits, like AKR.";
+      else if (!hasLetter(b.name)) fields.name = "Not a valid name: it must have letters, for example Akure Study Centre.";
+      if (!lettersCode(b.code)) fields.code = "Use 2 to 6 letters, for example AKR.";
+      if (!b.address?.trim()) fields.address = "Enter the centre's address. Students need it to find the centre.";
       if (!NG_STATES.includes(b.state ?? "")) fields.state = "Choose a state.";
       const phone = (b.phone ?? "").replace(/\s+/g, "");
       if (phone && !/^(0\d{10}|\+234\d{10})$/.test(phone)) fields.phone = "Write a Nigerian number like 0803 123 4567.";
@@ -966,10 +977,10 @@ export async function academicRoute(ctx: B1Ctx): Promise<Response | null> {
       const b = await body<{ name?: string; seats?: number; computers?: number }>(ctx.req);
       const fields: Record<string, string> = {};
       const seats = Number(b.seats);
-      const comps = Number(b.computers ?? 0);
+      const comps = b.computers === null || b.computers === undefined ? NaN : Number(b.computers);
       if (!b.name?.trim()) fields.name = "Enter the room's name.";
       if (!(Number.isInteger(seats) && seats >= 1 && seats <= 2000)) fields.seats = "Seats must be 1 to 2,000.";
-      if (!(Number.isInteger(comps) && comps >= 0)) fields.computers = "Enter 0 or more computers.";
+      if (!(Number.isInteger(comps) && comps >= 0)) fields.computers = "Enter the number of computers (0 if none).";
       else if (!fields.seats && comps > seats) fields.computers = "A room cannot have more computers than seats.";
       if (!fields.name && u.rooms.some((r) => r.centreId === centreId && r.name.toLowerCase() === b.name!.trim().toLowerCase() && r.id !== room?.id)) {
         fields.name = "This centre already has a room with that name.";

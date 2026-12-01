@@ -774,7 +774,7 @@ export async function studentsRoute(ctx: B1Ctx): Promise<Response | null> {
     if (!centreOf(u, str("centreCode"))) fields.centreCode = "Choose a study centre.";
     const email = str("email").toLowerCase();
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fields.email = "Enter a valid email, like name@example.com.";
-    if (b.sendWelcome && !email) fields.email = "Add an email to send the welcome email, or add the student without sending.";
+    if (!email) fields.email = "Enter the student's email. It is needed to send the welcome email.";
     const phone = str("phone").replace(/[\s-]/g, "");
     if (phone && !/^(0\d{10}|\+234\d{10})$/.test(phone)) fields.phone = "Write a Nigerian number like 0806 555 0191.";
     if (Object.keys(fields).length) return invalid(fields);
