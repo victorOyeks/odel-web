@@ -63,6 +63,16 @@ async function staffSignIn(email, role) {
     await choice.first().click();
     await page.waitForURL((url) => !url.pathname.includes("/role"));
   }
+  if (role) {
+    // Someone with several roles (a lecturer who is also head of department): make the asked role the active one.
+    await page.evaluate(async (want) => {
+      const session = await (await fetch("/api/v1/session")).json();
+      const chosen = (session.roles ?? []).find((r) => new RegExp(want, "i").test(`${r.role} ${r.roleLabel}`));
+      if (!chosen || chosen.id === session.activeRoleId) return;
+      const xsrf = decodeURIComponent((document.cookie.match(/XSRF-TOKEN=([^;]+)/) ?? [])[1] ?? "");
+      await fetch("/api/v1/me/active-role", { method: "POST", headers: { "Content-Type": "application/json", "X-XSRF-TOKEN": xsrf }, body: JSON.stringify({ roleAssignmentId: chosen.id }) });
+    }, role);
+  }
   await page.close();
   return context;
 }

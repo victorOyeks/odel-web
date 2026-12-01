@@ -25,6 +25,8 @@ export const DEMO = "https://wesley-demo.odel-dev.oyeksglobal.com";
 export const OUTPUT_FOLDER = `${homedir()}/Desktop/ODeL training videos`;
 const SSH_KEY = `${homedir()}/.ssh/odel-test-vps`;
 const SSH_TARGET = `devoyeks@${DEV_SERVER_IP}`;
+/** DRY=1 rehearses a script headless: nothing is recorded or converted, and captions only flash. */
+export const DRY = !!process.env.DRY;
 const WIDTH = 1600;
 const HEIGHT = 900;
 
@@ -42,6 +44,7 @@ function overlayInPage() {
       padding:18px 30px;border-radius:16px;background:rgba(17,20,32,.86);color:#fff;font:600 29px/1.35 "Segoe UI",Roboto,Arial,sans-serif;
       text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.25);pointer-events:none;transition:opacity .35s}
     #odel-video-caption.bottom{bottom:34px}#odel-video-caption.top{top:84px}#odel-video-caption.hidden{opacity:0}
+    #odel-video-caption.side{left:auto;right:56px;top:50%;transform:translateY(-50%);width:auto;max-width:500px;text-align:left}
     #odel-video-pointer{position:fixed;z-index:2147483647;width:26px;height:26px;margin:-3px 0 0 -3px;pointer-events:none;
       transition:transform .12s;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
     #odel-video-pointer.hidden{display:none}
@@ -213,14 +216,15 @@ export async function startVideo({ name, storageState, headed = false }) {
   mkdirSync(videoFolder, { recursive: true });
   // headed: a visible window (Cloudflare in front of Paystack's checkout stops a headless browser). The recording is the same.
   const browser = await chromium.launch({
-    headless: !headed,
+    headless: DRY || !headed,
     args: [`--host-resolver-rules=MAP *.odel-dev.oyeksglobal.com ${DEV_SERVER_IP}, MAP odel-dev.oyeksglobal.com ${DEV_SERVER_IP}`],
   });
   const context = await browser.newContext({
     viewport: { width: WIDTH, height: HEIGHT },
     deviceScaleFactor: 1,
     storageState, // a browser session signed in off camera (backstage.mjs), or none
-    recordVideo: { dir: videoFolder, size: { width: WIDTH, height: HEIGHT } },
+    // DRY=1: a rehearsal of the script (nothing recorded, captions shown only briefly)
+    ...(DRY ? {} : { recordVideo: { dir: videoFolder, size: { width: WIDTH, height: HEIGHT } } }),
     locale: "en-GB",
     timezoneId: "Africa/Lagos",
   });
@@ -263,13 +267,14 @@ const wait = (video, ms) => video.page.waitForTimeout(ms);
 
 /** How long a caption stays before its step: 1 second per 3 words, at least 2.5 seconds. */
 export function readingTime(text) {
+  if (DRY) return 200;
   const words = text.split(/\s+/).filter(Boolean).length;
   return Math.max(2500, Math.round((words / 3) * 1000));
 }
 
 /**
  * Shows a caption and waits until it can be read; the step runs after this returns, with the caption still up.
- * `place`: "bottom" (default) or "top" when the action is at the bottom of the screen.
+ * `place`: "bottom" (default) or "top" when the action is at the bottom of the screen; "side" beside a phone (phonePage).
  */
 export async function caption(video, text, { place = "bottom", extra = 0 } = {}) {
   video.state.caption = text;
@@ -277,6 +282,12 @@ export async function caption(video, text, { place = "bottom", extra = 0 } = {})
   await syncOverlay(video);
   video.captions.push({ at: Date.now() - video.startedAt, text });
   console.log(`   ${clock(Date.now() - video.startedAt)}  ${text}`);
+  // A dry run with SHOTS=<folder> keeps a screenshot of every caption's screen, to check the steps without a recording.
+  if (DRY && process.env.SHOTS) {
+    mkdirSync(process.env.SHOTS, { recursive: true });
+    await video.page.waitForTimeout(400);
+    await video.page.screenshot({ path: `${process.env.SHOTS}/${String(video.captions.length).padStart(3, "0")}.png` }).catch(() => {});
+  }
   await wait(video, readingTime(text) + extra);
 }
 
@@ -464,6 +475,11 @@ const clock = (ms) => {
  */
 export async function finishVideo(video, { heading }) {
   const length = Date.now() - video.startedAt;
+  if (DRY) {
+    await video.context.close();
+    await video.browser.close();
+    return { mp4: "(dry run: nothing recorded)", script: "", webm: "", length: clock(length) };
+  }
   const recorded = await video.page.video().path();
   await video.context.close();
   await video.browser.close();
