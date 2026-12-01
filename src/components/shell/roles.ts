@@ -41,6 +41,7 @@ const ADMIN_NAV: NavItem[] = [
   { label: "Courses", href: "/staff/courses", icon: "menu_book" },
   { label: "Course content", href: "/staff/teaching", icon: "play_circle" },
   { label: "Live classes", href: "/staff/live-classes", icon: "videocam" },
+  { label: "Assessments", href: "/staff/assessments", icon: "quiz" },
   { label: "Question banks", href: "/staff/question-banks", icon: "quiz" },
   { label: "Exams", href: "/staff/exams", icon: "assignment", also: ["/staff/exam-timetable", "/staff/exam-day"] },
   { label: "Marking", href: "/staff/marking", icon: "grading" },
@@ -69,6 +70,8 @@ const LECTURER_NAV: NavItem[] = [
   { label: "My courses", href: "/staff/teaching", icon: "menu_book" },
   { label: "Course forums", href: "/staff/forum", icon: "forum" },
   { label: "Live classes", href: "/staff/live-classes", icon: "videocam" },
+  { label: "Assessments", href: "/staff/assessments", icon: "quiz" },
+  { label: "Coursework marking", href: "/staff/assessments/marking", icon: "edit_note" },
   { label: "Question banks", href: "/staff/question-banks", icon: "quiz" },
   { label: "My exams", href: "/staff/exams", icon: "assignment" },
   { label: "Online exams", href: "/staff/proctoring", icon: "videocam" },
@@ -126,6 +129,7 @@ const DIRECTOR_NAV: NavItem[] = [
   { label: "Registration", href: "/staff/registration", icon: "how_to_reg" },
   { label: "Course content", href: "/staff/teaching", icon: "play_circle" },
   { label: "Live classes", href: "/staff/live-classes", icon: "videocam" },
+  { label: "Assessments", href: "/staff/assessments", icon: "quiz" },
   { label: "Exam day", href: "/staff/exam-day", icon: "monitor_heart" },
   { label: "Online exams", href: "/staff/proctoring", icon: "videocam" },
   { label: "Marking", href: "/staff/marking", icon: "grading" },
@@ -150,6 +154,7 @@ const MANAGEMENT_NAV: NavItem[] = [
   { label: "Course content", href: "/staff/teaching", icon: "play_circle" },
   { label: "Live classes", href: "/staff/live-classes", icon: "videocam" },
   { label: "Online exams", href: "/staff/proctoring", icon: "videocam" },
+  { label: "Assessments", href: "/staff/assessments", icon: "quiz" },
   { label: "Results", href: "/staff/results", icon: "task_alt" },
   { label: "Sessions & semesters", href: "/staff/academic-setup/sessions", icon: "calendar_today" },
   { label: "Transcripts", href: "/staff/transcripts", icon: "description" },
@@ -169,6 +174,8 @@ const REGISTRY_NAV: NavItem[] = [
   { label: "Results", href: "/staff/results", icon: "task_alt" },
   { label: "Transcripts", href: "/staff/transcripts", icon: "description" },
 ];
+/** B8: the HOD also reads her department's assessments, marking and gradebooks. */
+const HOD_NAV: NavItem[] = [...RESULTS_NAV, { label: "Assessments", href: "/staff/assessments", icon: "quiz" }];
 
 /** B4: facilitators see their courses' live classes (read only). */
 const FACILITATOR_NAV: NavItem[] = [
@@ -176,6 +183,8 @@ const FACILITATOR_NAV: NavItem[] = [
   { label: "My groups", href: "/staff/groups", icon: "groups" },
   { label: "Course forums", href: "/staff/forum", icon: "forum" },
   { label: "Live classes", href: "/staff/live-classes", icon: "videocam" },
+  { label: "Coursework marking", href: "/staff/assessments/marking", icon: "edit_note" },
+  { label: "Assessments", href: "/staff/assessments", icon: "quiz" },
 ];
 
 /** The menu for a role, with counts beside items (profile requests waiting). */
@@ -193,7 +202,8 @@ export function staffNav(role: RoleCode | undefined): NavItem[] {
   if (role === "EXAM_OFFICER") return EXAM_OFFICER_NAV;
   if (role === "INVIGILATOR") return INVIGILATOR_NAV;
   if (role === "REGISTRY") return REGISTRY_NAV;
-  if (role === "HOD" || role === "DEAN") return RESULTS_NAV;
+  if (role === "HOD") return HOD_NAV;
+  if (role === "DEAN") return RESULTS_NAV;
   return HOME_NAV;
 }
 

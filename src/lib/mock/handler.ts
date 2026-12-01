@@ -38,6 +38,7 @@ import { b7Route } from "./b7";
 import { b11Route } from "./b11";
 import { b10PlatformRoute, b10Route } from "./b10";
 import { b9Route, type B9Who } from "./b9";
+import { b8Route } from "./b8";
 
 interface MockSession {
   id: string;
@@ -300,7 +301,8 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
     setCookies.forEach((c) => res.headers.append("set-cookie", c));
     return res;
   };
-  const isBrowserNav = path.startsWith("/auth/google") || path.startsWith("/auth/microsoft") || path.startsWith("/dev/");
+  // (the B8 specs' dev sign-in is a plain call that sets the session cookie)
+  const isBrowserNav = path.startsWith("/auth/google") || path.startsWith("/auth/microsoft") || (path.startsWith("/dev/") && path !== "/dev/assessments/mock/sign-in-student");
   // The exam hall (no session, the attempt token in X-Cbt-Token) and the mock's CBT dev calls need no CSRF header.
   if (method !== "GET" && method !== "HEAD" && !path.startsWith("/dev/storage/") && !path.startsWith("/cbt/hall/") && !path.startsWith("/dev/cbt/") && !path.startsWith("/dev/results/mock/") && !path.startsWith("/dev/academic/mock")) {
     if (!jar["XSRF-TOKEN"] || req.headers.get("x-xsrf-token") !== jar["XSRF-TOKEN"]) {
@@ -600,6 +602,8 @@ export async function mockHandle(req: Request, host: string): Promise<Response> 
       };
       const demo = hostLabel(host) === "wesley" && process.env.ODEL_MOCK_SEED !== "empty";
       const rest = async (): Promise<Response | null> => {
+        const b8 = await b8Route(ctx, { demo });
+        if (b8) return b8;
         const b10 = await b10Route(ctx, { demo, tenantId: t.id });
         if (b10) return b10;
         const b7 = await b7Route(ctx, { demo });

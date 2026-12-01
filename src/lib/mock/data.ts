@@ -319,6 +319,15 @@ export const PERSONAS: Persona[] = [
     roles: () => [role("r-mgt", "MANAGEMENT", "Management", "UNIVERSITY", "Wesley University")],
   },
   {
+    key: "facilitator",
+    label: "Mr Dele Ojo, facilitator at Akure (CSC 201)",
+    description: "B8: marks the Akure group's assignments and short quiz answers.",
+    surface: "university",
+    firstStage: "MFA_REQUIRED",
+    user: () => ({ fullName: "Mr Dele Ojo", email: "d.ojo@wesleyuni.edu.ng", initials: "DO" }),
+    roles: () => [role("r-fac-do", "FACILITATOR", "Facilitator", "COURSE_GROUP", "CSC 201 · Akure group")],
+  },
+  {
     key: "coordinator-two",
     label: "Mr Femi Ola, coordinator of two centres",
     description: "B7: coordinates Ondo (main campus) and Ibadan; the centre switcher.",

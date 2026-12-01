@@ -26,6 +26,9 @@ export default async function StaffHome() {
         ]
       : []),
     ...(role === "ODEL_DIRECTOR" || role === "MANAGEMENT" ? [{ href: "/staff/payments", label: "Payments", body: "Platform fee payments this semester.", icon: "payments" as const }] : []),
+    ...(role === "LECTURER" ? [{ href: "/staff/assessments", label: "Assessments", body: "Quizzes and assignments, marking, extensions and the gradebook that fills your score sheets' coursework.", icon: "quiz" as const }] : []),
+    ...(role === "FACILITATOR" ? [{ href: "/staff/assessments/marking", label: "Coursework marking", body: "Assignments and short quiz answers from your centre's students to mark.", icon: "edit_note" as const }] : []),
+    ...(role === "HOD" ? [{ href: "/staff/assessments", label: "Assessments", body: "Your department's quizzes, assignments, marking and gradebooks (read only).", icon: "quiz" as const }] : []),
     ...(role === "LECTURER" ? [{ href: "/staff/results", label: "Results", body: "Your score sheets: coursework, exam scores from the CBT, missing scores, submit and changes.", icon: "task_alt" as const }] : []),
     ...(role === "HOD" || role === "DEAN" || role === "ODEL_DIRECTOR"
       ? [{ href: "/staff/results", label: "Results approvals", body: "Course sheets waiting at your step: approve a course or a whole group, or return one with a comment.", icon: "task_alt" as const }]

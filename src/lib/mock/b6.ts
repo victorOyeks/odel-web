@@ -382,6 +382,36 @@ export function b6For(u: Uni, demo: boolean): B6 {
 // ---------------------------------------------------------------- computation
 
 const stu = (b: B6, sid: string) => b.students.find((s) => s.id === sid);
+
+/** B8: typing or uploading coursework while it comes from Assessments. */
+const caFromAssessments = (sh: MSheet) =>
+  err(409, "ca_from_assessments", `Coursework on ${sh.code} comes from Assessments. To type or upload it here instead, change the coursework source to Typed first.`);
+
+/** B8's hook (PUT /internal/results/ca): the gradebook's CA for each student, source COURSEWORK. */
+export function applyCoursework(u: Uni, demo: boolean, courseCode: string, items: { studentId: string; score: number }[]): { ok: true; applied: number; skipped: number } | { ok: false } {
+  const b = b6For(u, demo);
+  const sh = b.sheets.find((s) => s.code === courseCode);
+  if (!sh) return { ok: true, applied: 0, skipped: items.length };
+  if (sh.status !== "DRAFT" && sh.status !== "RETURNED") return { ok: false };
+  let applied = 0;
+  for (const item of items) {
+    const row = sh.rows.find((r) => r.sid === item.studentId);
+    if (!row) continue;
+    row.ca = item.score;
+    if (row.ca != null && row.exam != null) row.decision = null;
+    applied++;
+  }
+  sh.caSource = "COURSEWORK";
+  sh.updatedAt = Date.now();
+  return { ok: true, applied, skipped: items.length - applied };
+}
+
+/** The class list of a 200-level course (B8 uses the same students as the score sheets). */
+export function classList(u: Uni, demo: boolean): { id: string; name: string; matric: string; centre: string }[] {
+  return b6For(u, demo)
+    .students.filter((s) => s.level === 200)
+    .map((s) => ({ id: s.id, name: s.name, matric: s.matric, centre: s.centre }));
+}
 const deptOf = (b: B6, id: string) => b.depts.find((d) => d.id === id)!;
 const facOf = (b: B6, id: string) => b.faculties.find((f) => f.id === deptOf(b, id).facultyId)!;
 
@@ -530,6 +560,7 @@ function sheetView(b: B6, w: Who, s: MSheet) {
     statusLabel: statusLabel(b, s),
     ...(s.status === "SUBMITTED" && s.step != null ? { step: { index: s.step, kind: b.steps[s.step], label: WITH[b.steps[s.step]] } } : {}),
     caSource: s.caSource,
+    caSourceLabel: s.caSource === "COURSEWORK" ? "From assessments" : s.caSource === "UPLOADED" ? "Uploaded" : "Typed",
     weights: { ca: CA_MAX, exam: EXAM_MAX, label: `coursework out of ${CA_MAX} + exam out of ${EXAM_MAX}` },
     rows: s.rows.map((r) => rowView(b, r)).sort((x, y) => x.matricNumber.localeCompare(y.matricNumber)),
     stats: st,
@@ -1069,6 +1100,7 @@ export async function b6Route(ctx: B1Ctx, opts: { demo: boolean }): Promise<Resp
       if ("exam" in x && x.exam != null && (!half(Number(x.exam)) || Number(x.exam) < 0 || Number(x.exam) > EXAM_MAX)) fields.exam = `Exam is out of ${EXAM_MAX}: enter 0 to ${EXAM_MAX} (halves allowed).`;
       if (Object.keys(fields).length) return invalid(fields);
       const name = stu(b, r.sid)!.name;
+      if ("ca" in x && sh.caSource === "COURSEWORK") return caFromAssessments(sh);
       if ("exam" in x && r.examSource === "EXAM") return err(409, "exam_from_cbt", `${name.split(" ")[0]}'s exam score comes from the CBT marking (${r.exam}). Ask the exam officer to correct it there.`);
       if ("decision" in x && x.decision && r.ca != null && r.exam != null) return err(409, "nothing_missing", `${name} has both scores: there is nothing to decide.`);
       const before = { ca: r.ca, exam: r.exam, decision: r.decision };
@@ -1155,6 +1187,7 @@ export async function b6Route(ctx: B1Ctx, opts: { demo: boolean }): Promise<Resp
       if (!editable) return locked(sh);
       const up = b.uploads.get(m[1]);
       if (!up || up.sheetId !== sh.id) return notFound("that upload");
+      if (sh.caSource === "COURSEWORK") return caFromAssessments(sh);
       if (up.confirmed) return err(409, "already_confirmed", "This file was already added to the sheet.");
       up.confirmed = true;
       let n = 0;

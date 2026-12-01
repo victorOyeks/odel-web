@@ -55,8 +55,9 @@ export function ScoreSheet({ initial, nextStep }: { initial: Sheet; nextStep: st
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={SHEET_TONE[s.status]}>{s.statusLabel}</Badge>
-        <span className="text-body text-ink-2">{`${s.weights.label} · CA ${s.caSource === "UPLOADED" ? "uploaded" : s.caSource === "COURSEWORK" ? "from the gradebook" : "typed"} · exam from the exam marking (CBT or paper)`}</span>
+        <span className="text-body text-ink-2">{`${s.weights.label} · CA ${(s.caSourceLabel ?? (s.caSource === "UPLOADED" ? "Uploaded" : s.caSource === "COURSEWORK" ? "From assessments" : "Typed")).toLowerCase()} · exam from the exam marking (CBT or paper)`}</span>
       </div>
+      {s.caSource === "COURSEWORK" ? <CourseworkSource sheet={s} editable={editable} onChanged={(next) => { setS(next); setNotice("Coursework source changed to Typed: you can type or upload coursework here now."); }} /> : null}
       {s.status === "RETURNED" && s.returned ? (
         <Banner tone="danger" title={`Returned by ${s.returned.by} (${s.returned.stepLabel}) · ${formatShort(s.returned.at)}`}>
           <p className="whitespace-pre-wrap">{s.returned.comment}</p>
@@ -127,7 +128,7 @@ export function ScoreSheet({ initial, nextStep }: { initial: Sheet; nextStep: st
           </label>
           <Checkbox label="Only rows with something missing" checked={onlyMissing} onChange={(e) => { setOnlyMissing(e.target.checked); setPage(0); }} />
           <span className="flex-1" />
-          {editable ? (
+          {editable && s.caSource !== "COURSEWORK" ? (
             <>
               <a href={`/api/v1/results/sheets/${s.id}/ca/template.csv`} className="inline-flex min-h-12 items-center gap-1 px-2 text-label text-brand hover:underline md:min-h-0">
                 <Icon name="download" size={20} /> Coursework template
@@ -344,7 +345,7 @@ function RowLine({ sheet, r, editable, onSaved, onDecide, onChange }: { sheet: S
       </th>
       <td className="px-3 py-2 text-body text-ink">{r.fullName}</td>
       <td className="px-3 py-2 text-body text-ink-2">{r.centre ?? "—"}</td>
-      <td className="px-3 py-2 text-right">{editable ? <ScoreInput label={`Coursework for ${r.fullName}`} h={b.ca} /> : <span className="font-mono text-body">{sc(r.ca)}</span>}</td>
+      <td className="px-3 py-2 text-right">{editable && sheet.caSource !== "COURSEWORK" ? <ScoreInput label={`Coursework for ${r.fullName}`} h={b.ca} /> : <span className="font-mono text-body">{sc(r.ca)}</span>}</td>
       <td className="px-3 py-2 text-right">
         {editable && !b.examLocked ? (
           <ScoreInput label={`Exam for ${r.fullName}`} h={b.ex} />
@@ -379,7 +380,7 @@ function RowCard({ sheet, r, editable, onSaved, onDecide, onChange }: { sheet: S
       <div className="flex flex-wrap items-start gap-4">
         <span className="flex flex-col gap-1">
           <span className="text-body-sm text-ink-2">{`CA / ${sheet.weights.ca}`}</span>
-          {editable ? <ScoreInput compact label={`Coursework for ${r.fullName}`} h={b.ca} /> : <span className="font-mono text-body">{sc(r.ca)}</span>}
+          {editable && sheet.caSource !== "COURSEWORK" ? <ScoreInput compact label={`Coursework for ${r.fullName}`} h={b.ca} /> : <span className="font-mono text-body">{`${sc(r.ca)}${sheet.caSource === "COURSEWORK" ? " · from assessments" : ""}`}</span>}
         </span>
         <span className="flex flex-col gap-1">
           <span className="text-body-sm text-ink-2">{`Exam / ${sheet.weights.exam}`}</span>
@@ -719,5 +720,50 @@ function ChangePanel({ sheet, r, onClose, onDone }: { sheet: Sheet; r: SheetRow;
       {fileMsg ? <Banner tone="danger" title={fileMsg} /> : null}
       {act.error && !Object.keys(act.fields).length ? <Banner tone="danger" title={act.error.message ?? "That did not send. Try again."} /> : null}
     </Panel>
+  );
+}
+
+/**
+ * B8: coursework sent from the gradebook shows "From assessments" and cannot be typed over (`409 ca_from_assessments`). The
+ * lecturer can change the source to Typed to type or upload it here instead; sending from the gradebook again sets it back.
+ */
+function CourseworkSource({ sheet, editable, onChanged }: { sheet: Sheet; editable: boolean; onChanged: (s: Sheet) => void }) {
+  const act = useAction();
+  const [confirm, setConfirm] = useState(false);
+  async function change() {
+    const r = await act.run<Sheet>("src", "PUT", `/results/sheets/${sheet.id}/ca-source`, { source: "TYPED" });
+    if (r.ok) {
+      setConfirm(false);
+      onChanged(r.data);
+    }
+  }
+  return (
+    <Banner
+      tone="info"
+      icon="calculate"
+      title="Coursework from assessments"
+      action={
+        editable ? (
+          confirm ? (
+            <span className="flex flex-wrap items-center gap-2">
+              <Button size="sm" variant="secondary" loading={act.busy === "src"} onClick={change}>
+                Yes, type it here instead
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>
+                Keep from assessments
+              </Button>
+            </span>
+          ) : (
+            <Button size="sm" variant="ghost" onClick={() => setConfirm(true)}>
+              Type or upload coursework here instead
+            </Button>
+          )
+        ) : undefined
+      }
+    >
+      {`The CA column comes from the ${sheet.course.code} gradebook (quizzes and assignments), so nobody retypes it. To correct one, change the mark in Assessments and send the gradebook again.`}
+      {confirm ? " Typing here stops the gradebook from filling this column until you send it again." : ""}
+      {act.error ? <span className="block text-danger">{act.error.message}</span> : null}
+    </Banner>
   );
 }
