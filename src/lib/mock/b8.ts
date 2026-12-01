@@ -1009,7 +1009,11 @@ export async function b8Route(ctx: B1Ctx, opts: { demo: boolean }): Promise<Resp
           return { id: a.id, kind: a.kind, course: { id: c.id, code: c.code, title: c.title }, title: a.title, state: stateOf(a), closesAt: iso(a.closesAt), closesAtLabel: when(a.kind === "ASSIGNMENT" ? dueFor(b, a, sid) : a.closesAt), ...myStatus(b, a, sid), sort: a.kind === "ASSIGNMENT" ? dueFor(b, a, sid) : a.closesAt };
         })
         .sort((x, z) => x.sort - z.sort)
-        .map(({ sort: _sort, ...rest }) => rest);
+        .map((x) => {
+          const { sort, ...rest } = x;
+          void sort;
+          return rest;
+        });
       const todo = all.filter((x) => x.myStatus === "NOT_STARTED" || x.myStatus === "IN_PROGRESS");
       const filter = sp.get("filter") ?? "ALL";
       const items = filter === "TODO" ? todo : filter === "DONE" ? all.filter((x) => !todo.includes(x)) : all;
