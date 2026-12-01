@@ -328,6 +328,15 @@ export const PERSONAS: Persona[] = [
     roles: () => [role("r-co2", "CENTRE_COORDINATOR", "Centre coordinator", "CENTRE", "Ondo (main campus), Ibadan Study Centre")],
   },
   {
+    key: "facilitator",
+    label: "Mr Dele Ojo, CSC 201 facilitator",
+    description: "B9: his groups (CSC 201 at Akure and Ondo), inactive students and one-click messages; moderates the CSC 201 forum.",
+    surface: "university",
+    firstStage: "MFA_REQUIRED",
+    user: () => ({ fullName: "Mr Dele Ojo", email: "d.ojo@wesleyuni.edu.ng", initials: "DO" }),
+    roles: () => [role("r-fac-dele", "FACILITATOR", "Facilitator", "UNIVERSITY", "CSC 201 · Akure and Ondo")],
+  },
+  {
     key: "registry",
     label: "Mr Gbenga Adewale, Registry (Senate minutes)",
     description: "B6: records Senate's decision with the minute reference and Senate noting changes.",

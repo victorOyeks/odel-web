@@ -4,6 +4,8 @@ import { apiGet } from "@/lib/api/server";
 import { requireStudent } from "@/lib/student";
 import { clock } from "@/lib/b3";
 import type { Announcement, MyOffering } from "@/lib/types-b3";
+import type { Forum } from "@/lib/types-b9";
+import { ForumThreads } from "@/components/support/forum-threads";
 import { StudentFrame } from "@/components/student/home";
 import { FreshProgress } from "@/components/learn/fresh";
 import { Crumbs, MiniProgress, learnErrorText } from "@/components/learn/bits";
@@ -22,7 +24,7 @@ export const metadata: Metadata = { title: "Course" };
 export default async function CoursePage({ params, searchParams }: PageProps<"/courses/[offeringId]">) {
   const { offeringId } = await params;
   const sp = await searchParams;
-  const tab = sp.tab === "announcements" || sp.tab === "about" ? sp.tab : "weeks";
+  const tab = sp.tab === "announcements" || sp.tab === "about" || sp.tab === "forum" ? sp.tab : "weeks";
   const s = await requireStudent();
   const [r, anns] = await Promise.all([
     apiGet<MyOffering>(`/content/me/offerings/${offeringId}`),
@@ -46,6 +48,8 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
   }
   const o = r.data;
   const base = `/courses/${o.id}`;
+  // B9: the course's forum (made the first time anyone opens it).
+  const forum = tab === "forum" && o.course.id ? await apiGet<Forum>(`/support/forums/courses/${o.course.id}`) : null;
   const announcements = anns?.ok ? anns.data.items : o.announcements;
   return frame(
     o.course.code,
@@ -83,6 +87,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
         tabs={[
           { key: "weeks", label: "Weeks", href: base },
           { key: "announcements", label: `Announcements${o.announcements.length ? ` (${o.announcements.length})` : ""}`, href: `${base}?tab=announcements` },
+          { key: "forum", label: "Forum", href: `${base}?tab=forum` },
           { key: "about", label: "About", href: `${base}?tab=about` },
         ]}
       />
@@ -118,6 +123,16 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/c
               );
             })}
           </ul>
+        )
+      ) : tab === "forum" ? (
+        forum?.ok ? (
+          <ForumThreads forum={forum.data} sp={sp} here={base} threadBase="/forum/threads" extra={{ tab: "forum" }} />
+        ) : (
+          <section className="rounded-lg border border-line bg-surface">
+            <PageState kind={forum?.status === 403 ? "no-access" : "error"} title={forum?.status === 403 ? "This forum is for the course's students" : "We could not load the forum"} action={forum?.status === 403 ? undefined : <RetryButton variant="secondary" />}>
+              {forum && !forum.ok && forum.status === 403 ? forum.error.message : "Check your connection and try again."}
+            </PageState>
+          </section>
         )
       ) : tab === "announcements" ? (
         announcements.length ? (
