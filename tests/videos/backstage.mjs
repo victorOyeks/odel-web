@@ -168,3 +168,43 @@ export async function activateStudent(student, password) {
   await page.waitForURL((u) => !/activate|welcome/.test(u.pathname));
   await context.close();
 }
+
+/**
+ * Pays a student's platform fee off camera the way the student does: Home's fee card, Pay, Debit card, Paystack's test
+ * checkout (Success). Waits until the portal says Payment received. `shot(name, page)` (optional) takes screenshots.
+ */
+export async function payFee(student, password, shot = async () => {}) {
+  const context = await newContext();
+  const page = await context.newPage();
+  try {
+    await page.goto(`${DEMO}/sign-in`);
+    await page.getByLabel("Matric number or email").fill(student.matric);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.waitForURL((u) => !u.pathname.startsWith("/sign-in"));
+    await page.goto(`${DEMO}/payments/pay`);
+    await page.getByRole("radio", { name: /Debit card/ }).check();
+    await shot("pay-page", page);
+    await page.getByRole("button", { name: /^Pay ₦[\d,]+ by card$/ }).click();
+    await page.waitForURL(/checkout\.paystack\.com/, { timeout: 30_000 });
+    const frames = () => [page.mainFrame(), ...page.frames()];
+    const find = async (selector) => {
+      for (const f of frames()) {
+        const l = f.locator(selector).first();
+        if (await l.count().catch(() => 0)) return l;
+      }
+      return null;
+    };
+    for (let i = 0; i < 60 && !(await find('text="Success"')); i++) await page.waitForTimeout(1000);
+    await shot("paystack", page);
+    await (await find('text="Success"')).click();
+    await page.waitForTimeout(800);
+    await shot("paystack-success-chosen", page);
+    await (await find('button:has-text("Pay NGN")')).click();
+    await page.waitForURL(/\/payments\/return/, { timeout: 90_000 });
+    await page.getByRole("heading", { name: "Payment received" }).waitFor({ timeout: 120_000 });
+    await shot("received", page);
+  } finally {
+    await context.close();
+  }
+}

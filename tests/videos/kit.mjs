@@ -139,6 +139,14 @@ function overlayInPage() {
   }
 
   function saveMouse(event) {
+    // In a same-origin frame (the email in the inbox), the top page's pointer follows the mouse across the frame too.
+    if (window !== window.top) {
+      try {
+        const frame = window.frameElement.getBoundingClientRect();
+        window.top.odelVideoPointerAt?.(event.clientX + frame.left, event.clientY + frame.top, event.type === "mousedown");
+      } catch {}
+      return;
+    }
     const state = readState();
     state.x = event.clientX;
     state.y = event.clientY;
@@ -151,7 +159,13 @@ function overlayInPage() {
     }
   }
 
+  window.odelVideoPointerAt = (x, y, down) => {
+    saveMouse({ clientX: x, clientY: y });
+    if (down) pulse({ clientX: x, clientY: y });
+  };
+
   function pulse(event) {
+    if (window !== window.top) return saveMouse(event);
     const ring = document.getElementById("odel-video-pulse");
     if (!ring) return;
     ring.style.left = `${event.clientX}px`;
@@ -307,7 +321,13 @@ export async function pointAt(video, locator, { pause = 500 } = {}) {
   await locator.scrollIntoViewIfNeeded();
   const box = await locator.boundingBox();
   if (!box) throw new Error(`cannot point at ${locator}: not on screen`);
-  const target = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+  // A link that wraps over two lines: aim at the middle of its first line, not at the gap between the lines.
+  const first = await locator.evaluate((el) => {
+    const whole = el.getBoundingClientRect();
+    const line = el.getClientRects()[0] ?? whole;
+    return { dx: line.left - whole.left, dy: line.top - whole.top, width: line.width, height: line.height };
+  }).catch(() => ({ dx: 0, dy: 0, width: box.width, height: box.height }));
+  const target = { x: Math.round(box.x + first.dx + first.width / 2), y: Math.round(box.y + first.dy + first.height / 2) };
   const distance = Math.hypot(target.x - mouseAt.x, target.y - mouseAt.y);
   const steps = Math.max(12, Math.min(45, Math.round(distance / 18)));
   await video.page.mouse.move(target.x, target.y, { steps });
