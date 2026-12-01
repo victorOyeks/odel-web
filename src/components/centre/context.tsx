@@ -23,8 +23,11 @@ export interface CentreCtx {
 
 /** The centre a /staff/centre page is about: `?centre=` or the first of my centres. Null with the page to show instead. */
 export async function centreContext(sp: Record<string, string | string[] | undefined>): Promise<{ ok: true; ctx: CentreCtx } | { ok: false; page: ReactNode }> {
-  const [session, res] = await Promise.all([getSession(), apiGet<{ items: MyCentre[] }>("/centre/centres").then(expectSession)]);
+  const session = await getSession();
   const role = session?.roles.find((r) => r.id === session.activeRoleId)?.role;
+  // The exam officer reads every centre's room timetable only (B10): the centre list comes from the university's centres.
+  const listPath = role === "EXAM_OFFICER" ? "/academic/centres" : "/centre/centres";
+  const res = await apiGet<{ items: MyCentre[] }>(listPath).then(expectSession);
   if (!res.ok) return { ok: false, page: <LoadFailed result={res} what="your study centre" /> };
   const centres = res.data.items;
   if (!centres.length)
@@ -82,6 +85,7 @@ export function CentreHeader({ c, title, subtitle, path, actions }: { c: CentreC
 /** CD-05 / CD-06 tabs are separate pages; this keeps the coordinator's centre pages one place. */
 export function CentreTabs({ c, active }: { c: CentreCtx; active: "dashboard" | "students" | "sessions" | "timetable" | "computers" | "messages" | "profile" | "reports" | "payments" }) {
   if (c.role === "CENTRE_COORDINATOR") return null; // her menu has these pages
+  if (c.role === "EXAM_OFFICER") return null; // only the room timetable is his
   const t = (key: typeof active, label: string, href: string) => ({ key, label, href: withCentre(c, href) });
   return (
     <TabLinks

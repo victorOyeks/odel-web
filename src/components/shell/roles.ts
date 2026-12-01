@@ -88,6 +88,7 @@ const EXAM_OFFICER_NAV: NavItem[] = [
   { label: "Exam day", href: "/staff/exam-day", icon: "monitor_heart" },
   { label: "Online exams", href: "/staff/proctoring", icon: "videocam" },
   { label: "Marking", href: "/staff/marking", icon: "grading" },
+  { label: "Room timetable", href: "/staff/centre/timetable", icon: "meeting_room" },
   { label: "Centre issues", href: "/staff/issues", icon: "construction" },
 ];
 

@@ -153,9 +153,9 @@ export function Facts({ items }: { items: { label: string; value: ReactNode }[] 
   return (
     <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
       {items.map((i) => (
-        <div key={i.label} className="flex flex-col gap-0.5">
+        <div key={i.label} className="flex min-w-0 flex-col gap-0.5">
           <dt className="text-label-sm text-ink-2">{i.label}</dt>
-          <dd className="text-body-lg text-ink">{i.value}</dd>
+          <dd className="text-body-lg break-words text-ink">{i.value}</dd>
         </div>
       ))}
     </dl>
