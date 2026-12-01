@@ -117,24 +117,24 @@ function Assignment({ a }: { a: MyAssessment }) {
         <section className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4 sm:p-6">
           <h2 className="flex items-center gap-2 text-h4 text-ink">
             <Icon name="check_circle" className="text-success" />
-            {sub.status === "RELEASED" ? "Marked" : "Submitted · being marked"}
+            {sub.status === "MARKED" ? "Marked" : "Submitted · being marked"}
           </h2>
           <p className="text-body text-ink">{`${sub.fileName} · ${fileSize(sub.sizeBytes)}`}</p>
           <p className="text-body-sm text-ink-2">{`${sub.submittedAtLabel ?? lagosLabel(sub.submittedAt)} · receipt `}<span className="font-mono text-ink">{sub.receiptCode}</span>{sub.version > 1 ? ` · version ${sub.version}` : ""}{sub.late ? " · handed in late" : ""}</p>
-          {sub.status !== "RELEASED" ? <p className="text-body-sm text-ink-2">Your mark and feedback appear here when your lecturer releases them. We will email you.</p> : null}
+          {sub.status !== "MARKED" ? <p className="text-body-sm text-ink-2">Your mark and feedback appear here when your lecturer releases them. We will email you.</p> : null}
         </section>
       ) : null}
       <Feedback a={a} />
       {ext?.status === "REQUESTED" ? <Banner tone="info" title="You asked for more time">{`Waiting for your lecturer${ext.askedFor ? ` · you asked for ${ext.askedFor}` : ""}. We will email you the answer.`}</Banner> : null}
       {ext?.status === "APPROVED" && ext.newDueAt ? <Banner tone="success" title={`More time given · new due time ${ext.newDueAtLabel ?? lagosLabel(ext.newDueAt)}`}>{ext.note}</Banner> : null}
       {ext?.status === "DECLINED" ? <Banner tone="warning" title="Your request for more time was declined">{ext.note ?? "Hand in what you have if late work is still accepted."}</Banner> : null}
-      {as.canSubmit && sub?.status !== "RELEASED" ? <SubmitWork a={a} late={!sub && pastDue} /> : null}
+      {as.canSubmit && sub?.status !== "MARKED" ? <SubmitWork a={a} late={!sub && pastDue} /> : null}
       {!as.canSubmit && !sub ? (
         <Banner tone="danger" title="Closed · not submitted">
           {as.cannotSubmitReason ?? "This assignment no longer takes work."}
         </Banner>
       ) : null}
-      {!as.canSubmit && sub && sub.status !== "RELEASED" && as.cannotSubmitReason ? <p className="text-body-sm text-ink-2">{as.cannotSubmitReason}</p> : null}
+      {!as.canSubmit && sub && sub.status !== "MARKED" && as.cannotSubmitReason ? <p className="text-body-sm text-ink-2">{as.cannotSubmitReason}</p> : null}
       {canAsk ? <AskForMoreTime a={a} /> : null}
     </>
   );

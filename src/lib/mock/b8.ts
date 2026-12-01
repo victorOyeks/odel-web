@@ -811,7 +811,8 @@ function myDetail(b: B8, a: MAssessment, sid: string) {
               late: sub.late,
               version: sub.version,
               receiptCode: sub.receiptCode,
-              status: sub.released ? "RELEASED" : m ? "MARKED" : "SUBMITTED",
+              // as the API: MARKED only once released (the student never sees an unreleased mark)
+              status: sub.released ? "MARKED" : "SUBMITTED",
               ...(sub.released && m ? { mark: m.mark, penalty: m.penalty, finalMark: m.finalMark } : {}),
               ...(sub.released && sub.feedback ? { feedback: sub.feedback } : {}),
               ...(sub.released

@@ -258,7 +258,7 @@ async function phoneStudent(matric) {
   await st.waitForURL((u) => !u.pathname.startsWith("/sign-in"));
   return st;
 }
-const visible = (loc, what, timeout = 15000) => loc.first().waitFor({ state: "visible", timeout }).catch(() => {
+const visible = (loc, what, timeout = 15000) => loc.filter({ visible: true }).first().waitFor({ state: "visible", timeout }).catch(() => {
   throw new Error(`not visible: ${what}`);
 });
 /** The upload as the browser does it (link, file to storage, submission). */

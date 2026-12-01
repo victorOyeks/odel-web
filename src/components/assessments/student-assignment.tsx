@@ -158,7 +158,7 @@ export function AskForMoreTime({ a }: { a: MyAssessment }) {
 /** AS-16 / AS-16c feedback once marks are released, with the late line ("8 − 1 late = 7 of 10"). */
 export function Feedback({ a }: { a: MyAssessment }) {
   const sub = a.assignment?.submission;
-  if (!sub || sub.status !== "RELEASED" || sub.finalMark == null) return null;
+  if (!sub || sub.status !== "MARKED" || sub.finalMark == null) return null;
   return (
     <section className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4 sm:p-6">
       <div className="flex items-baseline gap-3">

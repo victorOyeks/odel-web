@@ -40,6 +40,8 @@ export function QuizPlayer({ assessmentId, title, courseCode }: { assessmentId: 
   const pending = useRef<Record<string, string | null>>({});
   const typingTimer = useRef<number | null>(null);
   const finished = useRef(false);
+  // while the attempt is open elsewhere, waiting answers stay here until "Resume here"
+  const movedAway = useRef(false);
 
   /** The server said how many seconds are left: count down from there. */
   const syncClock = useCallback((secondsLeft: number) => {
@@ -59,6 +61,7 @@ export function QuizPlayer({ assessmentId, title, courseCode }: { assessmentId: 
       return;
     }
     token.current = r.data.token;
+    movedAway.current = false;
     setAttempt(r.data);
     setAnswers({ ...r.data.answers });
     setMoved(false);
@@ -74,7 +77,7 @@ export function QuizPlayer({ assessmentId, title, courseCode }: { assessmentId: 
 
   /** Sends the answers that are waiting, one by one. */
   const flush = useCallback(async () => {
-    if (!attempt || finished.current) return;
+    if (!attempt || finished.current || movedAway.current) return;
     const ids = Object.keys(pending.current);
     if (!ids.length) return;
     setSaveState("saving");
@@ -87,6 +90,7 @@ export function QuizPlayer({ assessmentId, title, courseCode }: { assessmentId: 
         continue;
       }
       if (r.error.error === "attempt_moved") {
+        movedAway.current = true;
         setMoved(true);
         setSaveState("idle");
         return;
@@ -152,6 +156,7 @@ export function QuizPlayer({ assessmentId, title, courseCode }: { assessmentId: 
         return;
       }
       if (r.error.error === "attempt_moved") {
+        movedAway.current = true;
         setMoved(true);
         return;
       }

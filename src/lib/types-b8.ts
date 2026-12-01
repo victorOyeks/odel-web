@@ -373,7 +373,8 @@ export interface MySubmission {
   late: boolean;
   version: number;
   receiptCode: string;
-  status: SubmissionStatus;
+  /** MARKED once the marks are released (an unreleased mark stays SUBMITTED for her). */
+  status: "SUBMITTED" | "MARKED";
   mark?: number;
   penalty?: number;
   finalMark?: number;
