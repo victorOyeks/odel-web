@@ -64,8 +64,8 @@ export default async function NextSessionPage({ searchParams }: PageProps<"/staf
         <>
           <BackToSessions />
           <section className="rounded-lg border border-line bg-surface">
-            <PageState kind="empty" icon="hourglass_empty" headingLevel={1} title={`${p.session.name} has not started yet`} action={<ButtonLink href={`/staff/academic-setup/sessions/next?step=confirm&sessionId=${sessionId}`}>Go to confirm</ButtonLink>}>
-              Check the promotion preview and confirm to start it.
+            <PageState kind="empty" icon="hourglass_empty" headingLevel={1} title={`The promotion into ${p.session.name} is not applied`} action={<ButtonLink href={`/staff/academic-setup/sessions/next?step=promotion&sessionId=${sessionId}`}>Preview the promotion</ButtonLink>}>
+              Either {p.session.name} has not started yet or its promotion was undone. Check the preview and confirm to apply it.
             </PageState>
           </section>
         </>
@@ -111,7 +111,7 @@ export default async function NextSessionPage({ searchParams }: PageProps<"/staf
     return (
       <>
         {head("promotion", `Who moves up, stays or graduates when ${p.session.name} starts, from each student's latest published results in ${p.from.name}.`)}
-        <PromotionStep p={shown} q={q} />
+        <PromotionStep p={shown} q={q} undone={sp.undone === "1"} />
       </>
     );
   }

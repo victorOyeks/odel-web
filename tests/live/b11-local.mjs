@@ -430,9 +430,8 @@ async function main() {
   // 9. undo, apply again, then after 24 hours
   await ra.getByRole("button", { name: "Undo the promotion" }).click();
   await ra.getByRole("dialog", { name: "Undo the promotion?" }).getByRole("button", { name: "Undo the promotion" }).click();
-  await ra.getByRole("heading", { name: "The promotion is undone", level: 1 }).waitFor({ timeout: 30000 });
-  await shot(ra, "Promotion undone");
-  await ra.getByRole("link", { name: "Preview and apply the promotion again" }).click();
+  await expectText(ra, "The promotion was undone");
+  await shot(ra, "Promotion undone - preview again");
   await ra.getByRole("link", { name: "Continue to confirm" }).click();
   await ra.getByLabel("I have checked the dates, the copy and the promotion").check();
   await ra.getByRole("button", { name: `Start ${nextName}` }).click();

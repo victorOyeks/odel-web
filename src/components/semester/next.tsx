@@ -279,13 +279,13 @@ export function CopyStep({ review }: { review: CopyReview }) {
 
 const OUTCOME = { GRADUATE: { label: "Graduates", tone: "success" as const }, STAY: { label: "Stays", tone: "warning" as const } };
 
-export function PromotionStep({ p, q }: { p: PromotionPreview; q: string }) {
+export function PromotionStep({ p, q, undone = false }: { p: PromotionPreview; q: string; undone?: boolean }) {
   const sid = p.session.id;
   const href = (page: number) => `${nextHref("promotion", sid)}${q ? `&q=${encodeURIComponent(q)}` : ""}&page=${page}`;
   return (
     <>
-      {p.applied?.status === "UNDONE" ? (
-        <Banner tone="info" title={`The promotion was undone ${formatWhen(p.applied.undoneAt!)}${p.applied.undoneByName ? ` by ${p.applied.undoneByName}` : ""}`}>
+      {p.applied?.status === "UNDONE" || undone ? (
+        <Banner tone="info" title={p.applied?.undoneAt ? `The promotion was undone ${formatWhen(p.applied.undoneAt)}${p.applied.undoneByName ? ` by ${p.applied.undoneByName}` : ""}` : "The promotion was undone"}>
           Every student is back at the level they had. The numbers below are worked out again; confirm to apply the promotion again.
         </Banner>
       ) : null}
@@ -310,7 +310,7 @@ export function PromotionStep({ p, q }: { p: PromotionPreview; q: string }) {
         <LiveSearchForm action="/staff/academic-setup/sessions/next" label="Search the exceptions" className="flex flex-col gap-2 md:flex-row md:items-center">
           <input type="hidden" name="step" value="promotion" />
           <input type="hidden" name="sessionId" value={sid} />
-          <SearchBox defaultValue={q} placeholder="Search by name, matric number or programme" label="Search the exceptions" />
+          <SearchBox defaultValue={q} placeholder="Name or matric number" label="Search the exceptions" />
         </LiveSearchForm>
         {p.exceptions.length ? (
           <DataTable
@@ -473,8 +473,9 @@ export function DoneStep({ sessionId, sessionName, fromName, promotion, canAct }
   async function undo() {
     const r = await act.run<AppliedPromotion>("undo", "POST", `/academic/promotions/${p.id}/undo`, { confirm: true });
     if (r.ok) {
-      setP(r.data);
+      // the session stays active; the promotion is previewed afresh and can be applied again
       setAsking(false);
+      router.push(`${nextHref("promotion", sessionId)}&undone=1`);
       router.refresh();
     } else if (r.error.error === "undo_expired") {
       setAsking(false);

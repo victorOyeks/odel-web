@@ -276,10 +276,8 @@ test("the whole journey: close the 1st → open the 2nd → students see it → 
   // undo within 24 hours, then apply again
   await page.getByRole("button", { name: "Undo the promotion" }).click();
   await page.getByRole("dialog", { name: "Undo the promotion?" }).getByRole("button", { name: "Undo the promotion" }).click();
-  await expect(page.getByRole("heading", { name: "The promotion is undone", level: 1 })).toBeVisible();
-  await shot(page, "16-undone");
-  await page.getByRole("link", { name: "Preview and apply the promotion again" }).click();
   await expect(page.getByText("The promotion was undone", { exact: false })).toBeVisible();
+  await shot(page, "16-undone");
   await page.getByRole("link", { name: "Continue to confirm" }).click();
   await page.getByLabel("I have checked the dates, the copy and the promotion").check();
   await page.getByRole("button", { name: "Start 2027/2028" }).click();
