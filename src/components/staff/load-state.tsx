@@ -7,9 +7,12 @@ import { ButtonLink } from "@/components/ui/button";
 /** The no-access or error state for a page whose data call failed (after expectSession has handled 401). */
 export function LoadFailed({ result, what }: { result: ApiResult<unknown>; what: string }) {
   if (result.ok) return null;
-  // A new university has no academic session yet: that is a step to do, not a failure.
+  // A new university has no academic session (or no running semester) yet: that is a step to do, not a failure.
   if (result.error.error === "no_session") {
-    return <NoSessionYet />;
+    return <NoSessionYet title="No academic session yet" />;
+  }
+  if (result.error.error === "no_semester") {
+    return <NoSessionYet title="No semester running yet" />;
   }
   return (
     <section className="rounded-lg border border-line bg-surface">
@@ -32,13 +35,13 @@ export function LoadFailed({ result, what }: { result: ApiResult<unknown>; what:
 }
 
 /** Shown instead of an error while the university has no academic session (pages that depend on one). */
-export function NoSessionYet() {
+export function NoSessionYet({ title }: { title: string }) {
   return (
     <section className="rounded-lg border border-line bg-surface">
       <PageState
         kind="empty"
         icon="calendar_today"
-        title="No academic session yet"
+        title={title}
         action={
           <ButtonLink href="/staff/academic-setup/sessions" variant="secondary">
             Go to Sessions & semesters
