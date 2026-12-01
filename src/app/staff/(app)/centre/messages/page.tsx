@@ -58,7 +58,12 @@ export default async function CentreMessages({ searchParams }: PageProps<"/staff
               { header: "To", cell: (m) => m.audience },
               { header: "From", cell: (m) => m.from.name },
               { header: "Sent", cell: (m) => when(m.sentAt) },
-              { header: "Delivery", cell: (m) => `${m.delivery.sent} sent${m.delivery.queued ? ` · ${m.delivery.queued} sending` : ""}${m.delivery.failed ? ` · ${m.delivery.failed} failed` : ""}${m.delivery.notSent ? ` · ${m.delivery.notSent} not sent` : ""}` },
+              // The list carries no delivery (it is read from notification-service when a message is opened).
+              { header: "Delivery", cell: (m) => (
+                <Link href={withCentre(c, `/staff/centre/messages/${m.id}`)} className="text-brand hover:underline">
+                  {`${m.count} ${m.count === 1 ? "person" : "people"} · see delivery`}
+                </Link>
+              ) },
             ]}
           />
           <Pager page={page} size={d.size} total={d.total} href={(p) => withCentre(c, "/staff/centre/messages", p ? `page=${p}` : "")} noun="messages" />
