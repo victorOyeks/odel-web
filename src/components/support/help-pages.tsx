@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { apiGet } from "@/lib/api/server";
+import { apiGet, getSession } from "@/lib/api/server";
 import { expectSession } from "@/lib/guard";
 import { qs } from "@/lib/b7";
 import type { RegMe } from "@/lib/types-b2";
@@ -133,10 +133,15 @@ export async function MyTicketsPage({ base, page }: { base: string; page: number
 
 /** H-04 / SH-02 the form. A student may name one of her registered courses. */
 export async function NewTicketPage({ base, subject, student }: { base: string; subject: string; student: boolean }) {
-  const [cats, me] = await Promise.all([apiGet<{ items: Category[] }>("/support/categories").then(expectSession), student ? apiGet<RegMe>("/registration/me") : null]);
+  const [cats, me, session] = await Promise.all([apiGet<{ items: Category[] }>("/support/categories").then(expectSession), student ? apiGet<RegMe>("/registration/me") : null, student ? null : getSession()]);
   if (!cats.ok) return <LoadFailed result={cats} what="the ticket form" />;
   const courses = me?.ok ? (me.data.registration?.courses ?? []).map((c) => ({ id: c.courseId, code: c.code, title: c.title })) : [];
   const centre = me?.ok ? me.data.student.centre?.name : null;
+  // A student's ticket starts at her coordinator, a staff member's at the ODeL office, an ODeL admin's at the platform team.
+  const role = session?.roles.find((r) => r.id === session.activeRoleId)?.role;
+  let firstLine = "The ODeL office answers first. If it needs more, it moves up to the platform team.";
+  if (student) firstLine = `${centre ? `Your coordinator at ${centre}` : "Your centre coordinator"} answers first. If it needs more, it moves up to the ODeL office and then the platform team.`;
+  else if (role === "ODEL_ADMIN") firstLine = "The platform team answers first. Say what you have tried and which screen it is about.";
   return (
     <>
       <TextLink href={base}>← Help</TextLink>
@@ -147,7 +152,7 @@ export async function NewTicketPage({ base, subject, student }: { base: string; 
           categories={cats.data.items}
           courses={courses}
           defaultSubject={subject}
-          firstLine={student ? `${centre ? `Your coordinator at ${centre}` : "Your centre coordinator"} answers first. If it needs more, it moves up to the ODeL office and then the platform team.` : "The ODeL office answers first. If it needs more, it moves up to the platform team."}
+          firstLine={firstLine}
         />
       </div>
     </>
