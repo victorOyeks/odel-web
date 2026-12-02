@@ -446,7 +446,7 @@ export interface AttemptResult {
   toMark: number;
   resultsShown: boolean;
   resultsFrom?: string;
-  questions?: (PlayerQuestion & { yourAnswer?: string; right?: boolean; rightAnswer?: string; awarded?: number; feedback?: string })[];
+  questions?: (PlayerQuestion & { yourAnswer?: string; right?: boolean; /** Already in words (the option's text, True / False, the first accepted answer), never an option number. */ rightAnswer?: string; awarded?: number; feedback?: string })[];
 }
 export interface Receipt {
   receiptCode: string;

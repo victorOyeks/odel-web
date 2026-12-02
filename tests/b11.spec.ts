@@ -122,6 +122,8 @@ test("the whole journey: close the 1st → open the 2nd → students see it → 
   const cycle = page.getByRole("region", { name: "2026/2027 · this session" });
   await expect(cycle).toBeVisible();
   await expect(cycle.getByText("Opens after the 1st semester closes.")).toBeVisible();
+  // the 2nd semester is not started (not "Open") until the director opens it
+  await expect(cycle.getByRole("listitem").filter({ hasText: "2nd semester" }).getByText("Not started", { exact: true })).toBeVisible();
   await expect(cycle.getByRole("link", { name: "Open 2nd semester" })).toHaveCount(0);
   await shot(page, "01-sessions-open");
   await cycle.getByRole("link", { name: "Close semester" }).click();

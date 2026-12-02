@@ -262,7 +262,8 @@ function tick(u: Uni, demo: boolean, b: B4) {
       const r = b3AddRecording(u, demo, s.courseId, c.title, 5);
       if (r) c.rec = { ...c.rec, status: "PUBLISHED", ...r };
     }
-    if (c.attStatus === "NONE") c.attStatus = s.mode === "GOOGLE_MEET" ? "COLLECTING" : "NONE";
+    // As the API: a pasted link gives no attendance by itself, so it is NOT_AVAILABLE at once (upload the list).
+    if (c.attStatus === "NONE") c.attStatus = s.mode === "GOOGLE_MEET" ? "COLLECTING" : "NOT_AVAILABLE";
   }
 }
 
@@ -324,7 +325,9 @@ function staffView(u: Uni, b: B4, c: MClass, canEdit: boolean, demo: boolean) {
           : c.attStatus === "COLLECTING"
             ? "Collecting from Meet"
             : c.attStatus === "NOT_AVAILABLE"
-              ? "Meet gave no attendance for this class. Upload the participant list from Meet, Teams or Zoom."
+              ? s.mode === "LINK"
+                ? "This class used a pasted link. Upload the participant list (CSV) from the meeting; then change any student by hand if you need to."
+                : "Meet gave no attendance for this class. Upload the participant list from Meet, Teams or Zoom."
               : c.status === "CANCELLED"
                 ? "No attendance: the class was cancelled"
                 : s.mode === "LINK" && Date.now() > endsAt(c)

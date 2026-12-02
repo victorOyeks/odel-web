@@ -58,7 +58,7 @@ export default async function AttemptResultPage({ params, searchParams }: PagePr
                     <span className="font-mono text-label text-ink">{q.awarded != null ? `${marks(q.awarded)} / ${marks(q.marks)}` : `– / ${marks(q.marks)}`}</span>
                   </p>
                   <p className="text-body text-ink-2">{`Your answer: ${answerText(q.type, q.yourAnswer, q.options)}`}</p>
-                  {q.right === false && q.rightAnswer != null ? <p className="text-body text-success-ink">{`Right answer: ${answerText(q.type, q.rightAnswer, q.options)}`}</p> : null}
+                  {q.right === false && q.rightAnswer != null ? <p className="text-body text-success-ink">{`Right answer: ${q.rightAnswer}`}</p> : null}
                   {q.right == null && q.awarded == null ? <p className="text-body-sm text-ink-2">Being marked by hand.</p> : null}
                   {q.feedback ? <p className="text-body text-ink">{`Feedback: ${q.feedback}`}</p> : null}
                 </li>

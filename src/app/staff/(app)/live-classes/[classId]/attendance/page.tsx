@@ -68,7 +68,7 @@ export default async function AttendancePage({ params, searchParams }: PageProps
       </div>
       {c.state !== "ENDED" ? <Banner tone="info" title="The class has not ended yet">Attendance comes in after the class ends.</Banner> : null}
       {a.status === "COLLECTING" ? <Banner tone="info" title="Collecting from Meet">We ask Meet every 10 minutes after the class. This can take up to an hour; you can leave this page.</Banner> : null}
-      {a.status === "NOT_AVAILABLE" ? (
+      {a.status === "NOT_AVAILABLE" && c.mode !== "LINK" ? (
         <Banner tone="warning" title="Meet gave no attendance for this class">
           A personal Google account does not give a participant report. Upload the participant list from Meet, Teams or Zoom instead.
         </Banner>

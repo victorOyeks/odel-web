@@ -275,12 +275,24 @@ function Report({ send, onClose }: { send: WelcomeSend; onClose: () => void }) {
           rowKey={(d) => d.studentId}
           columns={[
             { header: "Student", cell: (d) => `${d.fullName} · ${d.matricNumber}` },
-            { header: "Email", cell: (d) => d.email ?? "—" },
-            { header: "Why", cell: (d) => <Badge tone={d.status === "FAILED" ? "danger" : "warning"}>{d.reason ?? (d.status === "FAILED" ? "Failed" : d.status === "SKIPPED_TEST_ADDRESS" ? "Test address" : "No email")}</Badge> },
+            { header: "Email", cell: (d) => <span className="break-all">{d.email ?? "—"}</span> },
+            { header: "Why", cell: (d) => <WhyNotSent d={d} /> },
           ]}
         />
       ) : null}
     </Panel>
+  );
+}
+
+/** A short badge, with the reason (a bounce message can be a long sentence) wrapping under it so the column fits the panel. */
+function WhyNotSent({ d }: { d: { status: string; reason?: string | null } }) {
+  const label = d.status === "FAILED" ? "Failed" : d.status === "SKIPPED_TEST_ADDRESS" ? "Test address" : "No email";
+  const says = d.reason && !["No email on record", "Not sent: test address"].includes(d.reason) ? d.reason : null;
+  return (
+    <span className="flex min-w-40 flex-col items-start gap-1">
+      <Badge tone={d.status === "FAILED" ? "danger" : "warning"}>{label}</Badge>
+      {says ? <span className="text-body-sm break-words whitespace-normal text-ink-2">{says}</span> : null}
+    </span>
   );
 }
 

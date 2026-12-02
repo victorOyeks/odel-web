@@ -122,7 +122,10 @@ function ClassTable({ items, tab, scheduler }: { items: LiveClass[]; tab: "upcom
   const what = (c: LiveClass) => (
     <span className="flex flex-col">
       <span>
-        <span className="font-mono">{c.course.code}</span> · {c.title}
+        <span className="font-mono">{c.course.code}</span> ·{" "}
+        <Link href={`/staff/live-classes/${c.id}`} className="font-semibold text-brand hover:underline">
+          {c.title}
+        </Link>
       </span>
       <span className="text-body-sm text-ink-2">
         {c.modeLabel}

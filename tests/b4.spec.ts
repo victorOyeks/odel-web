@@ -73,8 +73,15 @@ test("lecturer: live classes list, schedule with a clash, class page, move, atte
 
   // The pasted Teams class: CSV upload panel lists the formats.
   await page.goto(wesley("/staff/live-classes?tab=past"));
-  await page.getByRole("row", { name: /Revision: arrays and records/ }).getByRole("link").first().click();
+  // the class title is a link too
+  await page.getByRole("row", { name: /Revision: arrays and records/ }).getByRole("link", { name: "Revision: arrays and records" }).click();
+  // a pasted link never speaks of Meet: upload the platform's participant list
+  await expect(page.getByText("This class used a pasted link. Upload the participant list (CSV) from the meeting; then change any student by hand if you need to.")).toBeVisible();
+  await expect(page.getByText(/Meet gave no attendance|personal Google account/)).toHaveCount(0);
   await page.getByRole("link", { name: /Upload the participant list/ }).click();
+  await expect(page.getByText("This class used a pasted link, so attendance comes from the meeting's participant list.", { exact: false })).toBeVisible();
+  await expect(page.getByText(/Meet gave no attendance|personal Google account/)).toHaveCount(0);
+  await shot(page, "07a-pasted-link-attendance");
   await page.getByRole("button", { name: "Upload participant list" }).click();
   await expect(page.getByText("Microsoft Teams", { exact: true })).toBeVisible();
   await page.locator('input[type="file"]').setInputFiles({ name: "participants.csv", mimeType: "text/csv", buffer: Buffer.from("Name,First Join,Last Leave,In-Meeting Duration\nChidinma Okeke 24/0201,5:01 PM,6:00 PM,59m\nGrace Eze 24/0181,5:05 PM,5:20 PM,15m\nMummy's phone,5:02 PM,5:50 PM,48m\n") });

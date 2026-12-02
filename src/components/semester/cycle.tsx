@@ -30,7 +30,7 @@ export function SemesterCycle({ session, draft, canAct }: { session: AcademicSes
   if (!first || !second) return null;
   const firstClosed = first.status === "CLOSED";
   const secondClosed = second.status === "CLOSED";
-  const secondOpened = !!second.registration;
+  const secondOpened = second.opened ?? !!second.registration;
 
   return (
     <section aria-labelledby="cycle" className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-4 sm:p-6">

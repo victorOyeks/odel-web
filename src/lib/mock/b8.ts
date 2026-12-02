@@ -179,7 +179,8 @@ function seed(u: Uni, demo: boolean): B8 {
   q("q-arr-1", "c-csc201", "MCQ", "What is the index of the first element of an array in Java?", { options: ["0", "1", "-1", "It depends on the array"], answer: "0", topic: "Arrays" });
   q("q-arr-2", "c-csc201", "TRUE_FALSE", "An array's length can change after it is created.", { answer: "false", topic: "Arrays" });
   q("q-arr-3", "c-csc201", "FILL_IN", "Reading an element at a given index takes ______ time.", { acceptedAnswers: ["constant", "O(1)"], topic: "Arrays" });
-  q("q-arr-4", "c-csc201", "MCQ", "Which loop visits every element of int[] a exactly once?", { options: ["for (i = 1; i <= a.length; i++)", "for (i = 0; i < a.length; i++)", "for (i = 0; i <= a.length; i++)", "while (i < a.length - 1)"], answer: "1", topic: "Arrays" });
+  // Numeric options on purpose: the right option is "3" (index 1), so a review that reads the answer as an option number would show "4".
+  q("q-arr-4", "c-csc201", "MCQ", "int[] a = {7, 2}; what is a[0] / a[1] in Java?", { options: ["2", "3", "3.5", "4"], answer: "1", topic: "Arrays" });
   q("q-arr-5", "c-csc201", "SHORT_ANSWER", "Explain why inserting at the front of an array is slow.", { marks: 2, modelAnswer: "Every element has to move one place to the right, so it takes time in proportion to the length (O(n)).", topic: "Arrays" });
   q("q-stk-1", "c-csc201", "MCQ", "Which operation removes the top element of a stack?", { options: ["push", "pop", "peek", "enqueue"], answer: "1", topic: "Stacks" });
   q("q-stk-2", "c-csc201", "TRUE_FALSE", "A stack is last in, first out.", { answer: "true", topic: "Stacks" });
@@ -384,6 +385,12 @@ function autoRight(q: MQuestion, answer: string | undefined): boolean | null {
   if (answer == null || answer === "") return false;
   if (q.type === "FILL_IN") return (q.acceptedAnswers ?? []).some((x) => sameText(x, answer));
   return answer === q.answer;
+}
+/** The right answer in words, as the API sends it: the option's text, True / False, or the first accepted answer. */
+function rightAnswerText(q: MQuestion): string | undefined {
+  if (q.type === "MCQ") return q.options?.[Number(q.answer)];
+  if (q.type === "TRUE_FALSE") return q.answer === "true" ? "True" : "False";
+  return (q.acceptedAnswers ?? [])[0];
 }
 function attemptScore(b: B8, at: MAttempt) {
   const a = b.assessments.find((x) => x.id === at.assessmentId)!;
@@ -873,7 +880,7 @@ function resultView(b: B8, a: MAssessment, at: MAttempt) {
               ...(q.options ? { options: q.options } : {}),
               marks: q.marks,
               ...(at.answers[q.id] != null ? { yourAnswer: at.answers[q.id] } : {}),
-              ...(right !== null ? { right, rightAnswer: q.type === "FILL_IN" ? (q.acceptedAnswers ?? [])[0] : q.answer, awarded: right ? q.marks : 0 } : hand ? { awarded: hand.marks, ...(hand.feedback ? { feedback: hand.feedback } : {}) } : {}),
+              ...(right !== null ? { right, rightAnswer: rightAnswerText(q), awarded: right ? q.marks : 0 } : hand ? { awarded: hand.marks, ...(hand.feedback ? { feedback: hand.feedback } : {}) } : {}),
             };
           }),
         }

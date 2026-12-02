@@ -260,7 +260,7 @@ function sessionView(u: Uni, w: World, s: MSession) {
     ...base,
     semesters: base.semesters.map((x) => {
       const c = w.closed.get(x.id);
-      return { ...x, status: c ? "CLOSED" : "OPEN", closedAt: c ? iso(c.at) : null, closedByName: c?.by ?? null };
+      return { ...x, status: c ? "CLOSED" : "OPEN", closedAt: c ? iso(c.at) : null, closedByName: c?.by ?? null, opened: x.number === 1 || w.opened.has(x.id) };
     }),
   };
 }

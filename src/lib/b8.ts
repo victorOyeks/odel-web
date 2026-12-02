@@ -66,7 +66,7 @@ export function clock(seconds: number): string {
   return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${String(m).padStart(2, "0")}:${sec}`;
 }
 
-/** The student's answer as the player shows it: the option's text for multiple choice, True / False, else the text. */
+/** A stored answer (the option number for multiple choice, "true" / "false", else the text) as the player shows it. Not for the result's rightAnswer, which the API already sends in words. */
 export function answerText(type: QuestionType, answer: string | null | undefined, options?: string[]): string {
   if (answer == null || answer === "") return "No answer";
   if (type === "MCQ") return options?.[Number(answer)] ?? answer;

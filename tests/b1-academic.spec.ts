@@ -125,6 +125,9 @@ test("academic setup on day one: session, structure with a CSV import, course, c
   await dlg.getByLabel("Computers").fill("30");
   await dlg.getByRole("button", { name: "Add room" }).click();
   await expect(profile.getByText("30 seats · 30 computers · exam use")).toBeVisible();
+  // the centre's first room with computers turns Runs CBT on (it was saved off, with no computers)
+  await expect(page.getByText("Saved Room 1. Runs CBT is now on: computer-based exams can be timetabled here.")).toBeVisible();
+  await expect(profile.getByRole("switch", { name: "Runs CBT" })).toHaveAttribute("aria-checked", "true");
   await profile.getByRole("button", { name: "Cancel" }).click();
 
   // ---- W-15b invite (wrong domain refused), with a scoped role

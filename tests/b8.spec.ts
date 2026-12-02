@@ -241,6 +241,20 @@ test("AS-01 … AS-07 Adeola takes Quiz 2 on her phone: autosave, a second tab, 
   expect((await call(page, "POST", "/assessments/me/as-q2/attempts")).body.error).toBe("no_attempts_left");
 });
 
+test("AS-07 the review of a closed quiz shows the right option's text when the options are numbers", async ({ browser }) => {
+  // Chidinma Okeke chose "3.5" for 7 / 2 in Quiz 1; the right option is "3" (option B), not option number 3 ("4").
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  await page.goto(wesley("/sign-in"));
+  expect((await call(page, "POST", "/dev/assessments/mock/sign-in-student", { matric: "WU/ODL/24/0201" })).status).toBe(200);
+  await page.goto(wesley("/assessments/attempts/at-q1-st-3"));
+  const question = page.getByRole("listitem").filter({ hasText: "what is a[0] / a[1] in Java?" });
+  await expect(question.getByText("Your answer: 3.5")).toBeVisible();
+  await expect(question.getByText("Right answer: 3", { exact: true })).toBeVisible();
+  await shot(page, "14b-numeric-options-review", true);
+  await ctx.close();
+});
+
 test("AS-09 … AS-16 Adeola uploads Assignment 2 (too large, wrong type, receipt, version 2), asks for more time, reads feedback and coursework", async ({ browser }) => {
   const page = await adeola(browser);
   await page.goto(wesley("/assessments/as-a2"));

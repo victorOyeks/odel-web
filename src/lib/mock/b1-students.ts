@@ -697,7 +697,7 @@ export async function studentsRoute(ctx: B1Ctx): Promise<Response | null> {
         startedAt: Date.now(),
         remindAfterDays: b.remindAfterDays ?? null,
         toSend: toSend.map((s) => s.id),
-        failed: Object.fromEntries(toSend.filter((s) => s.email!.endsWith("bounce.test")).map((s) => [s.id, "Mailbox does not exist"])),
+        failed: Object.fromEntries(toSend.filter((s) => s.email!.endsWith("bounce.test")).map((s) => [s.id, "The recipient's mail server refused it: 550 5.1.1 mailbox does not exist (the address may be mistyped)"])),
         skippedNoEmail: notAct.filter((s) => !s.email).map((s) => s.id),
         skippedActive: u.students.filter((s) => s.status === "ACTIVE").map((s) => s.id),
         students: u.students.length,

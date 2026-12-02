@@ -44,6 +44,15 @@ test("W-20: test send, send to everyone with progress, W-20c delivery report", a
   await expect(report.getByText(/emails delivered/)).toBeVisible();
   await expect(report.getByText(/^\d+ students? did not get the welcome$/)).toBeVisible();
   await expect(report.getByRole("link", { name: "Download the failed list" })).toBeVisible();
+  // at 1600 px the "Why" column fits: the bounce reason wraps instead of running off the table
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const table = report.getByRole("table", { name: "Students who did not get the welcome" });
+  await expect(table.getByRole("columnheader", { name: "Why" })).toBeVisible();
+  await expect(table.getByText(/mailbox does not exist/i).first()).toBeVisible();
+  const box = table.locator("xpath=..");
+  const fits = await box.evaluate((el) => el.scrollWidth <= el.clientWidth);
+  expect(fits).toBe(true);
+  await page.screenshot({ path: "test-results/b1-welcome-report-1600.png" });
 });
 
 test("W-22b: student record, send a reset code, suspend and restore", async ({ page }) => {

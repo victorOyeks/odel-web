@@ -14,11 +14,11 @@ export function webPath(link: string | null | undefined): string | null {
     .replace(/^\/staff\/live(?=$|[?/])/, "/staff/live-classes");
 }
 
-/** A semester's chip on Sessions & semesters: Archived (its session is), Closed, Open, or Not started (a draft session). */
-export function semesterChip(sessionStatus: SessionStatus, sem: Pick<Semester, "status">): { label: string; tone: BadgeTone } {
+/** A semester's chip on Sessions & semesters: Archived (its session is), Closed, Open, or Not started (a draft session, or a 2nd semester not opened yet). */
+export function semesterChip(sessionStatus: SessionStatus, sem: Pick<Semester, "status" | "opened">): { label: string; tone: BadgeTone } {
   if (sessionStatus === "ARCHIVED") return { label: "Archived", tone: "info" };
   if (sem.status === "CLOSED") return { label: "Closed", tone: "neutral" };
-  if (sessionStatus === "DRAFT") return { label: "Not started", tone: "neutral" };
+  if (sessionStatus === "DRAFT" || sem.opened === false) return { label: "Not started", tone: "neutral" };
   return { label: "Open", tone: "success" };
 }
 

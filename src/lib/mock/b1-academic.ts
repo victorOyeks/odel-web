@@ -951,7 +951,7 @@ export async function academicRoute(ctx: B1Ctx): Promise<Response | null> {
       if (clash) return err(409, "code_taken", `${code} is already used by ${clash.name}.`, { fields: { code: `${code} is already used by ${clash.name}.` } });
       const v = { name: b.name!.trim(), code, address: (b.address ?? "").trim(), state: b.state!, phone: b.phone?.trim() || null };
       if (method === "POST" && !id) {
-        const nc = { id: uid(), shortName: v.name.replace(/ Study Centre$/i, ""), ...v };
+        const nc = { id: uid(), shortName: v.name.replace(/ Study Centre$/i, ""), ...v, runsCbt: false };
         u.centres.push(nc);
         record(ctx, "CENTRE_CREATED", `Added ${nc.name} (${code})`);
         return json(201, centreView(u, nc.id));
@@ -987,6 +987,13 @@ export async function academicRoute(ctx: B1Ctx): Promise<Response | null> {
       }
       if (Object.keys(fields).length) return invalid(fields);
       const v = { name: b.name!.trim(), seats, computers: comps };
+      // As the API: the centre's first room with computers turns "Runs CBT" on; after that the switch is the admin's.
+      const centre = u.centres.find((c) => c.id === centreId)!;
+      const firstExamRoom = comps > 0 && !u.rooms.some((r) => r.centreId === centreId && r.id !== room?.id && r.computers > 0);
+      if (firstExamRoom && centre.runsCbt === false) {
+        centre.runsCbt = true;
+        record(ctx, "CENTRE_UPDATED", `Changed ${centre.name} · Runs CBT: on (${v.name} is its first room with computers)`);
+      }
       if (room) {
         Object.assign(room, v);
         record(ctx, "ROOM_UPDATED", `Changed ${room.name}`);

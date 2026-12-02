@@ -322,10 +322,12 @@ function CentreProfile({ id, onClose, onSaved }: { id: string; onClose: () => vo
           centreId={c.id}
           room={room === "new" ? null : room}
           onClose={() => setRoom(null)}
-          onSaved={(name) => {
+          onSaved={(saved) => {
+            // The API turns Runs CBT on with the centre's first room with computers: say so, so the switch's change is not a surprise.
+            const firstExamRoom = !c.runsCbt && saved.computers > 0 && !c.roomsList.some((x) => x.id !== saved.id && x.computers > 0);
             setRoom(null);
             setReload((x) => x + 1);
-            onSaved(`Saved ${name}.`);
+            onSaved(firstExamRoom ? `Saved ${saved.name}. Runs CBT is now on: computer-based exams can be timetabled here.` : `Saved ${saved.name}.`);
           }}
         />
       ) : null}
@@ -344,7 +346,7 @@ function CentreProfile({ id, onClose, onSaved }: { id: string; onClose: () => vo
   );
 }
 
-function RoomForm({ centreId, room, onClose, onSaved }: { centreId: string; room: Room | null; onClose: () => void; onSaved: (name: string) => void }) {
+function RoomForm({ centreId, room, onClose, onSaved }: { centreId: string; room: Room | null; onClose: () => void; onSaved: (room: Room) => void }) {
   const act = useAction();
   // A new room starts empty (grey hints only); editing keeps the room's numbers.
   const [v, setV] = useState({ name: room?.name ?? "", seats: room ? String(room.seats) : "", computers: room ? String(room.computers) : "" });
@@ -353,7 +355,7 @@ function RoomForm({ centreId, room, onClose, onSaved }: { centreId: string; room
   async function save() {
     const body = { name: v.name, seats: count(v.seats), computers: count(v.computers) };
     const r = room ? await act.run<Room>("save", "PUT", `/academic/rooms/${room.id}`, body) : await act.run<Room>("save", "POST", `/academic/centres/${centreId}/rooms`, body);
-    if (r.ok) onSaved(r.data.name);
+    if (r.ok) onSaved(r.data);
   }
   return (
     <Panel

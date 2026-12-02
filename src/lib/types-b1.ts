@@ -42,6 +42,8 @@ export interface Semester {
   status?: "OPEN" | "CLOSED";
   closedAt?: string | null;
   closedByName?: string | null;
+  /** The 1st semester always; the 2nd once the director opened it. Until then its status still says OPEN. */
+  opened?: boolean;
 }
 
 export type SessionStatus = "DRAFT" | "ACTIVE" | "ARCHIVED";
