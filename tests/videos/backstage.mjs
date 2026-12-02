@@ -93,7 +93,16 @@ async function studentSignIn(matric, password) {
 export async function as(person) {
   const key = person.email ?? person.matric;
   if (!contexts.has(key)) {
-    contexts.set(key, person.matric ? await studentSignIn(person.matric, person.password) : await staffSignIn(person.email, person.role));
+    // The dev Google stand-in sometimes does not draw its page in time: a sign-in is tried up to three times.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        contexts.set(key, person.matric ? await studentSignIn(person.matric, person.password) : await staffSignIn(person.email, person.role));
+        break;
+      } catch (error) {
+        if (attempt >= 3) throw error;
+        console.log(`   (sign-in for ${person.email ?? person.matric} did not finish; trying again)`);
+      }
+    }
   }
   return contexts.get(key);
 }
